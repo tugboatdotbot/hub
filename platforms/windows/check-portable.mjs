@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomInt } from "node:crypto";
+import { linked } from "../../tests/linked-client.ts";
 import { modelPaths } from "../../src/core/vendor/tugboat-shared/speech.ts";
 
 const args=process.argv.slice(2);
@@ -34,9 +35,11 @@ function run(file,args,input=""){
   return r.stdout;
 }
 
+let tablet,credential;
 async function start(dir,mode){
   const sample=mode==="sample" || (speak && mode==="speech");
-  const child=spawn(exe(dir),["tools/home.mjs","--managed","--offline",...(sample?["--demo"]:[])],
+  const paired=!sample&&mode!=="speech";
+  const child=spawn(exe(dir),["tools/home.mjs","--managed","--offline",...(sample?["--demo"]:paired?["--lan"]:[])],
     {cwd:dir,env,windowsHide:true,timeout:mode==="speech"&&speak?300000:180000});
   const exit=once(child,"exit");
   let log="";
@@ -63,6 +66,26 @@ async function start(dir,mode){
     }else if(sample){
       assert(home.demo && !home.tasks.some(t=>t.text===text));
     }else assert.equal(home.tasks[0].text,text);
+    if(paired){
+      if(mode==="first"){
+        const {pin,code}=await call("pairing");
+        tablet=linked(root,"https://127.0.0.1:"+(Number(env.HUB_HOME_PORT)+1),pin);
+        const pair=await tablet("/pair","",{code});
+        assert(pair.ok);
+        credential=(await pair.json()).token;
+        const [screen]=(await call("manage")).screens;
+        await call("allowKitchen",{device:screen.id});
+      }
+      // Keep the same TLS pin and credential even across rollback. A fresh
+      // pairing would hide a broken upgrade.
+      const read=await tablet("/api/hub",credential,{action:"home",params:{}});
+      assert.equal(read.status,200,"Paired screen lost its connection");
+      const state=(await read.json()).result;
+      assert.equal(state.kitchen,true,"Kitchen access lost");
+      assert.equal(state.notes,null,"Upgrade granted private notes");
+      assert.equal((await tablet("/api/hub",credential,{action:"pairing",params:{}})).status,403);
+      console.log("Verified encrypted pairing and permissions on",home.version);
+    }
     if(dir===cwd && mode!=="speech")assert(page.includes("HUB_VOICE_LOCKED = true"));
     if(mode==="speech"){
       assert(page.includes("HUB_LOCAL_SPEECH = true"));

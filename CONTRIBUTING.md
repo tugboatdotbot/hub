@@ -43,3 +43,25 @@ Run the sample from that directory before sharing a build. Keep personal data an
 The same APK supports linked and standalone homes. Local hosting requires Android 9 or later on a supported 64-bit device. For a widget test, use a disposable `HubLocal*` emulator with the development APK and a tablet home. See [the Android test](platforms/android/test/check-widgets.ps1).
 
 These are test builds. Leave operating system protections enabled. Use project-approved signing credentials only for an authorized distribution.
+
+### Check both installers on Windows
+
+Use PowerShell 7, the above build prerequisites, the Windows SDK’s x64 MakeAppx and Google’s [bundletool 1.18.3](https://github.com/google/bundletool/releases/tag/1.18.3). Set `$makeAppx` and `$bundleTool` to the executable and JAR paths. Run from the clone.
+
+```powershell
+.\platforms\check-installers.ps1 -MakeAppx $makeAppx -BundleTool $bundleTool -Still
+```
+
+Omit `-Still` after preparing the tablet animation. The command builds a ZIP, Setup, an unsigned MSIX, an APK and a test-signed App Bundle. It checks the desktop launcher, transfer and update logic, the extracted ZIP, Android splits and Setup. See `build/review/<run>/checks.json` for paths, checksums and any failures. Windows may block unsigned programs. Keep protections on and record the failed check. This command never installs on a device or uploads a package.
+
+Open the [setup page](docs/install.html) locally to preview the three household setups. Keep the store IDs empty until listings are verified. Update the link expectations in `tests/install-guide.e2e.mjs` when enabling either store. The page uses the repository’s preview images, icons and fonts.
+
+For an Android upgrade check, start a disposable `HubLocal*` emulator with an older preview and create a tablet home. Build the newer APK using the same preview key. Run `platforms/android/test/check-widgets.ps1` with `-Emulator`, the newer build directory as `-AppBuild` and `-Step seed` before upgrading. Install the update over the old version. Use `-Step restore` to check the saved item, encrypted recovery, a wrong code and overwrite protection.
+
+### Distribution settings
+
+Only use publisher identities for an approved release. Keep keys outside the checkout.
+
+- **Windows.** `platforms/windows/store.ps1` accepts `-MakeAppx`, `-Identity`, `-Publisher` and `-PublisherName` from Partner Center. Its default identity is local. The Store handles signing and updates. The separate direct installer uses `platforms/windows/build.ps1 -SigningThumbprint` and optional `-Channel` for a verified HTTPS feed. The channel contains only a public key. Use `platforms/windows/release.mjs` with the matching private key path in `HUB_RELEASE_KEY_FILE` for offline update metadata. Check the signed installer and plan to refresh the metadata before its 30-day expiry.
+- **Android.** `platforms/android/build.ps1 -BundleTool $bundleTool` uses the local preview identity. For a separate upload bundle, also supply a permanent `-ApplicationId`, `-UploadStore`, `-UploadAlias` and the keystore password via `HUB_UPLOAD_PASSWORD`. This path emits only the signed AAB. A store build with a different ID installs separately from the development app.
+- **Before distribution.** Check install, update, reboot and recovery on a clean PC and tablet through the intended channel. Verify saved data and pairing with one screen still on the previous version. Test microphone and camera access only with consent. Store acceptance and real signing require separate verification.
