@@ -1,7 +1,7 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
 # Build the app with build.ps1's default development key, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen","seed","restore")][string]$Step='check',[string]$Voice='heart')
+      [ValidateSet("decode","check","reopen","seed","restore")][string]$Step='check',[string]$Voice='heart',[string]$Samples)
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
 if($Emulator -notmatch '^emulator-[0-9]+$' -or
@@ -9,6 +9,7 @@ if($Emulator -notmatch '^emulator-[0-9]+$' -or
   throw 'Use a disposable HubLocal emulator only.'
 }
 $dir=(Resolve-Path -LiteralPath $AppBuild).Path
+if($Samples){$Samples=(Resolve-Path -LiteralPath $Samples).Path}
 $bin="$env:JAVA_HOME\bin"
 $tools="$env:ANDROID_HOME\build-tools\36.0.0"
 $platform="$env:ANDROID_HOME\platforms\android-36\android.jar"
@@ -23,8 +24,16 @@ Push-Location $work
 try{
   $xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.tugboathub.widgetcheck"><application android:hasCode="true"/><instrumentation android:name="org.tugboathub.preview.WidgetCheck" android:targetPackage="org.tugboathub.preview"/></manifest>'
   [IO.File]::WriteAllText("$work\AndroidManifest.xml",$xml)
-  if($Step -in 'seed','restore'){
+  if($Step -in 'seed','restore','reopen'){
     New-Item -ItemType Directory -Path "$work\assets" | Out-Null
+  }elseif($Samples){
+    # Reuse only the named synthetic clips from widget-audio.mjs.
+    New-Item -ItemType Directory -Path "$work\assets" | Out-Null
+    foreach($clip in 'packing','beach','create','name','add','negative','install','garden','count'){
+      $file=Get-Item -LiteralPath (Join-Path $Samples "$clip.pcm")
+      if($file.Length -lt 16000 -or $file.Length -gt 480000 -or $file.Length%2){throw "Check synthetic clip $clip"}
+      Copy-Item -LiteralPath $file.FullName -Destination "$work\assets\$clip.pcm"
+    }
   }else{Invoke-WidgetTool 'node.exe' @("$PSScriptRoot\widget-audio.mjs","$work\assets",$Voice)}
   Invoke-WidgetTool "$bin\javac.exe" @('-encoding','UTF-8','-source','8','-target','8','-bootclasspath',"$tools\core-lambda-stubs.jar;$platform",'-cp',"$dir\app.jar;$dir\vosk.jar;$dir\jna.jar",'-d','classes',"$PSScriptRoot\WidgetCheck.java")
   Invoke-WidgetTool "$bin\jar.exe" @('cf','test.jar','-C','classes','.')

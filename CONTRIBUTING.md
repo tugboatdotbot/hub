@@ -40,7 +40,7 @@ Run the sample from that directory before sharing a build. Keep personal data an
 | Android app | Set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to SDK 36 with build tools 36.0.0. Run `.\platforms\android\build.ps1`. It verifies the Node.js 24.24.0 downloads for arm64 and x86-64, bundles English speech and generates a local test key under `build/android`. Keep the key and its secret private. |
 | Tablet animation | After building the wall, run `node tools/prepare-tablet.mjs` and add `--tablet` to the standalone packaging command. |
 
-The same APK supports linked and standalone homes. Local hosting requires Android 9 or later on a supported 64-bit device. For a widget test, use a disposable `HubLocal*` emulator with the development APK and a tablet home. See [the Android test](platforms/android/test/check-widgets.ps1).
+The same APK supports linked and standalone homes. Local hosting requires Android 9 or later on a supported 64-bit device. For a widget test, use a disposable `HubLocal*` emulator with the development APK and a tablet home. See [the Android test](platforms/android/test/check-widgets.ps1). The test can generate speech locally or reuse a synthetic set from [widget-audio.mjs](platforms/android/test/widget-audio.mjs) with `-Samples PATH_TO_CLIPS`. Use generated test phrases only. Run `-Step reopen` afterward to check that the widget and its progress survived.
 
 These are test builds. Leave operating system protections enabled. Use project-approved signing credentials only for an authorized distribution.
 
