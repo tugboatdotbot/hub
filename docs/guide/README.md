@@ -23,6 +23,17 @@ The home is stored in `Tugboat Hub/Home/household.sqlite3` under `%LOCALAPPDATA%
 
 Stop the home before making a transfer. Run `node tools/home.mjs --choose` and use option **5** to export, store the code separately, and import with **6** before starting a new home. Keep the old copy until you verify your data. If Windows finds an earlier Meadow home, stop the old launcher before using option **9**. An imported wall can retain ports 8480 and 8481.
 
+## Windows desktop preview
+
+These instructions apply to a [local test build](../../CONTRIBUTING.md#hub-packaging). There is no public Windows installer yet. If Windows blocks a build, leave protections enabled and stop.
+
+1. In Setup, choose **Install and open**. **Start my home on this PC when I sign in** is optional. Voice setup can download about 630 MB. You can skip it.
+2. Choose **Try a temporary sample home** or **Create a home on this PC**. To link a tablet, check **Allow encrypted Android screens on home Wi-Fi** first.
+3. Closing the launcher leaves a saved home running. Reopen **Tugboat Hub** from Start or the system tray. To end it, choose **Stop and choose another home**, or **Stop Hub and exit** in the tray. A sample ends when closed. The PC must stay awake and signed in.
+4. Choose **Back up my home**. Pick a new file and keep the recovery code separately. Hub can briefly pause and restart your home. To move, stop the original home. On a fresh PC choose **Restore a PC backup** before creating a home. Check your data and reconnect screens as needed.
+
+The portable ZIP uses the terminal menu. Closing that terminal can stop Hub. Store packages use Windows for updates. Direct builds show **Check updates** only when a signed update service is configured. Automatic checks are optional. Choose **Install update** when ready to disconnect screens, then reopen your home. Back up before changing installation methods.
+
 ## Around the screen
 
 Tap the painting for **Today**. Check **Calendar** for the day, start a **Timer**, or open **Shared tasks** to claim a job. **Shopping** and the full Lists applet share groceries. Close a panel with **×** or tap the uncovered painting. Treat timers and alerts as experimental, especially if a screen can sleep.
@@ -40,9 +51,17 @@ Build the [Android app](../../CONTRIBUTING.md#hub-packaging) from the same sourc
 
 1. [Build the Android app](../../CONTRIBUTING.md#hub-packaging) for a supported 64-bit tablet. Install it and choose **Create a home on this tablet → Create home**. Hub and English speech run locally. No computer, account or pairing code is required.
 2. Check for **On this tablet · Offline** under **Menu → More & settings**. Tap **Speak**, allow microphone access and ask “What time is it?” Try [making a widget](#make-a-widget-by-voice).
-3. Reopen Hub to return to your home. Use the same signing key for updates. **Clearing app data or uninstalling Hub deletes the tablet home.** Use test data. This mode has no in-app export, linked displays, live weather or background listening.
+3. Reopen Hub to return to your home. Use the same signing key for updates. **Clearing app data or uninstalling Hub deletes the tablet home.** Keep a backup off the tablet. This experimental mode has no linked displays, live weather or background listening.
 
 **Menu → Link a different home** keeps the tablet home saved separately. Choose **Open tablet home** on the setup screen to go back. The two homes never merge. Developers can also [run Hub in Termux](../wall.md#standalone-trial).
+
+## Back up or restore a tablet
+
+On a standalone tablet choose **Menu → Back up tablet home → Choose location**. Pick a new file. Wait for **Backup verified** and save the recovery code separately. Hub encrypts the file before handing it to Android. Choosing a cloud drive sends that encrypted file to the drive. Keep a copy off the tablet. This preview supports tablet backup files up to 512 MB.
+
+On an empty tablet choose **Restore a tablet backup** before creating a home. Select your file and enter its recovery code. Check lists and widgets before retiring the original device. A backup contains saved household data. Device permissions, voice settings and unsent drafts stay on the original device. Tablet and PC backups are separate. A linked tablet uses the PC’s home, so back up on the PC.
+
+Choose **Menu → About & updates** to see your installed version and update source. Google Play installs use Play for updates. For local builds install the newer APK over the old one with the same application ID and signing key. If Android rejects the update, keep the old app installed. A different build may need a separate app and a backup to move your home. A linked screen can pair again. A tablet running a version before preview 31 needs a compatible upgrade to use in-app backup.
 
 ## Voice
 

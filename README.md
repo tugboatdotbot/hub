@@ -74,7 +74,7 @@ If you already have a clone, run just the last command from its root. Copy the A
 ### Choose a home
 
 - **[Link to a computer](docs/guide/README.md#link-an-android-screen) · Android 8 or later.** Use the same Hub version on both devices and connect them to the same trusted network. On Windows or Ubuntu, stop Hub and run `node tools/home.mjs --lan`. Open **More → Access → Link a screen** on the computer and **Scan QR code** on the tablet. Approve the screen’s permissions under **Access**. Keep the computer awake.
-- **[Start a separate offline home](docs/guide/README.md#start-on-the-tablet-alone) · Android 9 or later.** Choose **Create a home on this tablet → Create home**. No computer is needed after installation. This mode is experimental. Use test data because there’s no in-app backup and uninstalling the app deletes this home.
+- **[Start a separate offline home](docs/guide/README.md#start-on-the-tablet-alone) · Android 9 or later.** Choose **Create a home on this tablet → Create home**. No computer is needed after installation. This mode is experimental. [Back up the tablet home](docs/guide/README.md#back-up-or-restore-a-tablet) before uninstalling or switching builds. Uninstalling erases the local home.
 
 ## Explore Hub
 

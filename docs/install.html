@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Tugboat Hub</title>
+<link rel="icon" href="../src/shell/icons/icon-192.png">
+<style>
+@font-face{font-family:Selawik;src:url(../src/shell/fonts/selawk.woff2)}
+@font-face{font-family:Selawik;src:url(../src/shell/fonts/selawksb.woff2);font-weight:600 900}
+@font-face{font-family:Gelasio;src:url(../src/shell/fonts/gelasio.ttf)}
+*{box-sizing:border-box}
+:root{color:#193d37;background:#f8f7ef;font:17px/1.48 Selawik,system-ui,sans-serif}
+body{margin:auto;max-width:1200px;padding:0 clamp(18px,5vw,76px)}
+header,footer,.brand,.choices,.tour,.stores{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between;padding:22px 0;flex-wrap:wrap}
+header{border-bottom:1px solid #cdd7c9}
+.brand img{border-radius:10px}.brand{font-weight:600;font-size:21px}
+a{color:#25584c;text-underline-offset:4px}
+header a,footer{font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,1fr);align-items:center;gap:clamp(30px,7vw,102px);padding:46px 0}
+h1,h2{font-family:Gelasio,Georgia,serif;font-weight:400;margin:0;letter-spacing:-.032em;line-height:1.1}
+h1{font-size:clamp(36px,4.75vw,62px);max-width:12em}
+h2{font-size:27px;margin:26px 0 10px}
+p{margin:10px 0 18px}
+.lead{color:#476259;font-size:19px;max-width:29em}
+.choices{display:inline-flex;gap:4px;max-width:100%;border-radius:14px;background:#e5ebe0;padding:5px}
+button,.stores a{appearance:none;font:600 16px/1.25 Selawik,system-ui,sans-serif;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer;padding:12px 16px}
+.choices button{min-height:48px}
+.choices [aria-pressed=true],.stores a{color:#fffef3;background:#1c4b42}
+button:hover{background:#d4e0d1}
+:focus-visible{outline:3px solid #9a5705;outline-offset:3px}
+.stores{flex-wrap:wrap;margin:16px 0}
+.stores:empty{display:none}
+.stores a{text-decoration:none}
+ol{padding:0;list-style:none;counter-reset:step;margin-top:16px}
+li{position:relative;padding-left:42px;margin-bottom:14px}
+li:before{position:absolute;left:0;top:0;content:counter(step);counter-increment:step;width:28px;height:28px;color:#285343;background:#e1eadb;border-radius:50%;font-weight:600;text-align:center;line-height:28px}
+summary{font-weight:600;padding:13px 0;cursor:pointer}
+details{border-block:1px solid #cdd7c9}
+.callout{padding:14px 17px;border-radius:12px;background:#f5e8c9;font-size:15px;margin-top:20px;color:#554622}
+figure{margin:0;text-align:center;background:#e2eadf;border-radius:34px;padding:32px 18px 18px}
+.device{background:#192d29;border-radius:28px;padding:10px;box-shadow:0 15px 26px #183c382b;width:90%;max-width:314px;margin:auto}
+.device img{width:100%;height:auto;display:block;border-radius:19px;aspect-ratio:686/1097}
+.tour{justify-content:center;margin:18px auto 0;gap:4px}
+.tour button{font-size:15px;padding:11px}
+.tour [aria-pressed=true]{background:#fafff8}
+footer{border-top:1px solid #cdd7c9;color:#53645e}
+[hidden]{display:none!important}
+@media(max-width:780px){
+main{display:block;padding:28px 0}figure{margin-top:32px;padding-top:22px}
+.choices{width:100%;display:flex}.choices button{flex:auto;font-size:15px;padding:9px}
+header{padding:14px 0}.brand{font-size:18px}footer{justify-content:center}
+}
+@media(max-width:420px){.choices button{padding:8px 5px;font-size:14px}.brand{gap:6px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><img src="../src/shell/icons/icon-192.png" width="37" height="37" alt="">Tugboat Hub</div><a href="https://github.com/tugboatdotbot/hub">Source on GitHub</a></header>
+<main>
+<section>
+<h1>Set up your home</h1>
+<p class="lead">Where will you use Hub? Start with one device or share a home across two screens.</p>
+<div class="choices" role="group" aria-label="Choose your setup">
+<button aria-pressed="true" data-mode="tablet">Android tablet</button>
+<button aria-pressed="false" data-mode="pc">Windows PC</button>
+<button aria-pressed="false" data-mode="both">PC + tablet</button>
+</div>
+<div id="availability" class="callout" role="status">Public downloads are still in testing. These steps are for people with a preview build.</div>
+<div id="links" class="stores"></div>
+<div aria-live="polite">
+<section id="tablet">
+<h2>One tablet, no computer</h2>
+<p>Use a 64-bit tablet with Android 9 or later. Speech works offline in English. Live weather and extra screens need a computer.</p>
+<ol>
+<li>Install Tugboat Hub on your tablet.</li>
+<li>Choose <b>Create a home on this tablet</b>, then <b>Create home</b>. Moving from another tablet? Choose <b>Restore a tablet backup</b> first.</li>
+<li>Open <b>Shopping</b> and add an item. To try voice, tap <b>Speak</b> and say “Add apples to my shopping list.”</li>
+</ol>
+<details><summary>Updates and backups</summary><p>Check <b>Menu → About &amp; updates</b>. Before switching apps, use <b>Back up tablet home</b>. Keep the file off the tablet and save the code separately. Uninstalling erases the home.</p></details>
+</section>
+<section id="pc" hidden>
+<h2>Start on your computer</h2>
+<p>Use a Windows x64 PC. The desktop app includes its own software. You can set up speech later.</p>
+<ol>
+<li>Install and open Tugboat Hub. If Windows blocks a preview, leave protections on and stop.</li>
+<li>Choose <b>Try a temporary sample home</b> to explore. To keep changes, choose <b>Create a home on this PC</b>.</li>
+<li>Open <b>Today</b> in the browser. Closing the launcher keeps a saved home running. Open Hub from Start to manage it.</li>
+</ol>
+<details><summary>Updates and backups</summary><p>Store installs update through Microsoft Store. Direct builds with a signed update service have <b>Check updates</b>. Choose <b>Back up my home</b> and keep the recovery code separate. On an empty PC use <b>Restore a PC backup</b>.</p></details>
+</section>
+<section id="both" hidden>
+<h2>Share your PC’s home</h2>
+<p>Keep the computer awake and signed in. The tablet connects over your home Wi-Fi. No USB cable is needed.</p>
+<ol>
+<li>Install Hub on both devices. On the PC, allow Android screens and open the saved home.</li>
+<li>On the PC choose <b>More → Access → Link a screen</b>. On Android choose <b>Scan QR code</b>.</li>
+<li>Check that the tablet says <b>Connected · Encrypted</b>. Approve <b>Allow kitchen controls</b> on the PC only if everyone at that screen may start timers and add groceries.</li>
+</ol>
+<details><summary>Updates and backups</summary><p>Back up your home on the PC. Update each device from its original source. If the tablet loses connection, check the PC is running Hub and both devices are on the same network.</p></details>
+</section>
+</div>
+</section>
+<figure>
+<div class="device"><img id="view" src="../assets/previews/wall.jpg" alt="Sample home with the time and weather above a meadow"></div>
+<figcaption class="tour" role="group" aria-label="Preview Hub screens">
+<button data-shot="wall" aria-pressed="true">Home</button>
+<button data-shot="today" aria-pressed="false">Today</button>
+<button data-shot="guide" aria-pressed="false">Guide</button>
+</figcaption>
+</figure>
+</main>
+<footer><span>Artwork by Tugboat Hub contributors · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><a href="https://github.com/tugboatdotbot/hub/blob/main/docs/guide/README.md">Setup and privacy guide</a></footer>
+<script>
+// Fill these only after the corresponding store listing has been approved.
+const listing={windows:"",android:""};
+const channels={
+  pc:{label:"Microsoft Store",url:/^[A-Z0-9]{10,16}$/.test(listing.windows)?"https://apps.microsoft.com/detail/"+listing.windows:""},
+  tablet:{label:"Google Play",url:/^[a-z]\w*(\.[a-z]\w*)+$/.test(listing.android)?"https://play.google.com/store/apps/details?id="+listing.android:""}
+};
+function choose(mode){
+  for(const b of document.querySelectorAll("[data-mode]")){
+    const active=mode===b.dataset.mode;
+    b.setAttribute("aria-pressed",String(active));
+    document.getElementById(b.dataset.mode).hidden=!active;
+  }
+  const links=document.getElementById("links");
+  links.replaceChildren();
+  let available=true;
+  for(const name of mode==="both"?["pc","tablet"]:[mode]){
+    const {url,label}=channels[name];
+    if(!url){available=false;continue}
+    const link=document.createElement("a");
+    link.textContent=label;link.href=url;links.append(link);
+  }
+  document.getElementById("availability").hidden=available;
+}
+for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>choose(b.dataset.mode);
+choose("tablet");
+const shots={wall:"Sample home with the time and weather above a meadow",today:"Today in the sample household",guide:"Hub setup guide"};
+const screens=document.querySelectorAll("[data-shot]");
+for(const b of screens)b.onclick=()=>{
+  for(const other of screens)other.setAttribute("aria-pressed",String(other===b));
+  const view=document.getElementById("view");
+  view.src="../assets/previews/"+b.dataset.shot+".jpg";
+  view.alt=shots[b.dataset.shot];
+};
+</script>
+</body>
+</html>
