@@ -105,7 +105,7 @@ $meta=Join-Path $build 'Version.cs'
 $attrs='using System.Reflection; [assembly:AssemblyProduct("Tugboat Hub")] [assembly:AssemblyInformationalVersion("'+$version+'")] [assembly:AssemblyVersion("'+($version.Split('-')[0])+'.0")]'
 [IO.File]::WriteAllText($meta,$attrs)
 $opts=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/win32icon:$ico",'/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.IO.Compression.dll','/r:Microsoft.CSharp.dll')
-& $csc @opts "/out:$bundle\Tugboat Hub.exe" (Join-Path $PSScriptRoot 'Hub.cs') $meta
+& $csc @opts "/out:$bundle\Tugboat Hub.exe" (Join-Path $PSScriptRoot 'Hub.cs') (Join-Path $PSScriptRoot 'Desktop.cs') $meta
 if($LASTEXITCODE){throw 'Launcher build failed'}
 Set-HubSignature "$bundle\Tugboat Hub.exe"
 $archive=Join-Path $build 'Payload.zip'

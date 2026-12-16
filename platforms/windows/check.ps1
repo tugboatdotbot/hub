@@ -103,6 +103,10 @@ $choicesFile=Join-Path $env:LOCALAPPDATA 'Tugboat Hub\Home\windows-launch.txt'
 Assert-HubLaunchChoices $false $true
 [IO.File]::WriteAllText($choicesFile,'computer-offline')
 Write-Output 'Verified desktop linked restart, sample isolation, disabling, and malformed settings'
+
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File "$PSScriptRoot\check-launcher.ps1" -Bundle $folder
+if($LASTEXITCODE){throw 'Desktop launcher checks failed.'}
+
 # An earlier verified package, staged separately. An invalid replacement
 # must leave the selected Start menu target untouched.
 if(!(Test-Path -LiteralPath "$folder\runtime\whisper\files.json")){throw 'Missing runtime'}

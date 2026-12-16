@@ -183,7 +183,7 @@ namespace Tugboat {
                 Font=new Font("Segoe UI",19,FontStyle.Bold),Bounds=new Rectangle(0,0,510,78),Padding=new Padding(22,18,0,0)};
             string version=Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
             var message=new Label{Bounds=new Rectangle(25,96,459,73),Text="Windows preview  "+version+Environment.NewLine+
-                "Includes a private runtime and a Start menu shortcut. Your saved home stays on this computer across updates."};
+                "Open Hub from the Start menu. Everything you need is included. Your saved home stays here across updates."};
             var voice=new CheckBox{Text="Set up local speech when Hub opens",Bounds=new Rectangle(26,170,460,29)};
             var note=new Label{Text="Reuses installed speech files. A first download with reply voices can use 630 MB. The microphone stays off.",Bounds=new Rectangle(47,202,420,52)};
             var startup=new CheckBox{Text="Start my home on this PC when I sign in",Bounds=new Rectangle(26,258,465,31)};
@@ -196,6 +196,13 @@ namespace Tugboat {
             var cancel=new Button{Text="Close",Bounds=new Rectangle(371,366,113,44),DialogResult=DialogResult.Cancel};
             var help=new Label{Text="Removal keeps your household and downloaded models.",Bounds=new Rectangle(26,419,465,26)};
             form.Controls.AddRange(new Control[]{title,message,voice,note,startup,install,restore,remove,cancel,help});
+            if(existing==null&&!installed&&prior==null){
+                restore.Visible=remove.Visible=false;
+                cancel.Text="Cancel";
+                help.Text="No extra software to install.";
+                help.SetBounds(26,374,328,42);
+                form.ClientSize=new Size(510,430);
+            }
             form.CancelButton=cancel;
             EventHandler action=delegate(object sender,EventArgs e){
                 if(sender==remove&&MessageBox.Show("Remove only version "+version+"? Your saved home will be kept.",Product,
@@ -203,7 +210,7 @@ namespace Tugboat {
                 form.UseWaitCursor=true;form.Enabled=false;
                 try{
                     using(var mutex=System.Threading.Mutex.OpenExisting(@"Local\TugboatHubPreviewDesktop")){
-                        throw new IOException("Close the running Hub window and try again.");
+                        throw new IOException("Reopen Hub from Start, select Stop and choose another home, then close Hub and try again.");
                     }
                 }catch(System.Threading.WaitHandleCannotBeOpenedException){
                     try{

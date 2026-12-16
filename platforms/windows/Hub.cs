@@ -129,6 +129,7 @@ namespace Tugboat {
                 RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true
             };
             start.EnvironmentVariables["HUB_SETUP_PIPE"]="1";
+            start.StandardOutputEncoding=new System.Text.UTF8Encoding(false);
             foreach(string key in new[]{"NODE_OPTIONS","NODE_PATH","NODE_TLS_REJECT_UNAUTHORIZED",
                 "HUB_WHISPER_MODEL","HUB_WHISPER_BIN","CREW_TOOLS_DIR","TUGBOAT_MODEL_DIR"})
                 start.EnvironmentVariables.Remove(key);
@@ -169,7 +170,7 @@ namespace Tugboat {
         }
     }
 
-    public sealed class HomeWindow : Form {
+    public sealed partial class HomeWindow : Form {
         readonly Host server=new Host();
         readonly CheckBox wifi=new CheckBox();
         readonly CheckBox offline=new CheckBox();
@@ -180,7 +181,8 @@ namespace Tugboat {
         string url;
         bool running;
 
-        readonly string folder=AppDomain.CurrentDomain.BaseDirectory;
+        readonly string folder;
+        readonly System.Windows.Forms.Timer updateClock=new System.Windows.Forms.Timer{Interval=24*60*60*1000};
         readonly Button voice=new Button(), update=new Button();
         readonly CheckBox automatic=new CheckBox();
         readonly string optIn=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tugboat Hub","CheckForUpdates");
@@ -194,10 +196,12 @@ namespace Tugboat {
             if(answer==DialogResult.OK)Work(true);
         }
         async void Work(bool speech) {
-            if(working||running)return;
+            if(working||backingUp||(speech&&running))return;
             working=true;
+            backup.Enabled=false; stop.Enabled=false;
             transfer=new CancellationTokenSource();
             voice.Text="Cancel";
+            voice.Enabled=true;
             home.Enabled=sample.Enabled=update.Enabled=automatic.Enabled=false;
             state.Text=speech?"Checking local voice…":"Checking for a signed update…";
             try{
@@ -217,6 +221,7 @@ namespace Tugboat {
                     pending=PackageTools.VerifyUpdate(parts[2]);
                     update.Text="Install update";
                     state.Text="Version "+parts[1]+" is ready. Choose Install update to switch.";
+                    if(tray.Visible&&!Visible)tray.ShowBalloonTip(5000,"Hub update ready","Open Hub to install when convenient.",ToolTipIcon.Info);
                 }else state.Text="You have the latest version.";
             }catch(OperationCanceledException){state.Text="Canceled. No partial file was installed.";}
             catch(Exception trouble){
@@ -226,14 +231,19 @@ namespace Tugboat {
                 transfer.Dispose();transfer=null;working=false;
                 if(!IsDisposed){
                     voice.Text="Set up or repair voice";
-                    home.Enabled=sample.Enabled=update.Enabled=voice.Enabled=automatic.Enabled=true;
+                    home.Enabled=sample.Enabled=update.Enabled=automatic.Enabled=stop.Enabled=true;
+                    voice.Enabled=!running;
+                    backup.Enabled=!temporary;
+                    if(running&&pending==null)state.Text+=Environment.NewLine+"Your saved home is still running.";
                 }
             }
         }
         void CheckUpdate() {
             if(pending==null){Work(false);return;}
             try{
+                if(running&&MessageBox.Show(this,"Install this update now? Hub will stop and linked screens will disconnect until you reopen the home.","Update Hub",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
                 var file=PackageTools.VerifyUpdate(Path.GetFileNameWithoutExtension(pending));
+                if(running)Stop();
                 Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
                 Close();
             }catch(Exception e){MessageBox.Show(this,e.Message,Text);}
@@ -247,7 +257,11 @@ namespace Tugboat {
             update.Text="Check updates";
             update.Visible=channel;
             update.Click+=delegate{CheckUpdate();};
-            automatic.Text="Check and download verified updates when I open Hub";
+            automatic.Text="Check for verified updates on launch and daily";
+            updateClock.Tick+=delegate{
+                if(automatic.Checked&&!temporary&&!working&&!backingUp&&pending==null)Work(false);
+            };
+            if(channel)updateClock.Start();
             automatic.Bounds=new Rectangle(26,436,455,30);
             automatic.Visible=channel;
             automatic.Checked=channel&&File.Exists(optIn);
@@ -258,16 +272,31 @@ namespace Tugboat {
                 }catch(IOException e){MessageBox.Show(this,e.Message,Text);}
             };
             Controls.Add(automatic);
-            ClientSize=new Size(502,channel?540:504);
+            if(File.Exists(Path.Combine(folder,"AppxManifest.xml"))){
+                var startup=new LinkLabel{Bounds=new Rectangle(26,498,452,29),Text="Manage sign-in in Windows Startup Apps",LinkColor=ink};
+                startup.LinkClicked+=delegate{
+                    try{Process.Start(new ProcessStartInfo("ms-settings:startupapps"){UseShellExecute=true});}
+                    catch{MessageBox.Show(this,"Open Windows Settings, then Apps and Startup.",Text);}
+                };
+                Controls.Add(startup);
+            }
+            Style(backup,26,channel?475:440,450,false);
+            backup.Click+=delegate{TransferHome();};
+            ClientSize=new Size(502,channel?608:File.Exists(Path.Combine(folder,"AppxManifest.xml"))?598:570);
             Shown+=delegate{
                 var args=Environment.GetCommandLineArgs();
-                if(Array.IndexOf(args,"--sign-in")>=0)Run(false);
+                if(Array.IndexOf(args,"--sign-in")>=0 && File.Exists(savedFile)){
+                    Run(false,true);
+                    if(running&&automatic.Checked)Work(false);
+                }
                 else if(Array.IndexOf(args,"--voice")>=0)Work(true);
                 else if(automatic.Checked)Work(false);
             };
         }
 
-        public HomeWindow(){
+        public HomeWindow():this(AppDomain.CurrentDomain.BaseDirectory){}
+        internal HomeWindow(string directory){
+            folder=directory;
             Text="Tugboat Hub";
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition=FormStartPosition.CenterScreen;
@@ -299,24 +328,26 @@ namespace Tugboat {
             sample.Text="Try a temporary sample home";
             stop.Text="Stop and choose another home";
             Options();
-            var note=new Label{Bounds=new Rectangle(26,ClientSize.Height-63,453,60),Text="Keep this window open while using Hub. Closing it stops this PC’s server. Your saved home stays on this computer."};
+            ConfigureTray();
+            var note=new Label{Bounds=new Rectangle(26,ClientSize.Height-63,453,60),Text="Closing this window keeps a saved home running. Reopen from Start or the system tray. A sample ends when you close it."};
             Controls.Add(note);
             home.Click+=delegate{if(running)Open();else Run(false);};
             sample.Click+=delegate{Run(true);};
             stop.Click+=delegate{Stop();};
             timer.Interval=2000;
             timer.Tick+=delegate{
-                if(running && !server.Alive){Stop();state.Text="The server stopped. Open the home again to resume.";}
+                if(running && !server.Alive){Stop();Reveal();state.Text="Hub stopped unexpectedly. Reopen your saved home to reconnect your screens.";}
             };
             FormClosing+=delegate(object sender,FormClosingEventArgs e){
-                if(working&&e.CloseReason==CloseReason.UserClosing){
+                if(e.CloseReason!=CloseReason.UserClosing)return;
+                if(backingUp){e.Cancel=true;return;}
+                if(running&&!temporary&&!quitting){e.Cancel=true;ToTray(true);return;}
+                if(working){
                     e.Cancel=true; transfer.Cancel();state.Text="Canceling…";return;
                 }
-                if (running && e.CloseReason==CloseReason.UserClosing &&
-                    MessageBox.Show(this,"Stop Hub and disconnect linked screens? Your saved home stays on this PC.","Close Tugboat Hub",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)
-                    e.Cancel=true;
+                if(temporary&&MessageBox.Show(this,"End the sample and discard its changes?","Close sample",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)e.Cancel=true;
             };
-            FormClosed+=delegate{timer.Dispose();server.Dispose();};
+            Disposed+=delegate{updateClock.Dispose();timer.Dispose();server.Dispose();tray.Dispose();trayMenu.Dispose();};
             Stop();
         }
 
@@ -332,8 +363,11 @@ namespace Tugboat {
         void Stop(){
             timer.Stop();
             server.Dispose();
-            running=false;
-            home.Text="Open my saved home";
+            running=temporary=false;
+            tray.Visible=false;
+            home.Text=File.Exists(savedFile)?"Open my saved home":"Create a home on this PC";
+            backup.Text=File.Exists(savedFile)?"Back up my home":"Restore a PC backup";
+            backup.Enabled=true;
             sample.Visible=true;
             stop.Visible=false;
             voice.Enabled=update.Enabled=automatic.Enabled=true;
@@ -344,7 +378,7 @@ namespace Tugboat {
             try { Process.Start(new ProcessStartInfo(url){UseShellExecute=true}); }
             catch(Exception){MessageBox.Show(this,"Open "+url+" in your browser.",Text);}
         }
-        void Run(bool demo){
+        void Run(bool demo,bool quiet=false,bool openBrowser=true){
             if (!demo && wifi.Checked && !HomeChoices.Load().Linked && MessageBox.Show(this,
                 "Allow encrypted Android screens each time this home starts, including at sign-in?\n\nPair in More → Access → Link a screen. To turn this off, stop Hub, uncheck the Wi-Fi option and reopen your saved home.",
                 Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
@@ -357,19 +391,24 @@ namespace Tugboat {
                     !File.Exists(Path.Combine(local,"Tugboat Hub","Home","household.sqlite3"))){
                     if(MessageBox.Show(this,"Import your Meadow household? Stop the previous host first. Hub will check a copy and keep the original. Older screens need pairing again.",Text,
                         MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes){Stop();return;}
-                    PackageTools.Run(AppDomain.CurrentDomain.BaseDirectory,"tools/home-data.mjs import-meadow",null,CancellationToken.None);
+                    PackageTools.Run(folder,"tools/home-data.mjs import-meadow",null,CancellationToken.None);
                 }
-                url=server.Start(AppDomain.CurrentDomain.BaseDirectory,demo,!demo&&wifi.Checked,offline.Checked);
+                url=server.Start(folder,demo,!demo&&wifi.Checked,offline.Checked);
                 running=true;
+                temporary=demo;
+                backup.Enabled=!demo;
+                if(!demo)backup.Text="Back up my home";
                 state.Text=(demo?"Sample home":wifi.Checked?"Saved home · Use More → Access to link a screen":"Saved home · This computer only")+
                     Environment.NewLine+url;
                 home.Text="Open Hub in my browser";
                 sample.Visible=false;
                 stop.Visible=true;
-                voice.Enabled=update.Enabled=automatic.Enabled=false;
+                voice.Enabled=false;
+                update.Enabled=automatic.Enabled=!demo;
                 wifi.Enabled=offline.Enabled=false;
                 timer.Start();
-                Open();
+                tray.Visible=!demo;
+                if(quiet)ToTray(false);else if(openBrowser)Open();
             } catch(Exception e) {Stop();MessageBox.Show(e.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
             finally {Enabled=true;UseWaitCursor=false;}
         }
@@ -383,9 +422,15 @@ namespace Tugboat {
             Application.SetCompatibleTextRenderingDefault(false);
             bool first;
             using(var single=new Mutex(true,@"Local\TugboatHubPreviewDesktop",out first)){
-                if(!first){MessageBox.Show("Tugboat Hub is already open. Choose it from the taskbar.","Tugboat Hub");return;}
-                Application.Run(new HomeWindow());
-                single.ReleaseMutex();
+                using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\TugboatHubPreviewShow")){
+                    if(!first){show.Set();return;}
+                    using(var window=new HomeWindow()){
+                        var signal=new System.Windows.Forms.Timer{Interval=350};
+                        signal.Tick+=delegate{if(show.WaitOne(0))window.Reveal();};
+                        signal.Start();
+                        try{Application.Run(window);}finally{signal.Dispose();single.ReleaseMutex();}
+                    }
+                }
             }
         }
     }
