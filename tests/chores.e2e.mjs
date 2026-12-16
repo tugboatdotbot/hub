@@ -255,10 +255,19 @@ await runCheck({ id: "chores" }, async (t) => {
   await quiet();
   const before = await wall.evaluate(() => window.__shell.host().lastUnseen.chores ?? 0);
   await clock("16:00", thursday);
-  const refreshed = await t.waitFor((b) => Boolean(window.__shell.state().signals?.["chores.left"]) && (window.__shell.host().lastUnseen.chores ?? 0) > b && !window.__shell.host().unseen, before, 20_000);
-  const sig3 = await signal();
-  const host3 = await wall.evaluate(() => ({ ...window.__shell.host(), focus: window.__shell.state().focus, frames: document.querySelectorAll("#applet-frames iframe").length, shown: !document.getElementById("applet").hidden }));
-  t.check("5. when its list runs out, the wall loads Chores unseen; it hands in the new day and is let go, showing nothing", refreshed && JSON.stringify((sig3?.data?.people ?? []).map((p) => `${p.name}:${p.left}`)) === JSON.stringify(["Mia:1 left", "Sam:3 left", "Anyone:1 left"]) && !host3.focus && host3.frames === 0 && !host3.shown, JSON.stringify(host3) + " " + JSON.stringify(sig3?.data));
+  // Take the count and frame snapshot in the same browser turn. Another
+  // applet (often Stars) can begin a background refresh between two reads.
+  const snapshot = await wall.waitForFunction((b) => {
+    const host = window.__shell.host(), state = window.__shell.state();
+    const sig3 = state.signals?.["chores.left"];
+    if (!sig3 || (host.lastUnseen.chores ?? 0) <= b || host.unseen) return false;
+    return { sig3, host3: { ...host, focus: state.focus,
+      frames: document.querySelectorAll("#applet-frames iframe").length,
+      shown: !document.getElementById("applet").hidden } };
+  }, before, { timeout: 20_000 });
+  const { sig3, host3 } = await snapshot.jsonValue();
+  await snapshot.dispose();
+  t.check("5. when its list runs out, the wall loads Chores unseen; it hands in the new day and is let go, showing nothing", JSON.stringify((sig3?.data?.people ?? []).map((p) => `${p.name}:${p.left}`)) === JSON.stringify(["Mia:1 left", "Sam:3 left", "Anyone:1 left"]) && !host3.focus && host3.frames === 0 && !host3.shown, JSON.stringify(host3) + " " + JSON.stringify(sig3?.data));
   await t.shot("wall-card-unseen");
 
   // ---- 6. On the phone: add a chore for weekdays; pause it; remove it and Undo -------------------------------------
