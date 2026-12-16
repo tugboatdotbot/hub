@@ -7,7 +7,7 @@ export function painting() {
   const calm=matchMedia("(prefers-reduced-motion: reduce)");
   const legacy=/TugboatHubScreen\//.test(navigator.userAgent)&&!navigator.userAgent.includes("HubPainting/1");
   const available=window.HUB_MOTION&&!legacy;
-  let frame, light, timeout, repaint, failed=false, covered=false, preference="";
+  let frame, light, timeout, repaint, demo=false, failed=false, covered=false, preference="";
   try {preference=localStorage.getItem("hub.motion")||"";}catch{}
   function stop() {
     clearTimeout(timeout);
@@ -53,7 +53,7 @@ export function painting() {
     if(!light)return;
     document.body.classList.toggle("night",light.night||light.quiet);
     document.getElementById("motion-setting").hidden=!available||light.still;
-    control.checked=!!available&&!light.still&&!failed&&(preference?preference==="on":!calm.matches);
+    control.checked=!!available&&!light.still&&!failed&&(preference?preference==="on":!demo&&!calm.matches);
     if(!control.checked)return stop();
     if(frame)return budget();
     if(document.hidden||covered)return;
@@ -76,7 +76,7 @@ export function painting() {
   calm.addEventListener("change",draw);
   document.addEventListener("visibilitychange",draw);
   return {
-    update(data){light=data;draw();},
+    update(data,offlineDemo=false){light=data;demo=offlineDemo;draw();},
     pause(value){covered=value;draw();}
   };
 }

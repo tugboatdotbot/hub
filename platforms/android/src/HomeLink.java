@@ -84,10 +84,12 @@ final class HomeLink {
     interface Status {void change(String state);}
     private final Status status;
     private WebMessagePort port;
-    HomeLink(Context c,SharedPreferences p,Status callback){
-        context=c.getApplicationContext();prefs=p;status=callback;
-        tablet=new TabletHome(context);
-        pin=prefs.getString("tabletId","");
+    HomeLink(Context c,SharedPreferences p,Status callback){this(c,p,callback,false);}
+    HomeLink(Context c,SharedPreferences p,Status callback,boolean demo){
+        // Only real homes have a context for scheduling Android alarms.
+        context=demo?null:c.getApplicationContext();prefs=p;status=callback;
+        tablet=new TabletHome(c.getApplicationContext(),demo);
+        pin=demo?UUID.randomUUID().toString().replace("-",""):prefs.getString("tabletId","");
         if(!pin.matches("[0-9a-f]{32}"))throw new IllegalStateException();
         origin="https://hub-"+pin+".invalid";
         sockets=null;token=local=null;

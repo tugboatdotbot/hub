@@ -119,6 +119,10 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 #weather { padding:6px 0 16px; color:var(--ink-quiet) }
 #weather strong { font:normal 1.37rem/1.3 var(--font-heading); color:var(--ink) }
 #weather strong,#weather small,#voice,#art-note { display:block }
+#demo-lights { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:0 0 16px }
+#demo-lights strong { margin-right:auto }
+#demo-lights button { flex:1 0 auto }
+#demo-lights button[aria-pressed=true] { background:#f9db96; color:#3d321c }
 #features { display:grid; grid-template-columns:1fr 1fr; gap:9px }
 .feature { display:flex; align-items:center; gap:12px; min-width:0; padding:16px; background:var(--soft); text-align:left; min-height:82px; font-size:1.07rem }
 .feature span { flex:1; min-width:0 }

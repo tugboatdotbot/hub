@@ -18,7 +18,10 @@ final class TabletHome {
     private volatile boolean closed;
     private BufferedReader replies;
     private final ScheduledExecutorService watchdog=Executors.newSingleThreadScheduledExecutor();
-    TabletHome(Context c){
+    private final boolean demo;
+    TabletHome(Context c){this(c,false);}
+    TabletHome(Context c,boolean demo){
+        this.demo=demo;
         context=c;
         app=new File(c.getNoBackupFilesDir(),"hub-app");
     }
@@ -85,7 +88,7 @@ final class TabletHome {
         }finally{if(job.isAlive())job.destroyForcibly();}
     }
     private void start()throws Exception{
-        child=launch("tools/tablet-engine.mjs",new File(context.getNoBackupFilesDir(),"tablet-home.sqlite").getAbsolutePath());
+        child=launch("tools/tablet-engine.mjs",demo?"--demo":new File(context.getNoBackupFilesDir(),"tablet-home.sqlite").getAbsolutePath());
         if(closed){child.destroy();throw new IOException();}
         replies=new BufferedReader(new InputStreamReader(child.getInputStream(),StandardCharsets.UTF_8));
     }

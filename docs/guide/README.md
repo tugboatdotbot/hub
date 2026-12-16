@@ -66,6 +66,17 @@ On Android open **Menu → Away from home**. Enter the PC’s Tailscale IPv4 add
 
 This screen still controls your real household. Keep Tailscale connected while away. You don't need USB, Android debugging or router port forwarding. The PC's firewall and Tailscale access rules must allow this tablet to reach the linked-screen port. Keep other access restricted.
 
+## Show an offline demo
+
+On a supported Android tablet, choose **Menu → Offline demo → Start demo**. From the first setup screen choose **Try offline demo**. Look for **Offline demo** below the date. This is a fictional household. No PC, account, Wi-Fi or Tailscale connection is needed.
+
+- Open **Today** to see the example forecast, calendar, shopping, tasks and picnic checklist. The demo starts with a still meadow. To animate it, choose **More & settings → Moving painting**.
+- Tap **Speak** and say “Turn on the porch light” or “Add apples to the shopping list.” The two lights are simulated. English speech runs on the tablet.
+- For hands-free use, choose **Menu → Listen for Hey Tugboat** in the demo. Turn on **Keep talking** to continue without repeating the name. Keep Hub visible while using demo timers.
+- Choose **Menu → Reset demo** to start over. Restarting Hub also starts a fresh demo. **Menu → Exit demo** discards changes and returns to setup or your saved home, including its listening preferences.
+
+Demo mode keeps your pairing and home data separate. Anyone holding the tablet can exit it. Stay with the tablet when showing it to others.
+
 ## Start on the tablet alone
 
 1. [Build the Android app](../../CONTRIBUTING.md#hub-packaging) for a supported 64-bit tablet. Install it and choose **Create a home on this tablet → Create home**. Hub and English speech run locally. No computer, account or pairing code is required.

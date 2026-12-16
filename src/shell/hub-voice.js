@@ -361,7 +361,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   async function finishReply(turn,kind,wake,previous){
     const finished=(!wake&&!android)||turn.signal.aborted||playback===previous||await playback;
     if(responding!==turn)return;
-    const eligible=["time","date","weather","timers","timer","repeatItem","widgetDraft","widgetInstalled"].includes(kind)||
+    const eligible=["time","date","weather","timers","timer","demoLight","repeatItem","widgetDraft","widgetInstalled"].includes(kind)||
       (["list","help"].includes(kind)&&(kitchenTurns||navigator.userAgent.includes("HubConversation/1")));
     if(wake&&eligible&&finished&&!turn.signal.aborted&&!paused&&!document.hidden&&!field.value.trim()&&
       !document.querySelector("dialog[open]"))

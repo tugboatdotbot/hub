@@ -12,8 +12,8 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   const dir=mkdtempSync(join(tmpdir(),"hub-embedded-"));
   const engine=fileURLToPath(new URL("../tools/tablet-engine.mjs",import.meta.url));
   t.after(()=>rmSync(dir,{recursive:true,force:true,maxRetries:3}));
-  function launch(){
-    const child=spawn(process.execPath,[engine,join(dir,"home.sqlite")],{cwd:dir,env:{
+  function launch(demo=false){
+    const child=spawn(process.execPath,[engine,demo?"--demo":join(dir,"home.sqlite")],{cwd:dir,env:{
       SystemRoot:process.env.SystemRoot,HOME:dir,TMPDIR:dir,USERPROFILE:dir,TEMP:dir
     }});
     const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
@@ -48,8 +48,36 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   const pending=await app.call("conversation",{text:"Make a gardening widget"});
   assert.equal(pending.kind,"widgetDraft");
   await app.close();
+  // Launch the same child with no database path. A demo cannot read or
+  // modify the "Travel" widget in this temporary home.
+  const demo=launch(true);
+  const family=await demo.call("home");
+  assert.equal(family.sample,true);
+  assert.ok(family.weather?.title&&family.events.length);
+  assert.equal(family.tasks.length,2);
+  assert.equal(family.shopping.items.length,3);
+  assert.deepEqual(family.widgets.map((w:{title:string})=>w.title),["Picnic checklist"]);
+  assert.deepEqual(family.demoLights,{kitchen:true,porch:false});
+  await demo.call("pairing",{},403);
+  await demo.call("demoLight",{room:"bedroom",on:true},400);
+  await demo.call("demoLight",{room:"porch",on:"no"},400);
+  await demo.call("demoLight",{room:"porch",on:true});
+  await demo.call("conversation",{text:"Switch the kitchen lights off."});
+  await demo.call("addItem",{text:"Demo only",requestId:"demo-only-food"});
+  const altered=await demo.call("home");
+  assert.deepEqual(altered.demoLights,{kitchen:false,porch:true});
+  assert.equal(altered.shopping.items.length,4);
+  await demo.close();
+  const reset=launch(true);
+  const fresh=await reset.call("home");
+  assert.deepEqual(fresh.demoLights,family.demoLights);
+  assert.equal(fresh.shopping.items.length,3);
+  await reset.close();
   const again=launch();
   const saved=await again.call("home");
+  assert.equal(saved.demoLights,undefined);
+  assert.equal(saved.shopping.items.length,0);
+  await again.call("demoLight",{room:"porch",on:true},403);
   assert.equal(saved.widgets.length,1);
   assert.equal(saved.widgets[0].title,"Travel");
   assert.equal(saved.widgets[0].tasks[1].done,true);

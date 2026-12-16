@@ -3,6 +3,10 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.37 · Offline Android demo
+
+- Choose **Menu → Offline demo** or **Try offline demo** at setup. Try voice, simulated lights and a fictional household without connecting to a PC. Reset the examples or exit to your own home.
+
 ## v0.2.0-preview.36 · Away from home
 
 - An already linked Android screen can use **Menu → Away from home** to verify the same PC over Tailscale. Home Wi-Fi pairing stays in place.

@@ -6,6 +6,7 @@
 
 Test [hands-free conversation](../../docs/guide/README.md#hands-free-conversation) across a restart and a same-key app update. On a disposable HubLocal emulator started with `-no-audio`, open a test tablet home with listening off. Run `test/check-hands-free.ps1 -Emulator emulator-PORT -Apk PATH_TO_PREVIEW` with the matching APK. The check grants microphone permission in the emulator, reinstalls the app in place and verifies Stop, background pause and both follow-up choices.
 
+- In airplane mode, [try the offline demo](../../docs/guide/README.md#show-an-offline-demo). Change a light, reset the sample and check the original state. Restart Hub before exiting. Check that it stays in the demo, then exit and verify the saved home. For the automated version run the same emulator check with `-OfflineDemo` in airplane mode with Wi-Fi off.
 - On a test device, [start a home on the tablet](../../docs/guide/README.md#start-on-the-tablet-alone). Ask someone to add basil to Shopping, find it again and start a two-minute timer. See where they need help.
 - With permission, tap **Speak** and [make a checklist by voice](../../docs/guide/README.md#make-a-widget-by-voice). Reopen Hub and check the list. [Back up and restore](../../docs/guide/README.md#back-up-or-restore-a-tablet) on an empty test device.
 - On a separate test screen, [link to a computer](../../docs/guide/README.md#link-an-android-screen). Check that an update preserves pairing and the shopping list.

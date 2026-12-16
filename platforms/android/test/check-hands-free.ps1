@@ -1,6 +1,6 @@
 # Only a disposable HubLocal emulator, launched without audio. Requires a
 # preview with a test tablet home, currently on the wall with listening off.
-param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$Apk)
+param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$Apk,[switch]$OfflineDemo)
 $ErrorActionPreference='Stop'
 $adb=Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 $pkg='org.tugboathub.preview'
@@ -99,6 +99,42 @@ Restart-HubTest
 Assert-HubMode 'off'
 Select-HubHandsFree $true $true
 Assert-HubMode 'talk'
+if($OfflineDemo){
+ if((Invoke-Tablet shell settings get global airplane_mode_on) -ne '1' -or
+    (Invoke-Tablet shell ip route | Select-String '^default ')){
+   throw 'Test the demo in airplane mode with Wi-Fi off.'
+ }
+ Select-HubItem '^Menu$'
+ Select-HubItem '^Offline demo$'
+ Select-HubItem '^Start demo$'
+ function Assert-DemoHome {
+  Assert-HubMode 'off'
+  $nodes=Read-HubScreen
+  if(!($nodes|Where-Object {$_.text -eq 'Offline demo'}) -or
+     !($nodes|Where-Object {$_.text -eq 'Shopping 3'})){throw 'Not the example household'}
+ }
+ Assert-DemoHome
+ Select-HubItem '^Today$'
+ Select-HubItem '^Porch · Off$'
+ if(!(Read-HubScreen|Where-Object {$_.text -eq 'Porch · On'})){throw 'Demo light did not switch on'}
+ Select-HubItem '^Menu$'
+ Select-HubItem '^Reset demo$'
+ Select-HubItem '^Reset demo$'
+ Assert-DemoHome
+ Select-HubItem '^Today$'
+ if(!(Read-HubScreen|Where-Object {$_.text -eq 'Porch · Off'})){throw 'Demo changes not reset'}
+ Restart-HubTest
+ Assert-DemoHome
+ Select-HubItem '^Menu$'
+ Select-HubItem '^Exit demo$'
+ Select-HubItem '^Exit demo$'
+ Assert-HubMode 'talk'
+ if(Read-HubScreen|Where-Object {$_.text -eq 'Offline demo'}){throw 'Expected the saved home'}
+ Select-HubItem '^Stop$'
+ Assert-HubMode 'off'
+ 'Offline demo, reset, restart, exit and listening preference checks passed.'
+ return
+}
 Restart-HubTest
 Assert-HubMode 'talk'
 Invoke-Tablet shell input keyevent KEYCODE_HOME

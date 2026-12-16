@@ -259,7 +259,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
   function update(d){
     const first=!model;
     model=d;
-    art.update(d.light);
+    art.update(d.light,!!d.demoLights);
     const qty=d.shopping?.items.filter(i=>!i.done).length||0;
     $("shop").hidden=$("open-shopping").hidden=!d.shopping;
     $("badge").hidden=!qty;

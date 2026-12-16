@@ -7,21 +7,24 @@ import {once} from "node:events";
 import {runCheck} from "./harness.mjs";
 
 await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{lan:false}},async t=>{
-  const engine=spawn(process.execPath,["tools/tablet-engine.mjs",join(t.brain.dir,"tablet.sqlite")],
-    {stdio:["pipe","pipe","inherit"],windowsHide:true});
-  const lines=createInterface({input:engine.stdout})[Symbol.asyncIterator]();
-  const exited=once(engine,"exit");
-  try{
-    const ctx=await t.newContext({userAgent:"Android TugboatHubScreen/3 HubPainting/1 HubConversation/2 HubWidget/1",
+  let engine,lines,exited;
+  const actions=[];
+  function start(path){
+    engine=spawn(process.execPath,["tools/tablet-engine.mjs",path],
+      {stdio:["pipe","pipe","inherit"],windowsHide:true});
+    lines=createInterface({input:engine.stdout})[Symbol.asyncIterator]();
+    exited=once(engine,"exit");
+  }
+  async function openTablet(demo=false){
+    const ctx=await t.newContext({userAgent:"Android TugboatHubScreen/3 HubVoice/1 HubPainting/1 HubConversation/2 HubWidget/1",
       viewport:{width:686,height:1097},hasTouch:true});
     const page=await ctx.newPage();
     page.setDefaultTimeout(8000);
     page.on("pageerror",e=>t.errors.push(e.message));
-    const $=id=>page.locator("#"+id);
-    await page.addInitScript(()=>{
+    await page.addInitScript(isDemo=>{
+      if(isDemo)window.HUB_MOTION=true;
       window.MEADOW_PHONE=window.HUB_TABLET_HOME=window.HUB_LOCAL_SPEECH=true;
-    });
-    const actions=[];
+    },demo);
     await page.route("**/api/hub",async route=>{
       const body=route.request().postDataJSON();
       actions.push(body.action);
@@ -32,6 +35,12 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
       await route.fulfill({status:json.status,json});
     });
     await page.goto(t.brain.url+"hub");
+    return page;
+  }
+  start(join(t.brain.dir,"tablet.sqlite"));
+  try{
+    const page=await openTablet();
+    const $=id=>page.locator("#"+id);
     await page.locator("#welcome [data-open=setup]").click();
     t.check("first steps explain local storage and require no permissions",
       /this tablet/.test(await $("home-location").innerText())&&!await page.locator("#setup a").count()&&
@@ -101,6 +110,35 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await button("Discard").click();
     await $("widget-draft").waitFor({state:"hidden"});
     t.check("discarding a second preview leaves one installation",actions.filter(a=>a==="installWidget").length===1);
+    await page.context().close();
+    engine.stdin.end();
+    await exited;
+    start("--demo");
+    const sample=await openTablet(true);
+    await sample.locator("#sample-label").filter({hasText:"Offline demo"}).waitFor();
+    t.check("a sample skips setup and opens with a clear demo label",await sample.locator("#welcome").isHidden());
+    await sample.locator('#dock [data-open="today"]').click();
+    const kitchen=sample.locator("#demo-kitchen"),porch=sample.locator("#demo-porch");
+    t.check("the sample shows its forecast and both lights",await sample.locator("#weather").isVisible()&&
+      await kitchen.getAttribute("aria-pressed")==="true"&&await porch.getAttribute("aria-pressed")==="false");
+    await kitchen.click();
+    await sample.locator('#demo-kitchen[aria-pressed="false"]').waitFor();
+    await sample.evaluate(()=>hubVoice.receive(hubVoice.begin(true),"Hey Tugboat, turn on the porch lights"));
+    await sample.locator('#demo-porch[aria-pressed="true"]').waitFor();
+    t.check("the same lights work by touch and an Android wake turn",await kitchen.getAttribute("aria-pressed")==="false"&&
+      actions.includes("voiceShortcut")&&actions.includes("demoLight"));
+    t.check("the demo starts with a still background and offers a follow-up",!await sample.locator("#motion").isChecked()&&
+      await sample.evaluate(()=>hubVoice.canFollow()));
+    await sample.evaluate(()=>hubVoice.receive(hubVoice.begin(true,true),"Turn on the kitchen light"));
+    await sample.locator('#demo-kitchen[aria-pressed="true"]').waitFor();
+    t.check("the next light command needs no wake word and keeps the conversation open",actions.includes("conversation")&&
+      await sample.evaluate(()=>hubVoice.canFollow()));
+    await t.shot("demo",sample);
+    await sample.setViewportSize({width:360,height:720});
+    t.check("the demo controls fit a small screen",await sample.locator("#content").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await sample.locator("#open-widgets").click();
+    await sample.getByText("Picnic checklist",{exact:true}).first().waitFor();
+    t.check("no saved tablet widgets are shown",!await sample.getByText("School morning",{exact:true}).count());
   }finally{
     engine.stdin.end();
     await exited;

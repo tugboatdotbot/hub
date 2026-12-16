@@ -114,6 +114,9 @@ try{
   if(Test-Path -LiteralPath "$root\build\meadow\tablet\meadow2.html"){$pack+='--tablet'}
   Invoke-AndroidBuildTool 'node.exe' $pack
   Copy-Item -LiteralPath "$root\tools\tablet-engine.mjs" -Destination 'home\tools'
+  # The app's offline sample uses a bundled forecast, with no network access.
+  New-Item -ItemType Directory -Path 'home\tests\fixtures' -Force | Out-Null
+  Copy-Item -LiteralPath "$root\tests\fixtures\nws-points.json","$root\tests\fixtures\nws-hourly.json" -Destination 'home\tests\fixtures'
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   [IO.Compression.ZipFile]::CreateFromDirectory("$work\home","$work\assets\home.zip")
   Invoke-AndroidBuildTool "$bin\javac.exe" @('-encoding','UTF-8','-d','tests',"$PSScriptRoot\src\HomeAddress.java","$PSScriptRoot\test\AddressCheck.java","$PSScriptRoot\src\Utterance.java","$PSScriptRoot\test\UtteranceCheck.java")

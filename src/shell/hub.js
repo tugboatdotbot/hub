@@ -173,11 +173,21 @@ function calendar() {
     const link=box.querySelector("a");
     link.hidden=!!data.demo.kitchen;
     link.textContent=host?"Try Lee’s phone →":"← Household screen";
-    link.href="http://127.0.0.1:"+(host?data.demo.phonePort:data.demo.hostPort)+"/hub"+(host?"#jobs":"");
+    if(!link.hidden)link.href="http://127.0.0.1:"+(host?data.demo.phonePort:data.demo.hostPort)+"/hub"+(host?"#jobs":"");
     box.querySelector("span").textContent="Sample data · Resets on restart"+(data.demo.sender?" · "+data.demo.sender:"");
   }
   $("version").textContent="Tugboat Hub "+data.version;
   setupGuide(data.setup);
+  $("demo-lights").hidden=!data.demoLights;
+  if(data.demoLights){
+    $("sample-label").textContent="Offline demo";
+    for(const room of ["kitchen","porch"]){
+      const toggle=$("demo-"+room),on=data.demoLights[room];
+      toggle.setAttribute("aria-pressed",String(on));
+      toggle.textContent=(room==="kitchen"?"Kitchen":"Porch")+(on?" · On":" · Off");
+      toggle.onclick=()=>act(async()=>reply((await api("demoLight",{room,on:!on})).message));
+    }
+  }
   const w=data.weather;
   $("weather").hidden=localHome&&!w;
   if(w?.stale){
@@ -865,6 +875,7 @@ function submit(id,field,action) {
         await refresh();
         wall.open(result.kind);
       }else if(result.kind==="agenda")wall.open("agenda");
+      else if(result.kind==="demoLight")wall.open("today");
       else if(result.kind==="weather")wall.open(["today","now"].includes(result.when)?"today":"rest");
       else if(result.kind==="timer"||result.kind==="timers")wall.open("rest");
       else if(field==="words"&&wall.current()==="request")wall.open("rest");
@@ -945,6 +956,7 @@ function suggestions(d){
   const has=id=>!d.applets||d.applets.some(a=>a.id===id);
   const examples=[];
   if(d.canBook)examples.push("Schedule lunch with Sam tomorrow at noon","What’s my schedule for Wednesday?");
+  if(d.demoLights)examples.push("Turn on the porch light");
   if(d.weather)examples.push("What’s the weather tomorrow?","Will it rain this afternoon?");
   if(d.shopping||d.kitchen)examples.push("Add milk to the shopping list");
   if(host||d.member)examples.push("Add a task to pack the swim bag");
