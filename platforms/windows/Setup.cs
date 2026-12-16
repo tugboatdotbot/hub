@@ -141,18 +141,40 @@ namespace Tugboat {
                 if(process.ExitCode!=0)throw new IOException("The package check failed. The previous version stays installed.");
             }
         }
+        // Shell indexing can briefly hold a shortcut open. Keep the existing
+        // link intact and retry only sharing, lock and replace errors.
+        static void SwitchShortcut(string temp,string menu) {
+            if(!File.Exists(menu)){File.Move(temp,menu);return;}
+            for(int attempt=0;;attempt++){
+                try{File.Replace(temp,menu,null);return;}
+                catch(IOException e){
+                    int code=e.HResult & 65535;
+                    if(attempt>=8||(code!=32&&code!=33&&code!=1175)||!File.Exists(menu)||!File.Exists(temp))throw;
+                    System.Threading.Thread.Sleep(50*(attempt+1));
+                }
+            }
+        }
         public static string Activate(string root,string menu,string app) {
             string current=Active(root,menu);
             string next=Path.GetFileName(Path.GetDirectoryName(app));
             if(!Valid(root,next)||!String.Equals(Child(root,Path.Combine(next,App)),app,StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Unknown Hub version.");
             Verify(app);
-            if(current!=null&&current!=next)File.WriteAllText(Child(root,"previous.txt"),current);
+            var record=Child(root,"previous.txt");
+            string prior=Previous(root);
+            bool changing=current!=null&&current!=next;
             var temp=menu+"."+Guid.NewGuid().ToString("N")+".lnk";
             try{
                 Shortcut(app,temp);
-                if(File.Exists(menu))File.Replace(temp,menu,null);
-                else File.Move(temp,menu);
+                if(changing)File.WriteAllText(record,current);
+                try{SwitchShortcut(temp,menu);}
+                catch{
+                    if(changing){
+                        if(prior!=null)File.WriteAllText(record,prior);
+                        else File.Delete(record);
+                    }
+                    throw;
+                }
             }finally{if(File.Exists(temp))File.Delete(temp);}
             return app;
         }
@@ -170,6 +192,29 @@ namespace Tugboat {
                 link.Arguments="--sign-in";
                 link.Save();
             }else if(Active(Root,path)!=null)File.Delete(path);
+        }
+        // Never stop a live home for an automatic update. The launching app
+        // owns the desktop mutex until all its windows and processes close.
+        static void AfterExit(string previous){
+            string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tugboat Hub");
+            if(File.ReadAllText(Path.Combine(settings,"CheckForUpdates"))!="exit")throw new IOException("Automatic installation is off.");
+            string file=Assembly.GetExecutingAssembly().Location;
+            using(var input=File.OpenRead(file)){
+                if(!String.Equals(file,Path.Combine(settings,"Updates",Hash(input)+".exe"),StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("The cached installer has changed.");
+            }
+            using(var guard=new System.Threading.Mutex(false,@"Local\TugboatHubPreviewDesktop")){
+                bool entered=false;
+                try{
+                    try{entered=guard.WaitOne(30000);}catch(System.Threading.AbandonedMutexException){entered=true;}
+                    if(!entered||!Valid(Root,previous)||Active(Root,Menu)!=previous)
+                        throw new IOException("The selected home has changed or is still running.");
+                    var startup=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),Product+".lnk");
+                    var start=Active(Root,startup)==previous;
+                    string app=Activate(Root,Menu,Extract(Root));
+                    if(start)Login(app,true);
+                }finally{if(entered)guard.ReleaseMutex();}
+            }
         }
         public static Form Dialog() {
             var existing=Active(Root,Menu);
@@ -244,6 +289,7 @@ namespace Tugboat {
                 bool first;
                 using(var mutex=new System.Threading.Mutex(true,@"Local\TugboatHubPreviewSetup",out first)){
                     if(!first)throw new IOException("Hub setup is already open.");
+                    if(args.Length==2&&args[0]=="--after-exit"){AfterExit(args[1]);return;}
                     Application.Run(Dialog());
                 }
             }catch(Exception e){ MessageBox.Show(e.Message,Product,MessageBoxButtons.OK,MessageBoxIcon.Warning); }

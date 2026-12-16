@@ -3,6 +3,11 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.32 · Direct update preview
+
+- **Windows.** In a signed direct build you can let Hub check and download at startup and daily. A separate option installs the verified update when you fully exit. Closing to the tray keeps your home running.
+- **Android.** In a direct APK, use Menu → About & updates to check GitHub or enable daily checks while Hub is open. You choose when to download and confirm the installation in Android.
+
 ## v0.2.0-preview.31 · Local installation preview
 
 - **Windows.** Closing the launcher keeps a saved home running. Open Hub from Start to manage it. Back up or restore with a file picker. Direct builds with a signed update channel can check daily with your permission.

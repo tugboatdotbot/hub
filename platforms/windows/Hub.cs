@@ -202,9 +202,39 @@ namespace Tugboat {
         readonly string folder;
         readonly System.Windows.Forms.Timer updateClock=new System.Windows.Forms.Timer{Interval=24*60*60*1000};
         readonly Button voice=new Button(), update=new Button();
-        readonly CheckBox automatic=new CheckBox();
+        readonly CheckBox automatic=new CheckBox(), onExit=new CheckBox();
         readonly string optIn=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tugboat Hub","CheckForUpdates");
-        bool working;
+        bool working,manualSetup,loadingOptions;
+        void UpdateChoices(){
+            if(loadingOptions)return;
+            loadingOptions=true;
+            try{
+                if(!automatic.Checked)onExit.Checked=false;
+                onExit.Enabled=automatic.Checked;
+                if(automatic.Checked){
+                    Directory.CreateDirectory(Path.GetDirectoryName(optIn));
+                    File.WriteAllText(optIn,onExit.Checked?"exit":"yes");
+                }else if(File.Exists(optIn))File.Delete(optIn);
+            }catch(Exception){
+                automatic.Checked=onExit.Checked=onExit.Enabled=false;
+                MessageBox.Show(this,"Could not save update choices. Check file access and try again.",Text);
+            }finally{loadingOptions=false;}
+        }
+        internal static bool CanApplyOnExit(bool enabled,bool install,bool manual,bool sample,string file,DateTime expires){
+            return enabled&&install&&!manual&&!sample&&file!=null&&DateTime.UtcNow<expires;
+        }
+        void InstallAfterExit(){
+            if(!CanApplyOnExit(automatic.Checked,onExit.Checked,manualSetup,temporary,pending,pendingUntil))return;
+            try{
+                string previous=new DirectoryInfo(folder).Name;
+                if(!System.Text.RegularExpressions.Regex.IsMatch(previous,@"\A[a-f0-9]{16}\z"))return;
+                using(var locked=File.OpenRead(pending)){
+                    string file=PackageTools.VerifyUpdate(Path.GetFileNameWithoutExtension(pending));
+                    if(DateTime.UtcNow>=pendingUntil)return;
+                    Process.Start(new ProcessStartInfo(file,"--after-exit "+previous){UseShellExecute=false,CreateNoWindow=true});
+                }
+            }catch(Exception){MessageBox.Show(this,"Update unavailable. Your current version is unchanged.",Text);}
+        }
         CancellationTokenSource transfer;
         string pending;
         DateTime pendingUntil;
@@ -225,7 +255,7 @@ namespace Tugboat {
             transfer=new CancellationTokenSource();
             voice.Text="Cancel";
             voice.Enabled=true;
-            home.Enabled=sample.Enabled=update.Enabled=automatic.Enabled=false;
+            home.Enabled=sample.Enabled=update.Enabled=automatic.Enabled=onExit.Enabled=false;
             state.Text=speech?"Checking local voice…":"Checking for a signed update…";
             try{
                 var progress=new Progress<string>(line=>{if(working&&!IsDisposed)state.Text=line;});
@@ -244,8 +274,8 @@ namespace Tugboat {
                     pending=PackageTools.VerifyUpdate(parts[2]);
                     pendingUntil=DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(parts[3])).UtcDateTime;
                     update.Text="Install update";
-                    state.Text="Version "+parts[1]+" is ready. Choose Install update to switch.";
-                    if(tray.Visible&&!Visible)tray.ShowBalloonTip(5000,"Hub update ready","Open Hub to install when convenient.",ToolTipIcon.Info);
+                    state.Text="Version "+parts[1]+" is ready. "+(onExit.Checked?"It will install when you exit Hub.":"Choose Install update to switch.");
+                    if(tray.Visible&&!Visible)tray.ShowBalloonTip(5000,"Hub update ready",onExit.Checked?"Installs when you exit Hub.":"Open Hub to install when convenient.",ToolTipIcon.Info);
                 }else state.Text="You have the latest version.";
             }catch(OperationCanceledException){state.Text="Canceled. No partial file was installed.";}
             catch(Exception trouble){
@@ -258,6 +288,7 @@ namespace Tugboat {
                     home.Enabled=sample.Enabled=update.Enabled=automatic.Enabled=stop.Enabled=true;
                     voice.Enabled=!running;
                     backup.Enabled=!temporary;
+                    onExit.Enabled=automatic.Checked&&!temporary;
                     if(running&&pending==null)state.Text+=Environment.NewLine+"Your saved home is still running.";
                 }
             }
@@ -266,11 +297,14 @@ namespace Tugboat {
             if(pending==null||DateTime.UtcNow>=pendingUntil){ClearPending();Work(false);return;}
             try{
                 if(running&&MessageBox.Show(this,"Install this update now? Hub will stop and linked screens will disconnect until you reopen the home.","Update Hub",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
-                var file=PackageTools.VerifyUpdate(Path.GetFileNameWithoutExtension(pending));
-                bool resume=running;
-                if(resume)Stop();
-                try{Process.Start(new ProcessStartInfo(file){UseShellExecute=true});}
-                catch{if(resume)Run(false,false,false);throw;}
+                using(var locked=File.OpenRead(pending)){
+                    var file=PackageTools.VerifyUpdate(Path.GetFileNameWithoutExtension(pending));
+                    if(DateTime.UtcNow>=pendingUntil)throw new IOException("Check for updates again.");
+                    bool resume=running;
+                    if(resume)Stop();
+                    try{Process.Start(new ProcessStartInfo(file){UseShellExecute=true});manualSetup=true;}
+                    catch{if(resume)Run(false,false,false);throw;}
+                }
                 Close();
             }catch(Exception e){ClearPending();MessageBox.Show(this,e.Message,Text);}
         }
@@ -283,7 +317,10 @@ namespace Tugboat {
             update.Text="Check updates";
             update.Visible=channel;
             update.Click+=delegate{CheckUpdate();};
-            automatic.Text="Check for verified updates on launch and daily";
+            automatic.Text="Check and download at startup and daily";
+            onExit.Text="Install verified updates when I exit Hub";
+            onExit.Bounds=new Rectangle(45,466,430,30);
+            onExit.Visible=channel;
             updateClock.Tick+=delegate{
                 if(pending!=null&&DateTime.UtcNow>=pendingUntil)ClearPending();
                 if(automatic.Checked&&!temporary&&!working&&!backingUp&&pending==null)Work(false);
@@ -291,14 +328,17 @@ namespace Tugboat {
             if(channel)updateClock.Start();
             automatic.Bounds=new Rectangle(26,436,455,30);
             automatic.Visible=channel;
-            automatic.Checked=channel&&File.Exists(optIn);
-            automatic.CheckedChanged+=delegate{
-                try{
-                    if(automatic.Checked){Directory.CreateDirectory(Path.GetDirectoryName(optIn));File.WriteAllText(optIn,"yes");}
-                    else if(File.Exists(optIn))File.Delete(optIn);
-                }catch(IOException e){MessageBox.Show(this,e.Message,Text);}
-            };
-            Controls.Add(automatic);
+            try{
+                if(channel&&File.Exists(optIn)){
+                    var choice=File.ReadAllText(optIn);
+                    automatic.Checked=choice=="yes"||choice=="exit";
+                    onExit.Checked=choice=="exit";
+                }
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+            onExit.Enabled=automatic.Checked;
+            automatic.CheckedChanged+=delegate{UpdateChoices();};
+            onExit.CheckedChanged+=delegate{UpdateChoices();};
+            Controls.Add(automatic);Controls.Add(onExit);
             if(File.Exists(Path.Combine(folder,"AppxManifest.xml"))){
                 var startup=new LinkLabel{Bounds=new Rectangle(26,498,452,29),Text="Manage sign-in in Windows Startup Apps",LinkColor=ink};
                 startup.LinkClicked+=delegate{
@@ -307,9 +347,9 @@ namespace Tugboat {
                 };
                 Controls.Add(startup);
             }
-            Style(backup,26,channel?475:440,450,false);
+            Style(backup,26,channel?505:440,450,false);
             backup.Click+=delegate{TransferHome();};
-            ClientSize=new Size(502,channel?608:File.Exists(Path.Combine(folder,"AppxManifest.xml"))?598:570);
+            ClientSize=new Size(502,channel?638:File.Exists(Path.Combine(folder,"AppxManifest.xml"))?598:570);
             Shown+=delegate{
                 var args=Environment.GetCommandLineArgs();
                 if(Array.IndexOf(args,"--sign-in")>=0 && File.Exists(savedFile)){
@@ -378,6 +418,7 @@ namespace Tugboat {
                     e.Cancel=true; transfer.Cancel();state.Text="Canceling…";return;
                 }
                 if(temporary&&MessageBox.Show(this,"End the sample and discard its changes?","Close sample",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)e.Cancel=true;
+                if(!e.Cancel)InstallAfterExit();
             };
             Disposed+=delegate{updateClock.Dispose();timer.Dispose();server.Dispose();tray.Dispose();trayMenu.Dispose();};
             Stop();
@@ -403,6 +444,7 @@ namespace Tugboat {
             sample.Visible=true;
             stop.Visible=false;
             voice.Enabled=update.Enabled=automatic.Enabled=true;
+            onExit.Enabled=automatic.Checked;
             wifi.Enabled=offline.Enabled=true;
             state.Text="Start a new home or resume where you left off. The sample household is separate and resets when you stop it.";
         }
@@ -437,6 +479,7 @@ namespace Tugboat {
                 stop.Visible=true;
                 voice.Enabled=false;
                 update.Enabled=automatic.Enabled=!demo;
+                onExit.Enabled=automatic.Checked&&!demo;
                 wifi.Enabled=offline.Enabled=false;
                 timer.Start();
                 tray.Visible=!demo;

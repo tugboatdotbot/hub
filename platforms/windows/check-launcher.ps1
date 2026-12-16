@@ -34,6 +34,15 @@ try{
 # notification and browser launch, then close and reopen the same process.
 $flags=[Reflection.BindingFlags]'Instance,NonPublic'
 $type=[Tugboat.HomeWindow]
+$gate=$type.GetMethod('CanApplyOnExit',[Reflection.BindingFlags]'Static,NonPublic')
+$valid=[DateTime]::UtcNow.AddMinutes(1)
+if(!$gate.Invoke($null,@($true,$true,$false,$false,'cached',$valid))){throw 'Expected an opted-in update on exit'}
+foreach($skip in 0..5){
+  $case=@($true,$true,$false,$false,'cached',$valid)
+  $case[$skip]=@($false,$false,$true,$true,$null,[DateTime]::UtcNow.AddMinutes(-1))[$skip]
+  if($gate.Invoke($null,$case)){throw "Unexpected automatic installation in case $skip"}
+}
+Write-Output 'Verified install-on-exit choices, manual setup, sample and expiry'
 $prefs=Join-Path $env:LOCALAPPDATA 'Tugboat Hub\Home\windows-launch.txt'
 $writeChoices=[Tugboat.HomeChoices].GetMethod('Save',[Reflection.BindingFlags]'Static,NonPublic')
 $held=[IO.File]::Open($prefs,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)

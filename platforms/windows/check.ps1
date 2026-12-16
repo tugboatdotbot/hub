@@ -132,7 +132,16 @@ try {
   Write-Output 'Verified the previous version remains selected after rejected update'
   throw
 }
+$locked=[IO.File]::Open($menu,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+try{
+  try{
+    [Tugboat.Setup]::Restore($programs,$menu) | Out-Null
+    throw 'Switched a locked shortcut'
+  }catch{if($_.Exception.GetBaseException() -isnot [IO.IOException]){throw}}
+}finally{$locked.Dispose()}
+if((New-Object -ComObject WScript.Shell).CreateShortcut($menu).TargetPath -ne $app){throw 'Locked switch changed the launcher'}
 if([Tugboat.Setup]::Restore($programs,$menu) -ne $older){throw 'Rollback target'}
+Write-Output 'Verified a locked switch preserves the active and rollback shortcuts'
 if((New-Object -ComObject WScript.Shell).CreateShortcut($menu).TargetPath -ne $older){throw 'Rollback shortcut'}
 if([Tugboat.Setup]::Restore($programs,$menu) -ne $app){throw 'Rollback did not retain both builds'}
 Write-Output 'Verified switch, rejection of an incomplete build and restore in both directions'
