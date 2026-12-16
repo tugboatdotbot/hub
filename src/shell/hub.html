@@ -88,7 +88,16 @@
             </div>
           </section>
           <section id="setup" class="panel" hidden>
-            <p>Your home stays on this computer. Choose what you want to set up. You can come back through More at any time.</p>
+            <p id="home-location"></p>
+            <div id="first-actions">
+              <strong>Try something now</strong>
+              <div class="bar">
+                <button id="try-shop" data-open="shopping" class="soft">Open Shopping</button>
+                <button id="try-timer" data-open="timer" class="soft">Set a timer</button>
+                <button data-open="request" class="soft">Ask Hub</button>
+              </div>
+              <small id="try-hint"></small>
+            </div>
             <div id="setup-steps"></div>
             <button id="setup-done" class="primary">Back to the wall</button>
           </section>

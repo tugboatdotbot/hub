@@ -4,7 +4,16 @@
 
 The [offline tablet trial](guide/README.md#start-on-the-tablet-alone) uses a separate home. You can [back it up and restore it](guide/README.md#back-up-or-restore-a-tablet) on an empty tablet.
 
-**Next** · Priorities for testing
+## Kitchen trial
+
+Work through these in order on a disposable home. Keep the painting clear, ask before listening and leave personal assistant access separate.
+
+1. **First use.** Open Shopping or Timer without configuring a home. Check the guide on the PC, a standalone tablet and a newly linked screen before and after permission changes.
+2. **Conversation.** Switch from time to a timer to groceries in one exchange. Start each follow-up within six seconds of the reply. Check that corrections, silence and “Thanks” leave no unintended additions.
+3. **Widgets.** Find creation from Today even with no widgets. Preview a checklist or counter, edit it, confirm explicitly and check progress after reopening. Try the same on a screen without permission.
+4. **Kitchen use.** Keep a shopping draft open as a timer finishes. Read and dismiss the alert in portrait and landscape. Disconnect and reconnect a linked screen and verify the draft, timer controls and permissions.
+
+## More questions for testing
 
 - Can someone on a clean computer get from a download to the sample without help?
 - Can two people tell which screen has permission to change a task?

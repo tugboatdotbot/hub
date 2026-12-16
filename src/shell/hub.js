@@ -135,8 +135,7 @@ function clock() {
 }
 let guideKey;
 function setupGuide(setup) {
-  $("getting-started").hidden=!setup||data.sample;
-  if(!setup||data.sample)return;
+  if(!host||!setup||data.sample)return;
   const key=JSON.stringify(setup);
   if(key===guideKey)return;
   guideKey=key;
@@ -175,6 +174,7 @@ function calendar() {
   $("version").textContent="Tugboat Hub "+data.version;
   setupGuide(data.setup);
   const w=data.weather;
+  $("weather").hidden=localHome&&!w;
   if(w?.stale){
     $("weather").replaceChildren(el("strong","Forecast may be out of date"),w.detail.replace(/^Now /,""));
     if(Number.isFinite(w.asOf))$("weather").append(el("small","Saved "+new Date(w.asOf).toLocaleString("en-US",

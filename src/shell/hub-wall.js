@@ -21,13 +21,16 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     $("tools").querySelectorAll("a").forEach(a=>a.hidden=true);
     $("words").placeholder="Set a timer or add a grocery";
   }
+  const tablet=!!window.HUB_TABLET_HOME;
+  const guide=d=>d&&!d.sample&&(host?!!d.setup:nativeVoice);
+  const welcomeKey=host?"hub.welcome":tablet?"hub.welcome.tablet":"hub.welcome.linked";
   let dismissed=false;
-  try{dismissed=localStorage.getItem("hub.welcome")==="later";}catch{}
-  const firstVisit=d=>!!(host&&d?.setup&&!d.sample&&!d.setup.town&&!d.setup.people&&!dismissed);
+  try{dismissed=localStorage.getItem(welcomeKey)==="later";}catch{}
+  const firstVisit=d=>guide(d)&&!dismissed&&!d.timers.length&&(!host||!d.setup.town&&!d.setup.people);
   function dismissWelcome(){
     dismissed=true;
     $("welcome").hidden=true;
-    try{localStorage.setItem("hub.welcome","later");}catch{}
+    try{localStorage.setItem(welcomeKey,"later");}catch{}
   }
   $("later").onclick=dismissWelcome;
   $("setup-done").onclick=()=>open("rest");
@@ -39,7 +42,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     if(target!=="rest"&&!Object.hasOwn(names,target))return;
     if(target==="notes"&&!model?.notes)return;
     if(target==="widgets"&&!model?.widgets?.length)return;
-    if(target==="setup"&&!model?.setup)return;
+    if(target==="setup"&&!guide(model))return;
     if(target==="starSetup"&&(!host||model?.setup?.people!==0))return;
     if(target==="shopping"&&!model?.shopping)return;
     if(target==="timer"&&!window.hubKitchen)return;
@@ -269,6 +272,19 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     $("next-event").textContent=next?next.time+" · "+next.title:d.offset||d.mine?"View today":d.calendar?"View calendar":"Nothing scheduled";
     $("sample-label").hidden=!d.sample;
     $("welcome").hidden=page!=="rest"||!firstVisit(d);
+    $("getting-started").hidden=!guide(d);
+    if(guide(d)){
+      const timer=!$("open-timer").hidden;
+      $("try-shop").hidden=!d.shopping;
+      $("try-timer").hidden=!timer;
+      $("home-location").textContent=host?"This computer keeps your home. Set up only what you need. You can return here from More.":
+        tablet?"Your home and English speech stay on this tablet. Use Menu → Back up tablet home before uninstalling.":
+        "Your home lives on the computer. Keep it awake and on the same network. Manage this screen under More → Access on the computer.";
+      const speak=(nativeVoice&&!window.HUB_VOICE_LOCKED)||!$("speak").hidden;
+      $("try-hint").textContent=timer?(speak?"Tap Speak or type in Ask.":"Type in Ask.")+" Try “Set a timer for two minutes.”":
+        nativeVoice&&!host&&!tablet?"Try “What time is it?” in Ask. For timers, allow kitchen controls on the computer. Shopping has its own permission.":
+        "Open Ask and type “What time is it?”";
+    }
     const needsAccess=nativeVoice&&!d.canReadNotes&&!d.canBook&&!d.shopping&&!d.kitchen&&!d.display&&!d.member&&!d.widgets?.length;
     $("awaiting").hidden=!needsAccess;
     if(needsAccess)$("awaiting").textContent="Linked as screen "+d.screen+". On the home computer, choose More → Access and select what to share.";
@@ -299,6 +315,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     $("moment").hidden=true;
     if(host)return;
     model=null;
+    $("getting-started").hidden=$("welcome").hidden=true;
     delete $("timers").dataset.key;
     showNotices();
     for(const id of ["next-event","summary-list","summary-tasks","summary-timer","badge","reply","glance","weather","timers","moment"])$(id).replaceChildren();

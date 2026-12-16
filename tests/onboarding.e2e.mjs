@@ -19,6 +19,14 @@ await runCheck({id:"onboarding",shots:"previews/v0.2/onboarding",brain:{lan:true
   await $("setup").waitFor();
   await t.shot("guide",p);
   t.check("the setup checklist can always be revisited",await $("setup-steps").locator("a,button").count()===6);
+  await tap("try-timer");
+  t.check("the first timer opens without starting it",await $("timer").isVisible()&&await $("timers").isHidden());
+  await tap("tools-button");
+  await tap("getting-started");
+  await tap("try-shop");
+  t.check("shopping needs no setup",await $("grocery").isVisible()&&await $("basket").locator("button").count()===0);
+  await tap("tools-button");
+  await tap("getting-started");
   await $("setup").getByText("Town and forecast").click();
   await $("screen-access").waitFor();
   t.check("encrypted Settings directs the owner to Hub Access, never a browser code",await $("connect-show").isHidden()&&await $("phones-section").isHidden()&&p.url().endsWith("#town-title"));

@@ -201,6 +201,10 @@ footer button { text-decoration:underline; text-underline-offset:4px }
 #getting-started { flex-wrap:wrap; gap:5px; padding:10px 15px; background:var(--soft); border-radius:16px; margin-top:14px; font-size:1rem }
 #welcome span { display:inline-block; font:normal 1.25rem var(--font-heading); padding-right:14px }
 #messages #welcome { padding:10px 12px 10px 20px }
+#first-actions { margin-top:14px; border-radius:18px; background:var(--soft); padding:14px 16px }
+#first-actions .bar { gap:8px; margin:10px 0 }
+#first-actions .soft { background:var(--paper-raised); flex:auto }
+#first-actions small { display:block; line-height:1.45 }
 #setup-steps { margin:10px 0 18px }
 #setup-steps>* { display:flex; justify-content:space-between; align-items:center; width:100%; padding:12px 0; gap:10px; text-align:left; border-top:1px solid var(--rule); border-radius:0 }
 #setup-steps strong { display:block; font-weight:600 }

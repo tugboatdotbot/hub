@@ -1,0 +1,58 @@
+// Exercise the Android shell against the actual standalone Node engine. The
+// disposable browser supplies the app's bridge, without microphone or LAN.
+import {spawn} from "node:child_process";
+import {createInterface} from "node:readline";
+import {join} from "node:path";
+import {once} from "node:events";
+import {runCheck} from "./harness.mjs";
+
+await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{lan:false}},async t=>{
+  const engine=spawn(process.execPath,["tools/tablet-engine.mjs",join(t.brain.dir,"tablet.sqlite")],
+    {stdio:["pipe","pipe","inherit"],windowsHide:true});
+  const lines=createInterface({input:engine.stdout})[Symbol.asyncIterator]();
+  const exited=once(engine,"exit");
+  try{
+    const ctx=await t.newContext({userAgent:"Android TugboatHubScreen/3 HubPainting/1 HubConversation/2 HubWidget/1",
+      viewport:{width:686,height:1097},hasTouch:true});
+    const page=await ctx.newPage();
+    page.setDefaultTimeout(8000);
+    page.on("pageerror",e=>t.errors.push(e.message));
+    const $=id=>page.locator("#"+id);
+    await page.addInitScript(()=>{
+      window.MEADOW_PHONE=window.HUB_TABLET_HOME=window.HUB_LOCAL_SPEECH=true;
+    });
+    const actions=[];
+    await page.route("**/api/hub",async route=>{
+      const body=route.request().postDataJSON();
+      actions.push(body.action);
+      engine.stdin.write(JSON.stringify(body)+"\n");
+      const line=await lines.next();
+      if(line.done)throw Error("Tablet engine exited early");
+      const json=JSON.parse(line.value);
+      await route.fulfill({status:json.status,json});
+    });
+    await page.goto(t.brain.url+"hub");
+    await page.locator("#welcome [data-open=setup]").click();
+    t.check("first steps explain local storage and require no permissions",
+      /this tablet/.test(await $("home-location").innerText())&&!await page.locator("#setup a").count()&&
+      actions.every(action=>action==="home"));
+    await t.shot("welcome",page);
+    await $("try-shop").click();
+    await $("grocery").fill("Basil");
+    await page.getByRole("button",{name:"Add shopping item"}).click();
+    await $("basket").getByText("Basil").waitFor();
+    await page.reload();
+    await $("shop").click();
+    t.check("a returning tablet skips setup and keeps shopping",await $("welcome").isHidden()&&
+      await $("basket").getByText("Basil").isVisible());
+    await page.setViewportSize({width:1097,height:686});
+    await page.evaluate(()=>hubScreen.more());
+    await $("getting-started").click();
+    await $("try-timer").click();
+    t.check("revisiting setup opens the timer with no timer running",await $("timer").isVisible()&&await $("timers").isHidden());
+    await $("dismiss").click();
+  }finally{
+    engine.stdin.end();
+    await exited;
+  }
+});

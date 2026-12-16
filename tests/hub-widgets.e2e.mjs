@@ -38,13 +38,23 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   await tablet.route(origin+"/**",r=>r.continue({headers:{...r.request().headers(),authorization:"Bearer "+token}}));
   if(!audio)await tablet.addInitScript(()=>{window.HUB_LOCAL_SPEECH=true;});
   await tablet.goto(origin+"/hub");
+  await tablet.locator("#welcome button[data-open=setup]").click();
+  t.check("a newly paired screen explains approval without offering restricted shortcuts",
+    await tablet.locator("#try-shop").isHidden()&&await tablet.locator("#try-timer").isHidden()&&
+    /Access/.test(await tablet.locator("#home-location").innerText())&&!await tablet.locator("#setup a").count());
   await access();
   await button(host,"Allow kitchen controls").click();
   await button(host,"Stop kitchen controls").waitFor();
   await host.locator("#close").click();
   await update(tablet);
   await tablet.waitForFunction(()=>window.hubKitchen&&window.hubVoice?.conversation===2);
-  await tablet.evaluate(()=>document.getElementById("read-replies").checked=false);
+  t.check("kitchen controls unlock timers independently of list viewing",await tablet.locator("#try-timer").isVisible()&&await tablet.locator("#try-shop").isHidden());
+  await tablet.locator("#setup-done").click();
+  // Persist the choice across the upgrade. This simulated WebView has no native speaker.
+  await tablet.evaluate(()=>{
+    const voice=document.getElementById("read-replies");
+    if(voice.checked)voice.click();
+  });
   const say=(words,follow)=>tablet.evaluate(({words,follow})=>hubVoice.receive(hubVoice.begin(true,follow),words),{words,follow});
   await say("Hey Tugboat, what time is it?",false);
   const prompt="Make a packing checklist with keys, wallet and phone";
