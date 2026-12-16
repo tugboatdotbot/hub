@@ -10,7 +10,20 @@ import org.vosk.*;
 /** Runs on the capture thread. No match returns null. A name alone returns
  * an empty array to arm exactly one short follow-up recording. */
 final class WakeDetector {
-    private static Model model;
+    private static volatile Model model;
+    private static final java.util.concurrent.atomic.AtomicBoolean warming=new java.util.concurrent.atomic.AtomicBoolean();
+    static boolean ready(){return model!=null;}
+    // Only an explicit Speak or Listen tap starts this work. Loading the
+    // bundled model does not ask for permission or open an audio device.
+    static void warm(Context owner){
+        if(ready()||!warming.compareAndSet(false,true))return;
+        Context app=owner.getApplicationContext();
+        new Thread(()->{
+            try{prepare(app);}
+            catch(Exception|LinkageError ignored){/* The next request retries and reports the error. */}
+            finally{warming.set(false);}
+        },"hub-voice-prepare").start();
+    }
     private static final String NAME="vosk-model-small-en-us-0.15";
     private static final String WORDS="[\"hey tugboat\",\"hey google\",\"hey tucker\",\"hey tom\",\"[unk]\"]";
     static synchronized void prepare(Context context)throws Exception{

@@ -23,6 +23,17 @@ public final class WidgetCheck extends Instrumentation {
         }
         return null;
     }
+    private static View speak(View view){
+        if(view instanceof android.widget.TextView&&"Speak".contentEquals(((android.widget.TextView)view).getText()))return view;
+        if(view instanceof ViewGroup){
+            ViewGroup box=(ViewGroup)view;
+            for(int i=0;i<box.getChildCount();i++){
+                View found=speak(box.getChildAt(i));
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
     private String js(String code)throws Exception{
         BlockingQueue<String> out=new ArrayBlockingQueue<>(1);
         runOnMainSync(()->view.evaluateJavascript(code,v->out.offer(v==null?"null":v)));
@@ -124,6 +135,25 @@ public final class WidgetCheck extends Instrumentation {
                 js("window.testDraft=document.getElementById('widget-draft');document.getElementById('read-replies').checked=false;"+
                    "const original=window.fetch;window.fetch=async(...args)=>{let r=await original(...args);"+
                    "if(args[0]==='/api/speech')window.heard=(await r.clone().json()).result?.text;return r;};true");
+                if(step.equals("prepare")){
+                    // Before consent, the model can load but capture must stay off.
+                    String permission=android.Manifest.permission.RECORD_AUDIO;
+                    if(app.checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED||
+                       app.getSharedPreferences("screen",0).getBoolean("tabletVoice",false))
+                        throw new IOException("Use a fresh emulator without microphone permission or previous consent");
+                    long start=SystemClock.elapsedRealtime();
+                    runOnMainSync(()->speak(activity.getWindow().getDecorView()).performClick());
+                    for(int i=0;i<200&&!WakeDetector.ready();i++)SystemClock.sleep(100);
+                    if(!WakeDetector.ready()||app.checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        throw new IOException("Voice preparation before consent failed");
+                    report("Prepared in "+(SystemClock.elapsedRealtime()-start)+" ms without microphone permission");
+                    byte[] pcm=sample("create");
+                    start=SystemClock.elapsedRealtime();
+                    String words=WakeDetector.transcribe(app,pcm);
+                    report("First prepared phrase in "+(SystemClock.elapsedRealtime()-start)+" ms: "+words);
+                    if(!words.contains("checklist"))throw new IOException("Test phrase missed");
+                    result.putString("stream","\nPASS offline prepare\n");finish(Activity.RESULT_OK,result);return;
+                }
                 if(step.equals("reopen")){
                     waitFor("document.querySelector('#widgets [aria-checked=true]')");
                 }else{

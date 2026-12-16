@@ -669,6 +669,7 @@ public final class HubActivity extends Activity {
             boolean conversation="\"conversation\"".equals(mode);
             boolean kitchen="\"kitchen\"".equals(mode);
             if(kitchen||conversation||"\"home\"".equals(mode)){
+                if(tabletHome()||handsFree)WakeDetector.warm(this);
                 String consent=tabletHome()?"tabletVoice":"localVoice";
                 if(handsFree||!prefs.getBoolean(consent,false)){
                     String description=handsFree?
@@ -789,13 +790,17 @@ public final class HubActivity extends Activity {
             if(id!=turn)return;
             if(!samePage()||value==null||!value.matches("[1-9][0-9]*")){stopMic();return;}
             readUntil=SystemClock.elapsedRealtime()+120000;
-            status.setText(wake?"Listening for Hey Tugboat · Tap Stop to end":"Listening… Pause when done, or tap Stop.");
+            final boolean gate=wake&&!afterName&&!follow;
+            final String listening=follow?"Listening… No name needed · Tap Stop to end":
+                afterName?"Listening for one command…":
+                wake?"Listening for Hey Tugboat · Tap Stop to end":"Listening… Pause when done, or tap Stop.";
+            status.setText(gate&&!WakeDetector.ready()?"Preparing voice…":"Opening microphone…");
             status.setVisibility(View.VISIBLE);
-            if(afterName)status.setText("Listening for one command…");
-            if(follow)status.setText("Listening… No name needed · Tap Stop to end");
-            recorder=new VoiceCapture(this,wake&&!afterName&&!follow,null);
+            recorder=new VoiceCapture(this,gate,null);
             afterName=false;
-            recorder.start((audio,error)->{
+            recorder.start(()->{
+                if(id==turn&&samePage())status.setText(listening);
+            },(audio,error)->{
                 if(id!=turn)return;
                 recorder=null;
                 if(!samePage()){stopMic();return;}

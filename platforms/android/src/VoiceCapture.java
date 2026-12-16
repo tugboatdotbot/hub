@@ -19,7 +19,8 @@ final class VoiceCapture {
     }
     private volatile boolean canceled;
     void cancel(){ canceled=true; }
-    void start(Listener listener){
+    void start(Listener listener){start(null,listener);}
+    void start(Runnable ready,Listener listener){
         new Thread(()->{
             AudioRecord input=null;
             String audio=null, error=null;
@@ -33,6 +34,7 @@ final class VoiceCapture {
                 if(input.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException();
                 input.startRecording();
                 if(input.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException();
+                if(ready!=null)new Handler(Looper.getMainLooper()).post(()->{if(!canceled)ready.run();});
                 short[] frame=new short[320];
                 Utterance phrase=new Utterance();
                 while(!canceled){

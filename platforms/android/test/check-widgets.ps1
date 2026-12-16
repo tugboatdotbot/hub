@@ -1,7 +1,7 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
 # Build the app with build.ps1's default development key, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen","seed","restore")][string]$Step='check',[string]$Voice='heart',[string]$Samples)
+      [ValidateSet("decode","check","reopen","seed","restore","prepare")][string]$Step='check',[string]$Voice='heart',[string]$Samples)
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
 if($Emulator -notmatch '^emulator-[0-9]+$' -or
