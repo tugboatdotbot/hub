@@ -1,5 +1,5 @@
 # One-time, offline owner action in PowerShell 7. Use a new private folder.
-param([Parameter(Mandatory)][string]$Directory)
+param([Parameter(Mandatory)][string]$Directory,[SecureString]$Passphrase)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..\..").Path
 $path=[IO.Path]::GetFullPath($Directory,$PWD.Path)
@@ -7,8 +7,13 @@ if($path.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase) -or (Test-P
     throw 'Use a new directory outside this checkout. Never overwrite a signing identity.'
 }
 if(!(Test-Path "$env:JAVA_HOME\bin\keytool.exe")){throw 'Set JAVA_HOME to JDK 21.'}
-$secret=Read-Host 'New signing backup passphrase (at least 16 characters)' -AsSecureString
-$confirm=Read-Host 'Repeat passphrase' -AsSecureString
+if($Passphrase){
+    $secret=$Passphrase.Copy()
+    $confirm=$Passphrase.Copy()
+}else{
+    $secret=Read-Host 'New signing backup passphrase (at least 16 characters)' -AsSecureString
+    $confirm=Read-Host 'Repeat passphrase' -AsSecureString
+}
 try{
     $env:HUB_KEY_PASSWORD=[Net.NetworkCredential]::new('',$secret).Password
     if($secret.Length -lt 16 -or $env:HUB_KEY_PASSWORD -cne [Net.NetworkCredential]::new('',$confirm).Password){throw 'Passwords must match and be at least 16 characters.'}

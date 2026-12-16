@@ -1,7 +1,7 @@
 # Only refresh the signed indexes for a previously verified package.
-param([Parameter(Mandatory)][string]$Work,[Parameter(Mandatory)][string]$Keys)
+param([Parameter(Mandatory)][string]$Work,[Parameter(Mandatory)][string]$Keys,[SecureString]$Passphrase)
 $ErrorActionPreference='Stop'
-$pass=Read-Host 'Unlock the offline Hub update key' -AsSecureString
+$pass=if($Passphrase){$Passphrase.Copy()}else{Read-Host 'Unlock the offline Hub update key' -AsSecureString}
 try{
     $env:HUB_KEY_PASSWORD=[Net.NetworkCredential]::new('',$pass).Password
     node "$PSScriptRoot\release.mjs" renew $Work $Keys

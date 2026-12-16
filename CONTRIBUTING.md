@@ -58,6 +58,10 @@ Open the [setup page](docs/install.html) locally to preview the three household 
 
 For an Android upgrade check, start a disposable `HubLocal*` emulator with an older preview and create a tablet home. Build the newer APK using the same preview key. Run `platforms/android/test/check-widgets.ps1` with `-Emulator`, the newer build directory as `-AppBuild` and `-Step seed` before upgrading. Install the update over the old version. Use `-Step restore` to check the saved item, encrypted recovery, a wrong code and overwrite protection.
 
+### Direct GitHub downloads
+
+Follow the [direct release guide](platforms/github/README.md) for offline signing, local tests, a GitHub draft, public download verification, Pages and renewal. The Windows and Android release builds use a separate signing identity from local development. A source push alone does not deliver an app update.
+
 ### Distribution settings
 
 Only use publisher identities for an approved release. Keep keys outside the checkout.

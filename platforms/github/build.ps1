@@ -1,7 +1,7 @@
 # Local builds only. No GitHub login or publishing. PowerShell 7.
 param([Parameter(Mandatory)][string]$Keys,
       [ValidateSet('both','android','windows')][string]$Platform='both',
-      [string]$SigningThumbprint,[switch]$Still)
+      [string]$SigningThumbprint,[switch]$Still,[SecureString]$Passphrase)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..\..").Path
 if($PWD.Path -ne $root){throw 'Run in the Hub repository root.'}
@@ -27,7 +27,7 @@ if($Platform -ne 'android'){
     if($LASTEXITCODE){throw 'The signed Setup test failed.'}
     Copy-Item -LiteralPath $exe -Destination "$work\packages"
 }
-$pass=Read-Host 'Unlock the offline Hub signing identity' -AsSecureString
+$pass=if($Passphrase){$Passphrase.Copy()}else{Read-Host 'Unlock the offline Hub signing identity' -AsSecureString}
 try{
     if($Platform -ne 'windows'){
         $env:HUB_APK_PASSWORD=[Net.NetworkCredential]::new('',$pass).Password

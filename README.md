@@ -8,7 +8,7 @@ Tugboat Hub turns a kitchen screen into a shared calendar, shopping list and tas
 | [Ubuntu](#ubuntu) | Run a home locally and open it in a browser. | [Node.js](https://nodejs.org/en/download) and the source ZIP or Git |
 | [Android](#android) | Link a tablet to a computer or run a separate offline home. | A 64-bit tablet and an app you build on Windows |
 
-**Source preview.** Start with the desktop sample. We don’t ship installers or an Android APK yet.
+**Source preview.** Start with the desktop sample. Public Windows and Android downloads are still in testing. See the [setup guide](docs/guide/README.md#updates-from-github) for how direct updates will work.
 
 <p align="center">
   <img src="assets/previews/wall.jpg" width="260" alt="The kitchen screen with time, forecast and shortcuts over the meadow">

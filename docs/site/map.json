@@ -22,6 +22,7 @@
         "docs/guide/catalog.md",
         "docs/guide/feeds.md",
         "docs/site/README.md",
+        "platforms/github/README.md",
         "platforms/linux/**",
         "graphics/**",
         "AGENTS.md"

@@ -11,4 +11,4 @@ The [offline tablet trial](guide/README.md#start-on-the-tablet-alone) uses a sep
 - Does voice input make it clear when the microphone is active and where speech goes?
 - Can a household export, restore and verify its data before switching computers?
 
-Local Windows and Android [package checks](../CONTRIBUTING.md#hub-packaging) are available. Publisher verification, signed Windows distribution, live store updates and unattended tablet operation still need testing. There is no promised release date.
+Local Windows and Android [package checks](../CONTRIBUTING.md#hub-packaging) and a [direct GitHub release workflow](../platforms/github/README.md) are available. The first public downloads still need permanent signing identities, clean-device testing and a verified live update. Store delivery and unattended tablet use remain separate trials.

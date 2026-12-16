@@ -32,7 +32,16 @@ These instructions apply to a [local test build](../../CONTRIBUTING.md#hub-packa
 3. Closing the launcher leaves a saved home running. Reopen **Tugboat Hub** from Start or the system tray. To end it, choose **Stop and choose another home**, or **Stop Hub and exit** in the tray. A sample ends when closed. The PC must stay awake and signed in.
 4. Choose **Back up my home**. Pick a new file and keep the recovery code separately. Hub can briefly pause and restart your home. To move, stop the original home. On a fresh PC choose **Restore a PC backup** before creating a home. Check your data and reconnect screens as needed.
 
-The portable ZIP uses the terminal menu. Closing that terminal can stop Hub. Store packages use Windows for updates. Direct builds show **Check updates** only when a signed update service is configured. Automatic checks are optional. Choose **Install update** when ready to disconnect screens, then reopen your home. Back up before changing installation methods.
+The portable ZIP uses the terminal menu. Closing that terminal can stop Hub. Store packages use Windows for updates. Back up before changing installation methods.
+
+## Updates from GitHub
+
+These controls appear in signed direct builds. The PC and Android app update separately. A tablet running its own home checks directly without a PC. Both keep working if a check fails. A source checkout or portable ZIP needs a manual update.
+
+- **Windows.** Choose **Check updates**, or enable downloads at startup and daily. Hub verifies the update before offering **Install update**. Save drafts first. Screens disconnect while the home is stopped. Reopen the saved home after Setup.
+- **Install on exit.** This extra Windows option applies a ready update the next time you fully exit. Closing a running home to the tray leaves it online. When ready, choose **Stop Hub and exit** in the tray, then open the updated app from Start. A PC that stays running needs an occasional planned exit.
+- **Android.** Open **Menu → About & updates**. Tap **Check now** or enable daily checks while the app is open. A dot on Menu signals an available update. Tap **Update**, allow Hub to open the installer if Android asks, and return to Hub. Choose **Download** and confirm in Android. Keep Hub open while downloading. You can turn off the installation permission afterward.
+- **If an update fails**, keep the current app and retry later. Use the original download source. Back up before switching builds. Never uninstall a tablet home to force an update.
 
 ## Around the screen
 
@@ -61,7 +70,7 @@ On a standalone tablet choose **Menu → Back up tablet home → Choose location
 
 On an empty tablet choose **Restore a tablet backup** before creating a home. Select your file and enter its recovery code. Check lists and widgets before retiring the original device. A backup contains saved household data. Device permissions, voice settings and unsent drafts stay on the original device. Tablet and PC backups are separate. A linked tablet uses the PC’s home, so back up on the PC.
 
-Choose **Menu → About & updates** to see your installed version and update source. Google Play installs use Play for updates. For local builds install the newer APK over the old one with the same application ID and signing key. If Android rejects the update, keep the old app installed. A different build may need a separate app and a backup to move your home. A linked screen can pair again. A tablet running a version before preview 31 needs a compatible upgrade to use in-app backup.
+Choose **Menu → About & updates** to see your installed version and update source. See [direct updates](#updates-from-github) for a GitHub APK. Google Play installs use Play for updates. For local builds install the newer APK over the old one with the same application ID and signing key. If Android rejects the update, keep the old app installed. A different build may need a separate app and a backup to move your home. A linked screen can pair again. A tablet running a version before preview 31 needs a compatible upgrade to use in-app backup.
 
 ## Voice
 
@@ -95,6 +104,7 @@ On a test home with weather, ask about tomorrow’s forecast with **Keep talking
 
 ## What leaves the home
 
+- **Updates.** A manual check or an enabled automatic check contacts GitHub over HTTPS. GitHub receives the network request, including your IP address and requested platform and channel. Hub sends no household content. Downloads also contact GitHub’s file servers.
 - **Weather.** Town search runs locally. Forecasts send coordinates to the US weather service. Aurora requests space weather without a location. Start the saved home with `--offline` to skip those downloads. That flag also disables direct ChatGPT creation. Other services have their own settings.
 - **Calendar.** Enabled calendars are fetched from their providers. Treat subscription URLs like passwords.
 - **Voice.** On a standalone tablet, English speech stays on the device. For a linked home with local recognition, the home computer processes speech in memory. While hands-free listening is on, the PC browser sends every phrase it hears to the local recognizer before checking the name. The foreground session lasts 15 minutes and lets an active exchange finish. A linked Android screen checks for the wake phrase on the device, then sends a matched request to the home computer. A false match can send speech. With Keep talking on, follow-up speech also goes to the home computer. Online browser or Android dictation can use an external service. Check the prompt before speaking.
