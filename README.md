@@ -2,41 +2,83 @@
 
 Tugboat Hub turns a kitchen screen into a shared calendar, shopping list and task board. Ask about the weather, start a timer or make a checklist. When nobody needs the screen, it shows a painting.
 
-<p align="center">
-  <img src="assets/previews/wall.jpg" width="300" alt="The kitchen screen with time, forecast and shortcuts over the meadow">
-  <img src="assets/previews/today.jpg" width="300" alt="Today open over the painting, with shared household shortcuts">
-</p>
+| Platform | How Hub runs | What you need |
+| --- | --- | --- |
+| [Windows](#windows) | Run a home on your PC and open it in a browser. | [Node.js](https://nodejs.org/en/download) and the source ZIP |
+| [Ubuntu](#ubuntu) | Run a home locally and open it in a browser. | [Node.js](https://nodejs.org/en/download) and the source ZIP or Git |
+| [Android](#android) | Link a tablet to a computer or run a separate offline home. | A 64-bit tablet and an app you build on Windows |
 
-**Source preview.** Try the sample in a desktop browser. The Android app is available to build from source. There are no signed installers yet.
+**Source preview.** Start with the desktop sample. We don’t ship installers or an Android APK yet.
+
+<p align="center">
+  <img src="assets/previews/wall.jpg" width="260" alt="The kitchen screen with time, forecast and shortcuts over the meadow">
+  <img src="assets/previews/today.jpg" width="260" alt="Today open over the painting, with shared household shortcuts">
+</p>
 
 ## Try the sample home
 
-We recommend a recent [Node.js](https://nodejs.org/) 24 or 26 LTS release. [Download the source ZIP](https://github.com/tugboatdotbot/hub/archive/refs/heads/main.zip) and extract it, or clone the repository.
+Install a recent Node.js 24 or 26 LTS release on your computer. The sample uses fictional data and needs no account, API key, `npm install` or personal Tugboat assistant.
+
+### Windows
+
+[Download the source ZIP](https://github.com/tugboatdotbot/hub/archive/refs/heads/main.zip) and choose **Extract All**. In File Explorer, open the `hub-main` folder that contains `README.md`. Type `powershell` in the address bar and press **Enter**. Run this command in the window that opens.
+
+```powershell
+node tools/home.mjs --demo
+```
+
+Add `--open` to launch the browser automatically on Windows.
+
+### Ubuntu
+
+In Terminal, run these commands with Git installed. If you prefer the [source ZIP](https://github.com/tugboatdotbot/hub/archive/refs/heads/main.zip), extract it, open a terminal in `hub-main` and run just the last command.
 
 ```sh
 git clone https://github.com/tugboatdotbot/hub.git
 cd hub
-```
-
-From the folder containing this README, start the sample.
-
-```sh
 node tools/home.mjs --demo
 ```
 
-Open the address printed in the terminal, usually [127.0.0.1:8842/hub](http://127.0.0.1:8842/hub). The sample uses fictional data. You can try it without an account, an API key, an npm install or the personal Tugboat assistant.
+### Try a shared task
+
+On either computer, keep the terminal open and visit the address it prints, usually [127.0.0.1:8842/hub](http://127.0.0.1:8842/hub). Use the sample phone in your browser to see how a task moves between screens.
 
 1. Open **Today → Shared tasks → Try Lee’s phone**.
 2. Find **Pack the green towel**. Tap **I’ll do it**, then **Done**.
 3. Switch to **Household screen → Today → Shared tasks**. Look under **Recently finished**.
 
-Try **Shopping** or **Today → Timer**. Press **Ctrl+C** in the terminal to stop. Restarting the sample gives you a fresh home.
+Press **Ctrl+C** in the terminal to stop Hub. The sample resets each time you start it.
 
-## Use your own screen
+## Save a home on Windows or Ubuntu
 
-Stop the sample and run `node tools/home.mjs` to keep a home on this computer. Its database stays outside the checkout. Weather, calendars, speech and optional AI features can use the network. Read [what leaves the home](docs/guide/README.md#what-leaves-the-home) before connecting services or turning on a microphone.
+Stop the sample and run `node tools/home.mjs` from the same folder. Open the printed address, usually [127.0.0.1:8840/hub](http://127.0.0.1:8840/hub). Hub saves your data outside the project folder. See [storage and backups](docs/guide/README.md#a-saved-home).
 
-The [Android app](CONTRIBUTING.md#hub-packaging) can [link to a running computer](docs/guide/README.md#link-an-android-screen) or [start a separate offline home on the tablet](docs/guide/README.md#start-on-the-tablet-alone). The tablet-only option is experimental and has no in-app backup yet.
+## Android
+
+Use a 64-bit tablet (arm64 or x86-64). One app can link to a computer or host an offline home. The two homes stay separate.
+
+### Build and install the app
+
+On Windows, install Git, Node.js 24 or 26 LTS, JDK 21 and the Android SDK with Platform 36 and Build Tools 36.0.0. Set `JAVA_HOME` to the JDK folder and `ANDROID_HOME` to the SDK folder.
+
+Open PowerShell and run the following commands. The build reads Git’s file list, so use a clone even if you tried the sample from a ZIP.
+
+```powershell
+git clone https://github.com/tugboatdotbot/hub.git
+cd hub
+.\platforms\android\build.ps1
+```
+
+If you already have a clone, run just the last command from its root. Copy the APK at the printed path to your tablet, open it and follow the installation prompts. Keep the [local signing key](CONTRIBUTING.md#hub-packaging) private and reuse it for updates.
+
+### Choose a home
+
+- **[Link to a computer](docs/guide/README.md#link-an-android-screen) · Android 8 or later.** Use the same Hub version on both devices and connect them to the same trusted network. On Windows or Ubuntu, stop Hub and run `node tools/home.mjs --lan`. Open **More → Access → Link a screen** on the computer and **Scan QR code** on the tablet. Approve the screen’s permissions under **Access**. Keep the computer awake.
+- **[Start a separate offline home](docs/guide/README.md#start-on-the-tablet-alone) · Android 9 or later.** Choose **Create a home on this tablet → Create home**. No computer is needed after installation. This mode is experimental. Use test data because there’s no in-app backup and uninstalling the app deletes this home.
+
+## Explore Hub
+
+Weather, calendars, speech and optional AI features can use the network. Read [what leaves the home](docs/guide/README.md#what-leaves-the-home) before connecting services or turning on a microphone.
 
 The sample uses a still painting. To explore the animated scene and build extensions, run the [original Meadow wall](docs/wall.md#start-it). Meadow is the earlier name for Hub and still appears in the code.
 
