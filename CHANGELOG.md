@@ -3,6 +3,10 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.38 · Tomorrow in the offline demo
+
+- Ask “What’s the weather tomorrow?” The offline demo now includes a full day of example weather for tomorrow.
+
 ## v0.2.0-preview.37 · Offline Android demo
 
 - Choose **Menu → Offline demo** or **Try offline demo** at setup. Try voice, simulated lights and a fictional household without connecting to a PC. Reset the examples or exit to your own home.

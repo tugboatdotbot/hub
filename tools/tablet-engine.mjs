@@ -23,7 +23,7 @@ const db=openDatabase(demo?":memory:":process.argv[2]);
 const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
 const wall=new Wall(db,registry,{tickMs:30000,test:false,weather:demo,space:false,
   ...(demo?{calendarSample:true,weatherSample:true,
-    fetcher:sampleFetcher(fileURLToPath(new URL("../tests/fixtures",import.meta.url)),"rain")}:{})});
+    fetcher:sampleFetcher(fileURLToPath(new URL("../tests/fixtures",import.meta.url)),"rain",3)}:{})});
 const lights={kitchen:true,porch:false};
 if(demo){
   const people=wall.changeSettings({people:SAMPLE_FAMILY}).people;

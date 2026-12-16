@@ -54,6 +54,10 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   const family=await demo.call("home");
   assert.equal(family.sample,true);
   assert.ok(family.weather?.title&&family.events.length);
+  const weather=await demo.call("conversation",{text:"What’s the weather tomorrow?"});
+  assert.equal(weather.kind,"weather");
+  assert.match(weather.message,/Sample forecast\. Tomorrow.*°/);
+  assert.equal((await demo.call("conversation",{text:"Set a five minute timer",requestId:"example-timer-1"})).kind,"timer");
   assert.equal(family.tasks.length,2);
   assert.equal(family.shopping.items.length,3);
   assert.deepEqual(family.widgets.map((w:{title:string})=>w.title),["Picnic checklist"]);
@@ -72,6 +76,7 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   const fresh=await reset.call("home");
   assert.deepEqual(fresh.demoLights,family.demoLights);
   assert.equal(fresh.shopping.items.length,3);
+  assert.equal(fresh.timers.length,0);
   await reset.close();
   const again=launch();
   const saved=await again.call("home");
