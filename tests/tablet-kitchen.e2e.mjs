@@ -53,6 +53,8 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await $("shopping-timer").click();
     await page.getByRole("button",{name:"3 min",exact:true}).click();
     await $("shopping").waitFor();
+    // Shopping reopens on confirmation. The next home response supplies the timer.
+    await $("timers").waitFor();
     t.check("starting a timer from Shopping brings back the draft",
       await $("grocery").inputValue()==="Rosemary"&&await $("timers").isVisible());
     await $("timers").getByText("Cancel timer").click();
