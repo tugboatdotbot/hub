@@ -3,6 +3,11 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.34 · Local replies on Windows
+
+- Heart and Michael now use Microsoft’s signed ONNX Runtime on Windows x64. Run voice setup once to update an older pack. Linked Android screens with kitchen controls can use the same voices over home Wi-Fi.
+- The PC keeps speech local and can use an installed device voice when the optional pack is unavailable.
+
 ## v0.2.0-preview.33 · Kitchen trial
 
 - **Getting started.** Try Shopping, Timer or Ask from the setup guide. Each screen shows the actions available to it.

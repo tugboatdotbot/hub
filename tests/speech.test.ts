@@ -11,7 +11,47 @@ import { Pairing } from "../src/core/phone.ts";
 import { startServer, screenToken, type Paths } from "../src/core/server.ts";
 import { startPhoneServer } from "../src/core/phone-server.ts";
 import { commandWindow, trimRoom, validateAudio, wave, localSpeech, MAX_AUDIO } from "../src/core/speech.ts";
-import { replyEnabled, spokenNumbers } from "../src/core/replies.ts";
+import { replyEnabled, spokenNumbers, prepareReply, speakReply } from "../src/core/replies.ts";
+
+import {pronunciation} from "../src/core/reply-phones.ts";
+
+test("reply phones preserve spaces, punctuation and accented words and spell unknown items",()=>{
+  const encode=pronunciation("  16\n. 4\n, 3\na 43\nb 44\nk 53\ne 47\n",
+    "a a\nb b\ncake k a k\ncafe k e\n");
+  assert.deepEqual(encode("Cake, café. AB.."),[[53,43,53,3,16,53,47,4,16,43,44,4]]);
+  assert.deepEqual(encode("cake - cake"),[[53,43,53,16,53,43,53]]);
+  assert.throws(()=>encode("cake 東京"));
+  assert.throws(()=>encode("..."));
+  assert.throws(()=>pronunciation("  16\n","hi ?")("hi"));
+});
+test("long utterances keep each word within a Kokoro style vector and bound total work",()=>{
+  const encode=pronunciation("  16\n. 4\nx 31","a x x x x x x x x x x");
+  const chunks=encode("a ".repeat(100)+".");
+  assert.equal(chunks.length,3);
+  assert.ok(chunks.every(c=>c.length<510&&c[0]===31&&c.at(-1)!==16));
+  assert.equal(chunks.flat().filter(x=>x===31).length,1000);
+  assert.throws(()=>encode("a ".repeat(150)));
+});
+
+test("optional pack generates both voices, survives cancellation and stays usable after an invalid phrase",
+  {skip:!replyEnabled()},async()=>{
+    prepareReply();
+    const canceled=new AbortController();
+    const first=speakReply("Five minutes remaining.","heart",canceled.signal);
+    await assert.rejects(speakReply("Hello","michael"),/busy/);
+    canceled.abort();
+    await assert.rejects(first,/could not read/);
+    await assert.rejects(speakReply("...","heart"),/could not read/);
+    const samples=[];
+    for(const voice of ["heart","michael"]){
+      const clip=await speakReply("Your timer is set for 5 minutes.",voice);
+      assert.equal(clip.toString("ascii",0,4),"RIFF");
+      assert.equal(clip.readUInt32LE(24),24000);
+      assert.ok(clip.length>24000&&clip.subarray(44).some(b=>b!==0));
+      samples.push(clip);
+    }
+    assert.notDeepEqual(samples[0],samples[1]);
+  });
 
 test("the local neural voice gets words for timer lengths, appointment times and temperatures",()=>{
   for(const [display,spoken] of [

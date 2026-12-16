@@ -244,7 +244,7 @@ namespace Tugboat {
         }
         void SetupVoice() {
             if(working||running)return;
-            var answer=MessageBox.Show(this,"Set up local speech and two reply voices? The first download can use about 630 MB. Nothing will be recorded.",Text,
+            var answer=MessageBox.Show(this,"Set up local speech and two reply voices? The first download can use about 740 MB. Nothing will be recorded.",Text,
                 MessageBoxButtons.OKCancel,MessageBoxIcon.Information);
             if(answer==DialogResult.OK)Work(true);
         }

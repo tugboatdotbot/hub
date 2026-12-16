@@ -38,17 +38,26 @@ export function spokenNumbers(text:string){
     });
 }
 
+export const runtimeVersion="1.31.1";
 export const modelName="kokoro-int8-multi-lang-v1_0";
 export const modelFiles=["model.int8.onnx","tokens.txt","voices.bin","lexicon-us-en.txt","LICENSE"];
 export function replyPath(env=process.env) {
   if(env.HUB_REPLY_DIR)return resolve(env.HUB_REPLY_DIR);
-  if(env.LOCALAPPDATA)return join(env.LOCALAPPDATA,"Tugboat Hub","Voices","kokoro-v1.0-sherpa-2.0.4");
+  if(env.LOCALAPPDATA)return join(env.LOCALAPPDATA,"Tugboat Hub","Voices","kokoro-v1.0-ort-"+runtimeVersion);
 }
 export function replyInstalled(env=process.env) {
   const dir=replyPath(env);
   return !!dir&&process.platform==="win32"&&process.arch==="x64"&&env.HUB_VOICE!=="off"
     &&modelFiles.every(f=>existsSync(join(dir,modelName,f)))
-    &&["sherpa-onnx-node","sherpa-onnx-win-x64"].every(id=>existsSync(join(dir,"node_modules",id,"package.json")));
+    &&["onnxruntime-node","onnxruntime-common"].every(id=>existsSync(join(dir,"node_modules",id,"package.json")));
+}
+
+// A previous pack can supply verified model data during setup. Never load
+// its native module. Keep device replies available until the upgrade.
+export function needsReplyUpgrade(env=process.env) {
+  if(env.HUB_REPLY_DIR||!env.LOCALAPPDATA||env.HUB_VOICE==="off"||
+     process.platform!=="win32"||process.arch!=="x64")return false;
+  return existsSync(join(env.LOCALAPPDATA,"Tugboat Hub","Voices","kokoro-v1.0-sherpa-2.0.4",modelName,"model.int8.onnx"));
 }
 
 // Windows can allow installation but reject the native module. Check it

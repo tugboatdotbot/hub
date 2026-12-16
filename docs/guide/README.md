@@ -27,7 +27,7 @@ Stop the home before making a transfer. Run `node tools/home.mjs --choose` and u
 
 These instructions apply to a [local test build](../../CONTRIBUTING.md#hub-packaging). There is no public Windows installer yet. If Windows blocks a build, leave protections enabled and stop.
 
-1. In Setup, choose **Install and open**. **Start my home on this PC when I sign in** is optional. Voice setup can download about 630 MB. You can skip it.
+1. In Setup, choose **Install and open**. **Start my home on this PC when I sign in** is optional. Voice setup can download about 740 MB. You can skip it.
 2. Choose **Try a temporary sample home** or **Create a home on this PC**. To link a tablet, check **Allow encrypted Android screens on home Wi-Fi** first.
 3. Closing the launcher leaves a saved home running. Reopen **Tugboat Hub** from Start or the system tray. To end it, choose **Stop and choose another home**, or **Stop Hub and exit** in the tray. A sample ends when closed. The PC must stay awake and signed in.
 4. Choose **Back up my home**. Pick a new file and keep the recovery code separately. Hub can briefly pause and restart your home. To move, stop the original home. On a fresh PC choose **Restore a PC backup** before creating a home. Check your data and reconnect screens as needed.
@@ -79,6 +79,10 @@ Choose **Menu → About & updates** to see your installed version and update sou
 Type a request first. To try local recognition on Windows x64, stop Hub and run `node tools/voice.mjs install`. This downloads speech software and a model. Check it with `node tools/voice.mjs status`. Set `HUB_VOICE=local` before starting Hub to require local recognition.
 
 Tap **Speak** and ask a question. If a transcript opens, check the words and choose **Go** to send. Closing an untouched transcript discards it. A typed or edited draft stays in Ask.
+
+For natural English replies, choose **Heart** or **Michael** under **More → Voice**, enable **Read voice replies aloud**, then select **Hear voice**. A linked Android screen needs kitchen controls to play the PC voices. Replies are generated on the home PC.
+
+Upgrading an older PC voice pack? Stop the home and use **Set up or repair voice** in the Windows launcher or option **8** in the portable menu. Hub reuses verified model files and downloads about 116 MB for the new runtime. A fresh reply pack needs about 248 MB. Reopen your home after setup.
 
 If Windows cannot load the optional voice pack, Hub can use an English voice installed on the device. Open **More → Voice** to check the selection or turn off spoken replies. If no local voice is available, replies stay on screen.
 

@@ -42,7 +42,7 @@ if (flags.includes("--choose")) {
       "  5   Export a private copy of my saved home",
       "  6   Import a home on a new device",
       ...(process.platform==="win32"?["  7   Background home and Windows startup"]:[]),
-      ...(process.platform==="win32"&&process.arch==="x64"?["  8   Add two natural reply voices for this PC (about 142 MB)"]:[]),
+      ...(process.platform==="win32"&&process.arch==="x64"?["  8   Add two natural reply voices for this PC (about 248 MB)"]:[]),
       ...(needsImport()?["  9   Import the existing Meadow household and keep the original as a backup"]:[]),
       "  Q   Quit without starting", "",
       "Enter a number or Q and press Enter."

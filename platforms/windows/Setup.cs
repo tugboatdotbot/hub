@@ -230,7 +230,7 @@ namespace Tugboat {
             var message=new Label{Bounds=new Rectangle(25,96,459,73),Text="Windows preview  "+version+Environment.NewLine+
                 "Open Hub from the Start menu. Everything you need is included. Your saved home stays here across updates."};
             var voice=new CheckBox{Text="Set up local speech when Hub opens",Bounds=new Rectangle(26,170,460,29)};
-            var note=new Label{Text="Reuses installed speech files. A first download with reply voices can use 630 MB. The microphone stays off.",Bounds=new Rectangle(47,202,420,52)};
+            var note=new Label{Text="Reuses installed speech files. A first download with reply voices can use 740 MB. The microphone stays off.",Bounds=new Rectangle(47,202,420,52)};
             var startup=new CheckBox{Text="Start my home on this PC when I sign in",Bounds=new Rectangle(26,258,465,31)};
             startup.Checked=Active(Root,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),Product+".lnk"))!=null;
             var install=new Button{Text=existing==selected?"Open this version":existing!=null?"Switch to this version":"Install and open",Bounds=new Rectangle(26,305,458,46),
