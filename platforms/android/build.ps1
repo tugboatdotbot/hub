@@ -2,16 +2,26 @@
 # The local preview key must stay outside version control.
 param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME,[string]$SigningDirectory,
       [string]$BundleTool,[string]$ApplicationId='org.tugboathub.preview',
-      [string]$UploadStore,[string]$UploadAlias)
+      [string]$UploadStore,[string]$UploadAlias,
+      [string]$DirectChannel,[string]$DirectStore,[string]$DirectAlias='hub')
 $ErrorActionPreference="Stop"
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $version=(Get-Content -LiteralPath (Join-Path $root 'src\version.json') -Raw | ConvertFrom-Json).version
 if($version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$'){throw 'Unexpected version'}
 $code=[int]$Matches[1]*10000000+[int]$Matches[2]*10000+[int]$Matches[3]*100
 if($Matches[4]){$code+=[int]$Matches[4]}else{$code+=99}
-if([int]$Matches[3] -gt 99 -or [int]$Matches[4] -gt 98 -or $code -lt 1 -or $code -gt 2100000000){throw 'Choose a unique Android version code.'}
+if([int]$Matches[2] -gt 999 -or [int]$Matches[3] -gt 99 -or [int]$Matches[4] -gt 98 -or $code -lt 1 -or $code -gt 2100000000){throw 'Choose a unique Android version code.'}
 if($ApplicationId -cnotmatch '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'){throw 'Check the Android application ID.'}
-if($UploadStore -or $UploadAlias -or $ApplicationId -cne 'org.tugboathub.preview'){
+if($DirectChannel -or $DirectStore){
+  if(!$DirectChannel -or !$DirectStore -or !$env:HUB_APK_PASSWORD -or !$DirectAlias -or
+     $SigningDirectory -or $UploadStore -or $UploadAlias -or $BundleTool -or $ApplicationId -cne 'org.tugboathub.preview'){
+    throw 'Supply the direct channel, separate signing keystore and HUB_APK_PASSWORD. Do not mix app distribution methods.'
+  }
+  $ApplicationId='bot.tugboat.hub'
+  $DirectChannel=(Resolve-Path -LiteralPath $DirectChannel).Path
+  $DirectStore=(Resolve-Path -LiteralPath $DirectStore).Path
+  if($DirectStore.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Keep direct signing keys outside the checkout.'}
+}elseif($UploadStore -or $UploadAlias -or $ApplicationId -cne 'org.tugboathub.preview'){
   if(!$UploadStore -or !$UploadAlias -or !$env:HUB_UPLOAD_PASSWORD -or !$BundleTool -or $SigningDirectory -or $ApplicationId -ceq 'org.tugboathub.preview'){
     throw 'For a distribution bundle use a separate application ID, bundletool, upload keystore, alias and HUB_UPLOAD_PASSWORD.'
   }
@@ -62,6 +72,17 @@ function Invoke-AndroidBuildTool([string]$tool,[string[]]$parameters){
 }
 Push-Location $work
 try{
+  $manifest="$PSScriptRoot\AndroidManifest.xml"
+  if($DirectChannel){
+    Invoke-AndroidBuildTool 'node.exe' @("$root\platforms\github\channel.mjs",'android',$DirectChannel,$version,"$work\assets\channel.json")
+    # Only the GitHub APK may offer the system package installer. Neither
+    # Play nor local preview builds include this permission or provider.
+    $xml=[IO.File]::ReadAllText($manifest)
+    $xml=$xml.Replace('<uses-permission android:name="android.permission.INTERNET"/>','<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>')
+    $xml=$xml.Replace('</application>','<provider android:name="org.tugboathub.preview.UpdateFile" android:authorities="bot.tugboat.hub.updates" android:exported="false" android:grantUriPermissions="true"/></application>')
+    $manifest="$work\AndroidManifest.xml"
+    [IO.File]::WriteAllText($manifest,$xml)
+  }
   Copy-Item -LiteralPath "$PSScriptRoot\NOTICE.txt","$PSScriptRoot\Apache-2.0.txt" -Destination 'assets'
   Copy-Item -LiteralPath "$d\model.zip" -Destination "assets\wake.zip"
   Copy-Item -LiteralPath "$d\zxing.jar"
@@ -96,15 +117,17 @@ try{
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   [IO.Compression.ZipFile]::CreateFromDirectory("$work\home","$work\assets\home.zip")
   Invoke-AndroidBuildTool "$bin\javac.exe" @('-encoding','UTF-8','-d','tests',"$PSScriptRoot\src\HomeAddress.java","$PSScriptRoot\test\AddressCheck.java","$PSScriptRoot\src\Utterance.java","$PSScriptRoot\test\UtteranceCheck.java")
+  Invoke-AndroidBuildTool "$bin\javac.exe" @('-encoding','UTF-8','-d','tests',"$PSScriptRoot\src\ReleaseCheck.java","$PSScriptRoot\test\ReleaseCheckTest.java")
+  Invoke-AndroidBuildTool "node.exe" @("$PSScriptRoot\test\release.mjs")
   Invoke-AndroidBuildTool "node.exe" @("$PSScriptRoot\test\invitation.mjs")
   Invoke-AndroidBuildTool "$bin\javac.exe" @('-encoding','UTF-8','-cp','zxing.jar','-d','tests',"$PSScriptRoot\test\InvitationCheck.java")
   Invoke-AndroidBuildTool "$bin\java.exe" @('-cp','tests;zxing.jar','InvitationCheck')
   Invoke-AndroidBuildTool "$bin\java.exe" @('-cp','tests','AddressCheck')
   Invoke-AndroidBuildTool "$bin\java.exe" @('-cp','tests','UtteranceCheck')
   Invoke-AndroidBuildTool "$tools\aapt2.exe" @('compile','--dir','res','-o','res.zip')
-  $link=@('link','-I',$platform,'--manifest',"$PSScriptRoot\AndroidManifest.xml",'--min-sdk-version','26','--target-sdk-version','36','--version-code',"$code",'--version-name',$version)
-  if($UploadStore){$link+=@('--rename-manifest-package',$ApplicationId)}
-  else{Invoke-AndroidBuildTool "$tools\aapt2.exe" ($link+@('-o','unsigned.apk','res.zip'))}
+  $link=@('link','-I',$platform,'--manifest',$manifest,'--min-sdk-version','26','--target-sdk-version','36','--version-code',"$code",'--version-name',$version)
+  if($UploadStore -or $DirectChannel){$link+=@('--rename-manifest-package',$ApplicationId)}
+  if(!$UploadStore){Invoke-AndroidBuildTool "$tools\aapt2.exe" ($link+@('-o','unsigned.apk','res.zip'))}
   $sources=@(Get-ChildItem -LiteralPath "$PSScriptRoot\src" -Filter '*.java' | ForEach-Object {$_.FullName})
   Invoke-AndroidBuildTool "$bin\javac.exe" (@('-encoding','UTF-8','-source','8','-target','8','-bootclasspath',"$tools\core-lambda-stubs.jar;$platform",'-cp','jna.jar;vosk.jar;zxing.jar','-d','classes')+$sources)
   Invoke-AndroidBuildTool "$bin\jar.exe" @('cf','app.jar','-C','classes','.')
@@ -130,6 +153,17 @@ try{
   }
   Invoke-AndroidBuildTool "$bin\jar.exe" @('uf','unsigned.apk','-C','dex','classes.dex','lib','assets')
   Invoke-AndroidBuildTool "$tools\zipalign.exe" @('-P','16','4','unsigned.apk','aligned.apk')
+  if($DirectChannel){
+    Invoke-AndroidBuildTool "$tools\apksigner.bat" @('sign','--ks',$DirectStore,'--ks-key-alias',$DirectAlias,'--ks-pass','env:HUB_APK_PASSWORD','--out',$apk,'aligned.apk')
+    Invoke-AndroidBuildTool "$tools\apksigner.bat" @('verify','--verbose','--print-certs',$apk)
+    $badging=& "$tools\aapt2.exe" dump badging $apk
+    if($LASTEXITCODE -or !$badging[0].StartsWith("package: name='$ApplicationId' versionCode='$code' versionName='$version'") -or
+       !($badging -match "launchable-activity: name='org.tugboathub.preview.HubActivity'") -or !($badging -match 'android.permission.REQUEST_INSTALL_PACKAGES')){
+      throw 'Unexpected identity, launcher or installer permission.'
+    }
+    Write-Output $apk
+    return
+  }
   if(!(Test-Path -LiteralPath $store)){
     if(Test-Path -LiteralPath $key){throw 'Check the existing preview key before continuing.'}
     $env:HUB_BUILD_PASS=[Guid]::NewGuid().ToString('N')

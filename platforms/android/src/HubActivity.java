@@ -26,7 +26,11 @@ public final class HubActivity extends Activity {
     private LinearLayout root, toolbar;
     private WebView browser;
     private TextView status;
-    private Button speak;
+    private Button speak, menuButton;
+    private DirectUpdates direct;
+    private void updateBadge(){
+        if(menuButton!=null)menuButton.setText(direct!=null&&direct.ready()?"Menu •":"Menu");
+    }
     private boolean foreground, disconnected;
     private final Runnable retry=()->{if(foreground&&disconnected&&browser!=null)browser.reload();};
 
@@ -45,6 +49,7 @@ public final class HubActivity extends Activity {
         });
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         setContentView(root);
+        direct=DirectUpdates.create(this,this::updateBadge);
         reconnect();
     }
     private HomeLink link;
@@ -259,6 +264,7 @@ public final class HubActivity extends Activity {
         });
         address.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_GO){go.performClick();return true;}return false;});
         box.addView(go,new LinearLayout.LayoutParams(-1,dp(52)));
+        if(direct!=null)box.addView(button("About & updates",PAPER,INK,v->updates()));
         if(!previous.isEmpty())box.addView(button("Forget this home",PAPER,INK,v->forget()));
     }
     private AlertDialog diagnostics;
@@ -402,7 +408,8 @@ public final class HubActivity extends Activity {
         toolbar=new LinearLayout(this);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         speak=tool("Speak",78,v->beginSpeech(false));
-        tool("Menu",68,v->menu(v));
+        menuButton=tool("Menu",direct==null?68:78,v->menu(v));
+        updateBadge();
         status=label("Connecting…",15,WARM);
         status.setGravity(Gravity.CENTER);status.setOnClickListener(v->{if(disconnected&&browser!=null)browser.reload();});
         root.addView(status);
@@ -476,6 +483,7 @@ public final class HubActivity extends Activity {
         browser.loadUrl(base+route);
     }
     private void updates(){
+        if(direct!=null){direct.show(tabletHome(),hasTablet(),()->backup.pick(true));return;}
         String id=getPackageName(),version="unknown";
         boolean play=false;
         try{
@@ -525,7 +533,7 @@ public final class HubActivity extends Activity {
             }else startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
             return true;
         });
-        popup.getMenu().add("About & updates").setOnMenuItemClickListener(v->{updates();return true;});
+        popup.getMenu().add(direct!=null&&direct.ready()?"About & updates · Update available":"About & updates").setOnMenuItemClickListener(v->{updates();return true;});
         popup.getMenu().add("Reload").setOnMenuItemClickListener(v->{browser.reload();return true;});
         if(tabletHome()){
             popup.getMenu().add("Back up tablet home").setOnMenuItemClickListener(v->{
@@ -887,11 +895,13 @@ public final class HubActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();foreground=true;
+        if(direct!=null){direct.resume();updateBadge();}
         main.post(this::resumeMic);
         main.post(this::finishAndroid);
         if(browser!=null){browser.onResume();if(disconnected)main.post(retry);}
     }
     @Override protected void onPause(){
+        if(direct!=null)direct.pause();
         cancelMic();
         if(speaker!=null)speaker.stop();
         if(diagnostics!=null)stopCheck();
@@ -900,6 +910,7 @@ public final class HubActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy(){
+        if(direct!=null)direct.destroy();
         discardBrowser();
         if(speaker!=null)speaker.close();
         joining++;
