@@ -5,6 +5,7 @@ Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/R
 <!-- hub-history -->
 ## v0.2.0-preview.31 · Local installation preview
 
+- **Windows.** Closing the launcher keeps a saved home running. Open Hub from Start to manage it. Back up or restore with a file picker. Direct builds with a signed update channel can check daily with your permission.
 - **Tablet backups.** Save an encrypted copy with Menu → Back up tablet home. Restore on another tablet before creating a home. Keep your file and recovery code separately.
 
 ## v0.2.0-preview.30 · Source preview

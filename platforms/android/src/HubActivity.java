@@ -475,6 +475,29 @@ public final class HubActivity extends Activity {
         route="/wall".equals(path)||"/".equals(path)?path:"/hub";
         browser.loadUrl(base+route);
     }
+    private void updates(){
+        String id=getPackageName(),version="unknown";
+        boolean play=false;
+        try{
+            android.content.pm.PackageManager pm=getPackageManager();
+            version=pm.getPackageInfo(id,0).versionName;
+            String source=Build.VERSION.SDK_INT>=30?pm.getInstallSourceInfo(id).getInstallingPackageName():
+                pm.getInstallerPackageName(id);
+            play="com.android.vending".equals(source);
+        }catch(android.content.pm.PackageManager.NameNotFoundException|SecurityException ignored){}
+        String info=play?"Google Play manages app updates. Open the listing to check for a newer version.":
+            "This copy was installed outside Google Play. Open a newer APK from the same builder and choose Update. If Android refuses, keep this app installed.";
+        if(hasTablet())info+="\n\nBack up your tablet home before switching apps. Uninstalling or clearing storage erases the local home.";
+        if(!tabletHome())info+="\n\nYour linked home stays on the computer. The computer and the Android app update separately.";
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Tugboat Hub "+version)
+            .setMessage(info).setNegativeButton("Close",null);
+        if(tabletHome())dialog.setNeutralButton("Back up",(d,w)->backup.pick(true));
+        if(play)dialog.setPositiveButton("Google Play",(d,w)->{
+            try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+id)).setPackage("com.android.vending"));}
+            catch(ActivityNotFoundException|SecurityException e){notice("Open Google Play and search for Tugboat Hub.");}
+        });
+        dialog.show();
+    }
     private void menu(View anchor){
         PopupMenu popup=new PopupMenu(this,anchor);
         boolean awake=prefs.getBoolean("awake",false);
@@ -502,6 +525,7 @@ public final class HubActivity extends Activity {
             }else startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
             return true;
         });
+        popup.getMenu().add("About & updates").setOnMenuItemClickListener(v->{updates();return true;});
         popup.getMenu().add("Reload").setOnMenuItemClickListener(v->{browser.reload();return true;});
         if(tabletHome()){
             popup.getMenu().add("Back up tablet home").setOnMenuItemClickListener(v->{

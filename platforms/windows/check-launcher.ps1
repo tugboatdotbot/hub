@@ -34,6 +34,23 @@ try{
 # notification and browser launch, then close and reopen the same process.
 $flags=[Reflection.BindingFlags]'Instance,NonPublic'
 $type=[Tugboat.HomeWindow]
+$prefs=Join-Path $env:LOCALAPPDATA 'Tugboat Hub\Home\windows-launch.txt'
+$writeChoices=[Tugboat.HomeChoices].GetMethod('Save',[Reflection.BindingFlags]'Static,NonPublic')
+$held=[IO.File]::Open($prefs,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+try{
+  $writeChoices.Invoke($null,@($false,$true))
+  try{
+    $writeChoices.Invoke($null,@($true,$false))
+    throw 'Changed locked preferences'
+  }catch{
+    if($_.Exception.GetBaseException() -isnot [IO.IOException]){throw}
+  }
+  if([IO.File]::ReadAllText($prefs) -ne 'computer-offline'){throw 'Lost previous preferences'}
+}finally{$held.Dispose()}
+$writeChoices.Invoke($null,@($true,$true))
+if(![Tugboat.HomeChoices]::Load().Linked){throw 'Linked option not saved after lock released'}
+$writeChoices.Invoke($null,@($false,$true))
+Write-Output 'Verified that a locked preferences file survives launch and failed changes'
 $form=$type.GetConstructor($flags,$null,[type[]]@([string]),$null).Invoke(@($folder))
 try{
   $form.Opacity=0

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { checkRelease, newer, stageUpdate, validateChannel } from "../tools/update.mjs";
 
@@ -35,7 +36,34 @@ test("the updater accepts a verified cached installer and never launches anythin
   writeFileSync(installer,bytes);
   const staged=await stageUpdate(config,"0.1.0",dir,async()=>envelope());
   assert.equal(staged?.file,installer);
+  assert.equal(staged?.expires,asset.expires);
   assert.deepEqual(readFileSync(installer),bytes);
+  assert.throws(()=>checkRelease(config,envelope(), "0.1.0",staged!.expires),/expired/);
   assert.equal(await stageUpdate(config,asset.version,dir,async()=>envelope()),undefined);
   await assert.rejects(stageUpdate(config,"0.1.0",dir,async()=>envelope({expires:0})));
+});
+
+test("the offline release tool writes only verified metadata and refuses to replace an existing feed", t=>{
+  const dir=mkdtempSync(join(tmpdir(),"hub-release-metadata-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const root=join(import.meta.dirname,"..");
+  const {version}=JSON.parse(readFileSync(join(root,"src/version.json"),"utf8"));
+  const key=join(dir,"fixture.key"),channel=join(dir,"channel.json"),file=join(dir,"release.json");
+  const setup=join(dir,"Tugboat-Hub-"+version+"-Setup.exe");
+  writeFileSync(key,privateKey.export({type:"pkcs8",format:"pem"}),{mode:0o600});
+  writeFileSync(channel,JSON.stringify(config));
+  writeFileSync(setup,bytes);
+  const run=(address:string)=>spawnSync(process.execPath,[join(root,"platforms/windows/release.mjs"),channel,setup,address,file],
+    {env:{...process.env,HUB_RELEASE_KEY_FILE:key},encoding:"utf8"});
+  assert.notEqual(run("http://example.invalid/setup").status,0);
+  const generated=run(asset.url);
+  assert.equal(generated.status,0,generated.stderr);
+  const json=readFileSync(file,"utf8");
+  const release=checkRelease(config,JSON.parse(json),"0.0.0");
+  assert.equal(release.version,version);
+  assert.equal(release.sha256,asset.sha256);
+  assert.equal(release.bytes,bytes.length);
+  assert(!json.includes("PRIVATE KEY"));
+  assert.notEqual(run(asset.url).status,0);
+  assert.equal(readFileSync(file,"utf8"),json);
 });

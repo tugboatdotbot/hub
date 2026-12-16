@@ -31,11 +31,29 @@ namespace Tugboat {
             return new HomeChoices(false,true);
         }
         internal static void Save(bool linked,bool offline){
+            string value=(linked?"linked":"computer")+(offline?"-offline":"");
             string tmp=file+"."+Guid.NewGuid().ToString("N");
             try{
-                File.WriteAllText(tmp,(linked?"linked":"computer")+(offline?"-offline":""));
-                if(File.Exists(file))File.Replace(tmp,file,null);
-                else File.Move(tmp,file);
+                // A file watcher can briefly hold the prior settings open.
+                // Keep the previous complete file until the atomic swap succeeds.
+                bool written=false;
+                for(int attempt=0;;attempt++){
+                    try{
+                        bool exists=File.Exists(file);
+                        if(exists&&File.ReadAllText(file)==value)return;
+                        if(!written||!File.Exists(tmp)){
+                            written=false;
+                            File.WriteAllText(tmp,value);
+                            written=true;
+                        }
+                        if(exists)File.Replace(tmp,file,null);
+                        else File.Move(tmp,file);
+                        return;
+                    }catch(IOException){
+                        if(attempt>=5)throw;
+                        Thread.Sleep(40<<attempt);
+                    }
+                }
             }finally{if(File.Exists(tmp))File.Delete(tmp);}
         }
     }
@@ -189,6 +207,11 @@ namespace Tugboat {
         bool working;
         CancellationTokenSource transfer;
         string pending;
+        DateTime pendingUntil;
+        void ClearPending(){
+            pending=null;
+            update.Text="Check updates";
+        }
         void SetupVoice() {
             if(working||running)return;
             var answer=MessageBox.Show(this,"Set up local speech and two reply voices? The first download can use about 630 MB. Nothing will be recorded.",Text,
@@ -219,6 +242,7 @@ namespace Tugboat {
                 else if(result.StartsWith("READY ")){
                     string[] parts=result.Split(' ');
                     pending=PackageTools.VerifyUpdate(parts[2]);
+                    pendingUntil=DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(parts[3])).UtcDateTime;
                     update.Text="Install update";
                     state.Text="Version "+parts[1]+" is ready. Choose Install update to switch.";
                     if(tray.Visible&&!Visible)tray.ShowBalloonTip(5000,"Hub update ready","Open Hub to install when convenient.",ToolTipIcon.Info);
@@ -239,14 +263,16 @@ namespace Tugboat {
             }
         }
         void CheckUpdate() {
-            if(pending==null){Work(false);return;}
+            if(pending==null||DateTime.UtcNow>=pendingUntil){ClearPending();Work(false);return;}
             try{
                 if(running&&MessageBox.Show(this,"Install this update now? Hub will stop and linked screens will disconnect until you reopen the home.","Update Hub",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
                 var file=PackageTools.VerifyUpdate(Path.GetFileNameWithoutExtension(pending));
-                if(running)Stop();
-                Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
+                bool resume=running;
+                if(resume)Stop();
+                try{Process.Start(new ProcessStartInfo(file){UseShellExecute=true});}
+                catch{if(resume)Run(false,false,false);throw;}
                 Close();
-            }catch(Exception e){MessageBox.Show(this,e.Message,Text);}
+            }catch(Exception e){ClearPending();MessageBox.Show(this,e.Message,Text);}
         }
         void Options(){
             bool channel=File.Exists(Path.Combine(folder,"runtime","hub-channel.json"));
@@ -259,6 +285,7 @@ namespace Tugboat {
             update.Click+=delegate{CheckUpdate();};
             automatic.Text="Check for verified updates on launch and daily";
             updateClock.Tick+=delegate{
+                if(pending!=null&&DateTime.UtcNow>=pendingUntil)ClearPending();
                 if(automatic.Checked&&!temporary&&!working&&!backingUp&&pending==null)Work(false);
             };
             if(channel)updateClock.Start();
@@ -311,7 +338,12 @@ namespace Tugboat {
             var band=new Panel {BackColor=ink,Bounds=new Rectangle(0,0,502,104)};
             Controls.Add(band);
             band.Controls.Add(new Label{Text="Tugboat Hub",Font=new Font("Georgia",23),ForeColor=BackColor,Bounds=new Rectangle(22,12,450,47)});
-            band.Controls.Add(new Label{Text="LOCAL PREVIEW    /    THIS COMPUTER",ForeColor=Color.FromArgb(248,210,151),Bounds=new Rectangle(26,66,456,30)});
+            var meta=(System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+                typeof(HomeWindow).Assembly,typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+            string source=File.Exists(Path.Combine(folder,"AppxManifest.xml"))?"Microsoft Store updates":
+                File.Exists(Path.Combine(folder,"runtime","hub-channel.json"))?"Signed updates":"Local build";
+            band.Controls.Add(new Label{Text=(meta==null?"Tugboat Hub":meta.InformationalVersion)+"   ·   "+source,
+                ForeColor=Color.FromArgb(248,210,151),Bounds=new Rectangle(26,66,456,30)});
             state.Bounds=new Rectangle(25,122,451,55);
             Controls.Add(state);
             var last=HomeChoices.Load();

@@ -70,7 +70,7 @@ export async function stageUpdate(config,running,dir,read=readFeed){
   if(!entry)return;
   const file=join(dir,entry.sha256+".exe");
   await ensureAsset(entry,file,{signal:transfer.signal});
-  return {file,version:entry.version,hash:entry.sha256};
+  return {file,version:entry.version,hash:entry.sha256,expires:entry.expires};
 }
 if(import.meta.main){
   if(process.env.HUB_SETUP_PIPE==="1")process.stdin.once("end",()=>transfer.abort()).resume();
@@ -80,7 +80,7 @@ if(import.meta.main){
     else{
       const current=JSON.parse(readFileSync(join(root,"src","version.json"),"utf8")).version;
       const next=await stageUpdate(config,current,join(dataDir(),"Tugboat Hub","Updates"));
-      console.log(next?"READY "+next.version+" "+next.hash:"CURRENT");
+      console.log(next?"READY "+next.version+" "+next.hash+" "+next.expires:"CURRENT");
     }
   }catch{
     console.error("Update unavailable. The installed version is unchanged.");
