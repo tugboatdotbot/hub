@@ -1,0 +1,24 @@
+/* The gallery's own page furniture. Not part of the kit an applet loads. Tokens only, like the rest. */
+.g-top { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-6); }
+.g { margin: 0 calc(var(--page-side) * -1) var(--space-6); padding: var(--space-4) var(--page-side) 0; border-top: var(--border-strong) solid var(--ink); }
+.g > h2 { margin-bottom: var(--space-1); }
+.g > .what { color: var(--ink-quiet); font-size: var(--text-s); margin-bottom: var(--space-4); }
+.g-state { margin-bottom: var(--space-5); }
+.g-state > .g-label { margin-bottom: var(--space-2); font-size: var(--text-s); color: var(--ink-quiet); }
+.g-state > .g-label b { color: var(--ink); }
+.g-told { min-height: 1.4em; margin-top: var(--space-2); font-size: var(--text-s); color: var(--ink-label); }
+.g-swatch-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.g-token { padding: var(--space-3) var(--space-2); border-radius: var(--radius-s); border: var(--border) solid var(--rule); font-size: var(--text-s); line-height: 1.2; overflow-wrap: anywhere; }
+.g-token small { display: block; font-size: var(--text-s); }
+.g-on-raised { padding: var(--space-3); border-radius: var(--radius); background: var(--paper-raised); }
+/* A stand-in for the applet panel at its real size, edge to edge: the wall's is 1080 by 1770, under the strip of
+   painting; a phone's is about 390 by 760. */
+.g-screen { position: relative; margin: 0 calc(var(--page-side) * -1); aspect-ratio: 1080 / 1770; overflow: hidden; transform: translateZ(0); border: var(--border) solid var(--edge); border-radius: var(--radius); background: var(--paper); }
+[data-layout="phone"] .g-screen { aspect-ratio: 390 / 760; }
+.g-screen > .screen { position: absolute; inset: 0; height: auto; padding: var(--page-top) var(--page-side) var(--page-bottom); }
+.g-screen.short { aspect-ratio: 1080 / 1100; }
+.g-screen.short > .screen > header { min-height: 0; } /* a cut-down panel, to show a sheet */
+[data-layout="phone"] .g-screen.short { aspect-ratio: 390 / 620; }
+/* One third down the wall (the panel starts 150 of 1920 down): everything to tap sits below this line. */
+.g-reach { position: absolute; left: 0; right: 0; top: calc(100% * 490 / 1770); border-top: var(--border-strong) dashed var(--focus); pointer-events: none; z-index: 20; }
+[data-layout="phone"] .g-reach { display: none; }

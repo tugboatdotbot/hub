@@ -1,0 +1,14 @@
+{
+  "id": "weather",
+  "version": 1,
+  "name": "The next few hours",
+  "data": "weather.hours",
+  "accent": "#3d6a8a",
+  "layout": [
+    { "part": "eyebrow", "text": "Next few hours" },
+    { "part": "title", "text": "{{title}}" },
+    { "part": "detail", "text": "{{detail}}" },
+    { "part": "bars", "from": "hours", "value": "pop", "max": 100, "label": "{{start|hour}}", "caption": "Chance of rain" },
+    { "part": "detail", "text": "Forecast from {{asOf|ago}}. It may be out of date.", "when": "stale", "tone": "quiet" }
+  ]
+}

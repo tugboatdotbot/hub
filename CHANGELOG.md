@@ -1,0 +1,14 @@
+# Tugboat Hub release notes
+
+Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
+
+<!-- hub-history -->
+## v0.2.0-preview.30 · Source preview
+
+- **Today.** Check the day, set a timer or open the shopping list from the household screen.
+- **Shared tasks.** Pick up a task on a phone and see it marked as done on the wall.
+- **Voice.** Turn on Keep talking to ask follow-up questions. For six seconds after a reply, anyone nearby can start a simple timer or add a single grocery item without saying “Hey Tugboat” again.
+- **Android.** Link to a running computer or create an offline test home on a tablet. The two homes stay separate.
+- **Widgets.** Make and edit a checklist by voice. Check the preview and say “Install this widget” to keep it. Choose which other screens can use it.
+
+<!-- /hub-history -->

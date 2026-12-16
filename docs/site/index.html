@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tugboat Hub · documents</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header id="top">
+    <button id="menu" type="button" aria-controls="side">Pages</button>
+    <a id="brand" href="#/">Tugboat Hub <span>documents</span></a>
+    <span id="where"></span>
+  </header>
+  <nav id="side" aria-label="Pages">
+    <label class="find">
+      <input id="find" type="search" placeholder="Search every page" autocomplete="off" spellcheck="false" aria-label="Search every page">
+      <kbd>/</kbd>
+    </label>
+    <div id="results" hidden></div>
+    <div id="map"></div>
+    <footer id="repo"></footer>
+  </nav>
+  <main id="page">
+    <article id="doc"><p class="quiet">Reading the repository…</p></article>
+    <div id="foot"></div>
+  </main>
+  <aside id="outline" aria-label="On this page"></aside>
+  <script type="module" src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+/* Chores' own parts: the "All chores" list on a phone and the setting-up sheet. Everything else is the kit's.
+   Colors and sizes come from the kit's tokens only. */
+
+/* The list of every chore, grouped by person (phone). */
+main .group + .group { margin-top: var(--space-4); }
+main .group .who-head { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--border) solid var(--rule); }
+main .group .who-head .name, main .group .who-head meadow-person .name { font: 400 var(--text-l)/var(--line-tight) var(--font-heading); color: var(--ink-strong); }
+main .group .who-head .anyone { display: inline-flex; align-items: center; justify-content: center; width: var(--target); height: var(--target); border-radius: 50%;
+  background: var(--soft); color: var(--ink-quiet); font-weight: var(--weight-strong); }
+ul.all { list-style: none; margin: 0; padding: 0; }
+ul.all li + li { border-top: var(--border) solid var(--rule); }
+ul.all .chore { width: 100%; display: flex; align-items: center; gap: var(--space-3); text-align: left; border: 0; border-radius: 0; padding: var(--space-2) 0; font-weight: 400; }
+ul.all .chore .words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+ul.all .chore .text { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+ul.all .chore .note { font-size: var(--text-s); color: var(--ink-quiet); }
+ul.all .chore .trail { flex: none; font-size: var(--text-s); color: var(--star); }
+ul.all .chore.paused .text { color: var(--ink-quiet); }
+
+/* The sheet already owns a scrolling body. Keep one scroll surface and
+   put the schedule beside the assignment when the editor has room. */
+@media (min-width: 58em) {
+  [data-layout="phone"] #edit .panel { max-height: 98%; padding-block: var(--space-3); }
+  #f-who { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  [data-layout="phone"] #edit .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; row-gap: var(--space-3); }
+  [data-layout="phone"] .form > section:nth-of-type(1) { grid-area: 1 / 1 / 3; }
+  [data-layout="phone"] .form > section:nth-of-type(2) { grid-area: 3 / 1; }
+  [data-layout="phone"] .form > section:nth-of-type(n+3) { grid-column: 2; }
+  #f-more, #f-error { grid-column: 1 / -1; }
+}
+@media (max-height: 22em) {
+  [data-layout="phone"] .screen { gap: var(--space-1); padding-block: var(--space-2); }
+  [data-layout="phone"] header .eyebrow { display: none; }
+  [data-layout="phone"] #heading { font-size: var(--text-l); }
+  [data-layout="phone"] #heading .all-done { display: inline; margin-left: var(--space-2); }
+  [data-layout="phone"] meadow-sheet .panel { max-height: 100%; gap: var(--space-2); padding-block: var(--space-2); }
+  [data-layout="phone"] meadow-sheet .panel > .eyebrow { display: none; }
+  [data-layout="phone"] meadow-sheet .panel > h2 { font-size: var(--text-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+#f-error:empty { display: none; } /* no gap above the buttons until there is something to say */
+
+/* On the wall the heading is the screen's name from across the room: display size, in the top third the kit keeps
+   for it. When the day's name and the ring don't fit on one line, the ring goes under the heading. */
+[data-layout="wall"] #heading { font-size: var(--text-display); }
+/* "All done" on a line of its own under the day, never a dot at the start of a line. */
+#heading .all-done { display: block; color: var(--action); }
+#ring .words { white-space: nowrap; }
+header .spread { flex-wrap: wrap; align-items: flex-end; row-gap: var(--space-2); }
+
+/* A list longer than the screen fades out at the bottom edge, so it reads as "more below", not as cut off. */
+main.more-below { -webkit-mask-image: linear-gradient(to bottom, var(--mask) calc(100% - var(--space-5)), transparent); mask-image: linear-gradient(to bottom, var(--mask) calc(100% - var(--space-5)), transparent); }

@@ -1,0 +1,51 @@
+{
+  "title": "Tugboat Hub",
+  "home": "README.md",
+  "groups": [
+    {
+      "title": "Start here",
+      "pages": [
+        "README.md",
+        "docs/guide/README.md",
+        "CHANGELOG.md",
+        "docs/ROADMAP.md"
+      ]
+    },
+    {
+      "title": "Develop",
+      "pages": [
+        "CONTRIBUTING.md",
+        "docs/extensions.md",
+        "docs/ARCHITECTURE.md",
+        "src/kit/README.md",
+        "docs/wall.md",
+        "docs/guide/catalog.md",
+        "docs/guide/feeds.md",
+        "docs/site/README.md",
+        "platforms/linux/**",
+        "graphics/**",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "title": "Applets",
+      "pages": [
+        "src/extensions/applets/*/applet.json",
+        "src/extensions/templates/*/applet.json",
+        "src/extensions/**"
+      ]
+    },
+    {
+      "title": "Security and licensing",
+      "pages": [
+        "SECURITY.md",
+        "NOTICE.md",
+        "assets/manifests/**"
+      ]
+    }
+  ],
+  "hide": [
+    "**/node_modules/**",
+    "docs/site/vendor/**"
+  ]
+}

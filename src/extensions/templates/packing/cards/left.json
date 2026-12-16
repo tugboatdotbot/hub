@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Things left to pack",
+  "layout": [
+    { "part": "eyebrow", "text": "Packing" },
+    { "part": "title", "text": "{{title}}" },
+    { "part": "actions", "items": [{ "label": "Packing", "open": "packing" }] }
+  ]
+}

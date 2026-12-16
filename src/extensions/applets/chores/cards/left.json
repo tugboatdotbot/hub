@@ -1,0 +1,12 @@
+{
+  "id": "left",
+  "version": 1,
+  "name": "Chores left",
+  "accent": "#a4532a",
+  "layout": [
+    { "part": "eyebrow", "text": "Chores" },
+    { "part": "title", "text": "{{title}}" },
+    { "part": "rows", "from": "people", "text": "{{name}}", "right": "{{left}}" },
+    { "part": "actions", "items": [{ "label": "Chores", "open": "chores", "view": "today" }] }
+  ]
+}

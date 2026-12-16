@@ -1,0 +1,63 @@
+/* The phone's home page (src/shell/phone.html). Every size and color is one of the kit's tokens (src/kit/tokens.css,
+   the phone block, which also holds the phone's sizes for the card parts). */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink); font: var(--text-m)/var(--line) var(--font-body); -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+.quiet { color: var(--ink-quiet); font-size: var(--text-s); }
+
+#phone-home { max-width: 560px; margin: 0 auto; padding: calc(var(--page-top) + env(safe-area-inset-top)) var(--page-side) calc(var(--page-bottom) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--space-4); }
+#top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+#top h1 { margin: 0; font: 400 var(--text-display)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); }
+#me { margin: 0; color: var(--ink-quiet); font-size: var(--text-s); }
+#today h2 { margin: 0 0 var(--space-2); font: var(--weight-label) var(--text-s)/1 var(--font-body); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-label); }
+
+/* The cards: the wall's, at the phone's size. */
+.card { position: relative; overflow: hidden; margin: 0; padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + 4px); border-radius: var(--radius); background: var(--paper-raised); box-shadow: 0 1px 2px rgba(29, 49, 38, .12), 0 0 0 var(--border) var(--edge); color: var(--ink); --accent: var(--card-accent); }
+.card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+.card.opens { padding-right: calc(var(--space-5) + var(--space-3)); }
+
+/* One large row per applet: its name and its hint. */
+#applets { display: flex; flex-direction: column; gap: var(--space-2); }
+.row-link { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; min-height: calc(var(--target) + var(--space-4)); padding: var(--space-3) calc(var(--space-5) + var(--space-3)) var(--space-3) var(--space-4); border: var(--border) solid var(--edge); border-radius: var(--radius); background: var(--paper-raised); color: var(--ink); text-align: left; text-decoration: none; transition: transform 90ms var(--ease), filter 90ms var(--ease); }
+.row-link:active { transform: scale(.985); filter: brightness(.95); }
+.row-name { font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); }
+.row-hint { font-size: var(--text-s); color: var(--ink-quiet); }
+.row-link .go { position: absolute; right: var(--space-4); top: 50%; transform: translateY(-50%); font-size: var(--text-l); color: var(--ink-quiet); }
+#settings-link { background: transparent; }
+#foot { margin: 0; text-align: center; }
+
+#lost { padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--warn-soft, #f6e4d9); color: var(--ink-strong); }
+#lost p { margin: 0 0 var(--space-2); }
+#lost button, .ask button, .ask .button { min-height: var(--target); padding: 0 var(--space-5); border: var(--border) solid var(--edge); border-radius: var(--radius); background: var(--paper-raised); font-weight: var(--weight-strong); }
+body.lost #today, body.lost #applets { opacity: .55; }
+
+/* An applet: a slim bar, then the applet's own page. */
+#applet { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--paper); }
+#bar { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: calc(var(--target) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) var(--space-2) 0; border-bottom: var(--border) solid var(--edge); }
+#home { min-height: var(--target); padding: 0 var(--space-3); border: 0; border-radius: var(--radius); background: transparent; font-weight: var(--weight-strong); color: var(--ink); }
+#home:active { background: var(--edge); }
+#applet-name { flex: 1; padding-right: var(--space-4); text-align: right; font: 400 var(--text-l)/1 var(--font-heading); color: var(--ink-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#applet-frames { flex: 1; min-height: 0; position: relative; }
+#applet-frames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--paper); }
+/* Undo takes its own room under the applet while it shows (the applet's frame gets shorter), so it never covers the applet's bottom button. */
+#undo { flex: none; margin: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--ink-strong); color: var(--paper); box-shadow: var(--lift); }
+#undo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#undo-btn { flex: none; min-height: calc(var(--target) - var(--space-2)); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--paper); color: var(--ink-strong); font-weight: var(--weight-strong); }
+
+/* "Whose phone is this?" and the steps of a new household: one question a screen. */
+#ask { position: fixed; inset: 0; z-index: 40; overflow: auto; background: var(--paper); }
+.ask { max-width: 480px; min-height: 100%; margin: 0 auto; padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--page-side) var(--page-bottom); display: flex; flex-direction: column; gap: var(--space-3); }
+.ask .step { margin: 0; font: var(--weight-label) var(--text-s)/1 var(--font-body); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-label); }
+.ask h1 { margin: 0; font: 400 var(--text-display)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); }
+.ask p { margin: 0; color: var(--ink-quiet); }
+.ask .choices { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.ask .choices button { display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--target) + var(--space-2)); text-align: left; font-size: var(--text-l); }
+.ask .dot { flex: none; width: var(--chip-s); height: var(--chip-s); border-radius: 50%; background: var(--person, var(--ink-quiet)); }
+.ask input { width: 100%; min-height: var(--target); padding: 0 var(--space-3); border: var(--border) solid var(--edge); border-radius: var(--radius); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: var(--text-l); }
+.ask .primary { background: var(--action); color: var(--on-action); border-color: transparent; }
+.ask .skip { margin-top: auto; background: transparent; border-color: transparent; color: var(--ink-quiet); }
+.ask .error { min-height: 1.4em; color: var(--warn); font-size: var(--text-s); }
+.ask .found { display: flex; flex-direction: column; gap: var(--space-2); }
+.ask .found button { text-align: left; font-weight: 400; }

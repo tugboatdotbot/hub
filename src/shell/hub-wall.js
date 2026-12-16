@@ -1,0 +1,313 @@
+import {painting} from "/shell/hub-painting.js";
+
+const $=id=>document.getElementById(id);
+const names={today:"Today",agenda:"Calendar",jobs:"Shared tasks",shopping:"Shopping list",widgets:"Widgets",
+  timer:"Timer",request:"Ask Hub",tools:"More",setup:"Set up home",notes:"Household notes",starSetup:"Stars"};
+const android=navigator.userAgent.includes("TugboatHubScreen/");
+const floating=navigator.userAgent.includes("HubPainting/1");
+const nativeVoice=android&&navigator.userAgent.includes("TugboatHubScreen/3");
+
+// Panels share one foreground. The forms stay mounted across updates and
+// navigation so an unfinished list item, question or task never vanishes.
+export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
+  const art=painting();
+  const space=$("workspace");
+  let page="rest", resume, model, lastTouch=Date.now(), lastLaunchers="", replyTimeout, voiceTimeout;
+  const hasDraft=()=>!$("widget-draft").hidden||$("duration").hasAttribute("data-draft")||["words","task","grocery"].some(id=>$(id).value.length>0);
+  const recording=()=>$("speak").getAttribute("aria-pressed")==="true"||$("wake").getAttribute("aria-pressed")==="true";
+  const locked=()=>busy()||document.querySelector("dialog[open]")||recording()||window.hubVoice?.busy?.();
+  document.body.classList.toggle("native",floating);
+  if(nativeVoice){
+    $("tools").querySelectorAll("a").forEach(a=>a.hidden=true);
+    $("words").placeholder="Set a timer or add a grocery";
+  }
+  let dismissed=false;
+  try{dismissed=localStorage.getItem("hub.welcome")==="later";}catch{}
+  const firstVisit=d=>!!(host&&d?.setup&&!d.sample&&!d.setup.town&&!d.setup.people&&!dismissed);
+  function dismissWelcome(){
+    dismissed=true;
+    $("welcome").hidden=true;
+    try{localStorage.setItem("hub.welcome","later");}catch{}
+  }
+  $("later").onclick=dismissWelcome;
+  $("setup-done").onclick=()=>open("rest");
+  function touch(){lastTouch=Date.now();}
+  for(const event of ["pointerdown","keydown","input","wheel","touchmove"])
+    document.addEventListener(event,touch,{passive:true});
+  function open(target,focus=true){
+    touch();
+    if(target!=="rest"&&!Object.hasOwn(names,target))return;
+    if(target==="notes"&&!model?.notes)return;
+    if(target==="widgets"&&!model?.widgets?.length)return;
+    if(target==="setup"&&!model?.setup)return;
+    if(target==="starSetup"&&(!host||model?.setup?.people!==0))return;
+    if(target==="shopping"&&!model?.shopping)return;
+    if(target==="timer"&&!window.hubKitchen)return;
+    if(target==="setup")dismissWelcome();
+    if(target==="today"&&(model?.offset||model?.mine))resetDate();
+    resume=null;
+    const from=page;
+    if(from==="request"&&target!=="request")$("words").dispatchEvent(new Event("hub:leave"));
+    page=target;
+    const rest=target==="rest";
+    $("welcome").hidden=!rest||!firstVisit(model);
+    document.body.classList.toggle("open",!rest);
+    $("surface").hidden=rest;
+    $("painting").setAttribute("aria-label",rest?"Open Today":"Return to painting");
+    $("heading").textContent=names[target]||"";
+    $("up").hidden=target==="today";
+    for(const id of Object.keys(names))$(id).hidden=id!==target;
+    for(const b of document.querySelectorAll("#dock button,#tools-button"))
+      b.setAttribute("aria-pressed",String(b.dataset.open===target));
+    $("content").scrollTop=0;
+    $("moment").hidden=true;
+    showNotices();
+    art.pause(!rest||space.open);
+    if(focus){
+      const el=rest?document.querySelector('#dock [data-open="'+from+'"]')||$("painting"):
+        target==="request"?$("words"):$("heading");
+      el.focus({preventScroll:true});
+    }
+  }
+  function back(){
+    if(document.querySelector("dialog[open]")||page==="rest")return false;
+    open("rest");
+    return true;
+  }
+  // Native calls carry no credentials and cannot request microphone access.
+  if(floating)window.hubScreen={
+    back(){
+      const cancel=document.querySelector("dialog.pinpad[open] .pinpad-cancel");
+      if(cancel){cancel.click();return true;}
+      const dialog=document.querySelector("dialog[open]");
+      if(dialog){
+        // Never lose a reviewed appointment because of a system Back gesture.
+        if(dialog.id==="share-review")dialog.dispatchEvent(new Event("cancel",{cancelable:true}));
+        else if(dialog===space)backInApplet();
+        else if(dialog.querySelector(".appointment"))$("problem").textContent="Choose Cancel to discard this draft or review it to save.";
+        else dialog.close();
+        return true;
+      }
+      if(document.activeElement?.matches("input,textarea")){document.activeElement.blur();return true;}
+      return back();
+    },
+    more:()=>{if(!document.querySelector("dialog[open]"))open("tools");}
+  };
+  $("words").addEventListener("hub:review",()=>open("request"));
+  $("painting").onclick=()=>open(page==="rest"?"today":"rest");
+  for(const b of document.querySelectorAll("button[data-open]"))b.onclick=()=>{
+    const toggle=b.closest("#dock,#utilities")&&page===b.dataset.open;
+    open(toggle?"rest":b.dataset.open);
+  };
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&!event.defaultPrevented&&!event.isComposing&&back())event.preventDefault();
+  });
+  setInterval(()=>{
+    if(page!=="rest"&&!document.hidden&&Date.now()-lastTouch>90000&&!hasDraft()&&!locked()&&
+       !document.activeElement?.matches("input,select,textarea,[contenteditable=true]"))open("rest",false);
+  },3000);
+
+  // The PC can open the installed applets with their original permissions,
+  // host and lifecycle. A linked screen never receives the PC launchers.
+  let launcher;
+  function launch(button,applet,view=""){
+    if(!host||!applet||space.open)return;
+    launcher=button;
+    const frame=document.createElement("iframe");
+    frame.title=applet.label;
+    frame.src="/?picture=photo&hub="+encodeURIComponent(applet.id)+(view?"&view="+encodeURIComponent(view):"");
+    space.replaceChildren(frame);
+    space.showModal();
+    art.pause(true);
+  }
+  for(const button of [$("pinned-list"),$("open-pinned")]){
+    button.onclick=()=>launch(button,model?.applets?.find(a=>a.id==="lists"),"pinned");
+  }
+  $("plan-rewards").onclick=()=>launch($("plan-rewards"),model?.applets?.find(a=>a.id==="stars"),"rewards");
+  function applets(list=[]){
+    if(!host)return;
+    const visible=list.filter(a=>!["calendar","timer"].includes(a.id));
+    const key=JSON.stringify(visible);
+    if(lastLaunchers===key)return;
+    lastLaunchers=key;
+    $("extras").hidden=!visible.length;
+    $("extras").replaceChildren(...visible.map(a=>{
+      const b=document.createElement("button");
+      b.textContent=a.id==="lists"?"All lists":a.label;
+      b.onclick=()=>a.id==="stars"&&model?.setup?.people===0?open("starSetup"):launch(b,a);
+      return b;
+    }));
+  }
+  function backInApplet(){
+    space.querySelector("iframe")?.contentWindow?.postMessage("hub:back",location.origin);
+  }
+  space.oncancel=e=>{e.preventDefault();backInApplet();};
+  window.addEventListener("message",e=>{
+    if(!host||!space.open||e.origin!==location.origin||e.source!==space.querySelector("iframe")?.contentWindow)return;
+    if(e.data==="hub:closed"){
+      const trigger=launcher;
+      launcher=null;
+      space.close();
+      space.replaceChildren();
+      const setup=trigger===$("plan-rewards")&&page==="starSetup";
+      open(trigger===$("pinned-list")?"rest":setup?"starSetup":"today",false);
+      if(trigger?.isConnected&&trigger.getClientRects().length)trigger.focus();
+      else $(page==="rest"?"painting":"heading").focus({preventScroll:true});
+      refresh();
+    }
+  });
+  function expireReply(){
+    clearTimeout(replyTimeout);
+    replyTimeout=setTimeout(()=>{
+      if($("reply").contains(document.activeElement)||["preparing","speaking"].includes(document.body.dataset.voicePhase))return expireReply();
+      $("reply").replaceChildren();
+    },$("reply").classList.contains("error")?18000:10000);
+  }
+  new MutationObserver(expireReply).observe($("reply"),{childList:true});
+  const voice=$("voice"), live=$("voice-live");
+  const help=voice.textContent;
+  const phases={
+    opening:"Opening microphone…",listening:"Listening…",wake:"Listening for “Hey Tugboat”",
+    follow:"Listening… No name needed",transcribing:"Transcribing at home…",
+    thinking:"Thinking…",preparing:"Preparing reply…",speaking:"Speaking…"
+  };
+  function feedback(){
+    const state=document.body.dataset.voicePhase;
+    const label=phases[state];
+    const message=label||voice.textContent;
+    const audio=state==="preparing"||state==="speaking";
+    const nativeBar=label&&navigator.userAgent.includes("HubVoice/1")&&window.hubVoice?.busy();
+    clearTimeout(voiceTimeout);
+    live.hidden=!!nativeBar||!message||message===help||message==="Request complete."||
+      message==="Check the wording."||message==="Ready"||(page==="request"&&!audio&&state!=="thinking")||$("sheet").open;
+    $("voice-label").textContent=live.hidden?"":message;
+    $("stop-reply").hidden=!audio||recording();
+    live.classList.toggle("active",!!label);
+    if(live.hidden)return;
+    if(!recording()&&!label)voiceTimeout=setTimeout(()=>{live.hidden=true;},8000);
+  }
+  new MutationObserver(feedback).observe(voice,{childList:true});
+  new MutationObserver(feedback).observe(document.body,{attributes:true,attributeFilter:["data-voice-phase"]});
+  $("wake-stop").onclick=()=>$("wake").click();
+  new MutationObserver(()=>{
+    const listening=$("wake").getAttribute("aria-pressed")==="true";
+    $("wake-stop").hidden=!listening;
+    $("speak").classList.toggle("listening",listening);
+  }).observe($("wake"),{attributes:true,attributeFilter:["aria-pressed"]});
+
+  // Opt-in brief. Never project a phone's personal filter or an event from a
+  // different day. The timer tray takes precedence over everything else.
+  function brief(d,next){
+    const card=$("moment");
+    if(!d.morning){card.hidden=true;return;}
+    const time=new Date(d.t).toLocaleTimeString("en-GB",{timeZone:d.zone,hour:"2-digit",minute:"2-digit"});
+    if(!next||d.light?.quiet||d.timers.length||time<"06:00"||time>="09:30"||
+       d.offset||d.mine||document.hidden||page!=="rest"||locked()||hasDraft()){
+      card.hidden=true;return;
+    }
+    if(!card.hidden&&card.dataset.day===d.today){
+      card.textContent=next.time+" · "+next.title;
+      return;
+    }
+    try{
+      if(localStorage.getItem("hub.morning.day")===d.today)return;
+      localStorage.setItem("hub.morning.day",d.today);
+    }catch{return;}
+    card.dataset.day=d.today;
+    card.textContent=next.time+" · "+next.title;
+    card.hidden=false;
+    setTimeout(()=>{card.hidden=true;},30000);
+  }
+  function showNotices(){
+    // A single shortcut on the painting or in More. No permanent button,
+    // and never project the local owner's PIN state onto a linked screen.
+    const lock=$("grown-ups"), tools=page==="tools";
+    const focused=lock.contains(document.activeElement);
+    lock.hidden=!host||!model?.setup?.unlocked||(!tools&&page!=="rest");
+    if(!lock.hidden){
+      if(tools&&lock.parentNode!==$("tools"))$("tools").prepend(lock);
+      if(!tools&&lock.parentNode!==$("messages"))$("messages").append(lock);
+    }else if(focused)$(tools?"access":page==="rest"?"painting":"heading").focus({preventScroll:true});
+    const n=model?.notes?.length||0;
+    const label=n===1?"1 household note":n+" household notes";
+    $("open-notes").hidden=!n;
+    const quiet=page!=="rest"||!!model?.light?.quiet||!!model?.timers.length;
+    $("note-alert").hidden=!n||quiet;
+    const pin=host&&model?.pinnedList;
+    for(const button of [$("pinned-list"),$("open-pinned")]){
+      const focused=document.activeElement===button;
+      button.hidden=!pin||(button.id==="pinned-list"&&quiet);
+      if(focused&&button.hidden)$(page==="rest"?"painting":"heading").focus({preventScroll:true});
+      const label=pin?pin.name:"";
+      const count=pin?(pin.left?pin.left+" left":"All clear"):"";
+      const description=pin?"Pinned list, "+label+", "+count:"";
+      if(button.getAttribute("aria-label")!==description){
+        button.querySelector("span").textContent=label;
+        button.querySelector("strong").textContent=count;
+        button.setAttribute("aria-label",description);
+      }
+    }
+    $("note-alert").textContent=$("open-notes").textContent=n?label:"";
+    renderNotes(page==="notes"?model?.notes:null);
+  }
+  function update(d){
+    const first=!model;
+    model=d;
+    art.update(d.light);
+    const qty=d.shopping?.items.filter(i=>!i.done).length||0;
+    $("shop").hidden=$("open-shopping").hidden=!d.shopping;
+    $("badge").hidden=!qty;
+    $("badge").textContent=qty>99?"99+":String(qty);
+    $("summary-list").textContent=qty?qty+" to pick up":"List is empty";
+    $("open-agenda").hidden=!d.canBook&&!!d.calendar;
+    $("open-jobs").hidden=nativeVoice&&!d.member&&!d.display;
+    $("open-timer").hidden=!window.hubKitchen||!!d.applets&&!d.applets.some(a=>a.id==="timer");
+    $("summary-timer").textContent=d.timers.length?d.timers.length+" running":"Start a timer";
+    const jobs=d.tasks.filter(t=>t.status!=="done").length;
+    $("summary-tasks").textContent=jobs?jobs+" remaining":!host&&!d.member&&!d.display?"Needs approval":"All clear";
+    const next=!d.offset&&!d.mine&&!d.calendar&&(d.events.find(e=>e.timed&&!e.over)||d.events.find(e=>!e.over));
+    $("next-event").textContent=next?next.time+" · "+next.title:d.offset||d.mine?"View today":d.calendar?"View calendar":"Nothing scheduled";
+    $("sample-label").hidden=!d.sample;
+    $("welcome").hidden=page!=="rest"||!firstVisit(d);
+    const needsAccess=nativeVoice&&!d.canReadNotes&&!d.canBook&&!d.shopping&&!d.kitchen&&!d.display&&!d.member&&!d.widgets?.length;
+    $("awaiting").hidden=!needsAccess;
+    if(needsAccess)$("awaiting").textContent="Linked as screen "+d.screen+". On the home computer, choose More → Access and select what to share.";
+    $("screen-access").hidden=!nativeVoice;
+    if(nativeVoice)$("screen-access").textContent=window.HUB_TABLET_HOME?
+      "Home on this tablet · Data stays in this app. Uninstalling the app deletes this home.":
+      "Screen "+d.screen+" · Change permissions on the home computer under More → Access.";
+    const w=d.weather;
+    $("glance").hidden=!w;
+    if(w){
+      const temp=w.detail?.match(/-?\d+°C?/)?.[0];
+      $("glance").textContent=w.stale?"Forecast out of date":
+        [temp,w.title,!d.sample&&d.sampleWeather?"Sample":""].filter(Boolean).join(" · ");
+    }
+    applets(d.applets);
+    if(first&&resume&&page==="rest")open(resume,false);
+    else if(first&&location.hash==="#jobs"&&!$("open-jobs").hidden)open("jobs",false);
+    resume=null;
+    if((page==="shopping"&&!d.shopping)||(page==="timer"&&$("open-timer").hidden)||
+      (page==="jobs"&&$("open-jobs").hidden)||(page==="agenda"&&$("open-agenda").hidden))open("today",false);
+    if(page==="notes"&&!d.notes)open("today",false);
+    if(page==="widgets"&&!d.widgets?.length)open("today",false);
+    if(page==="starSetup"&&(d.setup?.people!==0||!d.applets?.some(a=>a.id==="stars")))open("today",false);
+    showNotices();
+    brief(d,next);
+  }
+  function disconnect(){
+    $("moment").hidden=true;
+    if(host)return;
+    model=null;
+    delete $("timers").dataset.key;
+    showNotices();
+    for(const id of ["next-event","summary-list","summary-tasks","summary-timer","badge","reply","glance","weather","timers","moment"])$(id).replaceChildren();
+    for(const id of ["shop","open-shopping","open-agenda","open-jobs","open-timer","glance","timers"])$(id).hidden=true;
+    if(!["tools","request","rest"].includes(page)){
+      const previous=page;
+      open("rest",false);
+      resume=previous;
+    }
+  }
+  return {open,update,disconnect,current:()=>page};
+}

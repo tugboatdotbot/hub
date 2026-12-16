@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>Meadow 2 — three.js</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0d1014; overflow: hidden; }
+      body { touch-action: none; user-select: none; -webkit-user-select: none; }
+      /* Hide the pointer only on a touch-only screen (the wall); show it when there's a mouse. */
+      @media (hover: none) and (pointer: coarse) { body { cursor: none; } }
+      canvas { display: block; width: 100%; height: 100%; }
+      #hud { position: fixed; left: 12px; top: 12px; font: 12px/1.4 ui-monospace, monospace;
+             color: #e8ecef; background: rgba(0,0,0,.45); padding: 6px 8px; border-radius: 4px;
+             display: none; white-space: pre; pointer-events: none; }
+      #sunmark { position: fixed; top: 24px; width: 60px; height: 60px; border-radius: 30px; display: none;
+                 background: radial-gradient(circle, rgba(255,244,214,.95) 0 40%, rgba(255,220,160,.35) 60%, rgba(255,220,160,0) 72%);
+                 pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="hud"></div>
+    <div id="sunmark"></div>
+    <script type="module" src="/src/meadow2/main.ts"></script>
+  </body>
+</html>

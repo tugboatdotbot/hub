@@ -1,0 +1,191 @@
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { freePort } from "./harness.mjs";
+import { openDatabase } from "../src/core/db.ts";
+import { Wall } from "../src/core/wall.ts";
+import { loadRegistry } from "../src/core/registry.ts";
+import { Pairing } from "../src/core/phone.ts";
+import { startServer, screenToken, type Paths } from "../src/core/server.ts";
+import { startPhoneServer } from "../src/core/phone-server.ts";
+import { commandWindow, trimRoom, validateAudio, wave, localSpeech, MAX_AUDIO } from "../src/core/speech.ts";
+import { replyEnabled, spokenNumbers } from "../src/core/replies.ts";
+
+test("the local neural voice gets words for timer lengths, appointment times and temperatures",()=>{
+  for(const [display,spoken] of [
+    ["It’s sunny. I don’t know.","It's sunny. I don't know."],
+    ["Started a timer for 2 minutes and 30 seconds.","Started a timer for two minutes and thirty seconds."],
+    ["Review the timer for 1 hour, 45 minutes and 51 seconds.","Review the timer for one hour, forty five minutes and fifty one seconds."],
+    ["12:00 PM. 3:05 AM. 4pm.","twelve p m. three oh five a m. four p m."],
+    ["At 15:30 and 8:00","At fifteen thirty and eight o'clock"],
+    ["Now -12°C, high 42°. Rain 50%.","Now minus twelve degrees Celsius, high forty two degrees. Rain fifty percent."],
+    ["0.25 and 103 and 2046","zero point two five and one hundred three and two thousand forty six"],
+    ["Check the words, then choose Go.","Check the words, then choose Go."]
+  ])assert.equal(spokenNumbers(display),spoken);
+});
+import { hubRequest } from "../src/core/hub.ts";
+import { WALL } from "../src/core/lock.ts";
+
+test("browser capture waits for speech over a steady fan and keeps the beginning of the request", () => {
+  const replies: Array<Int16Array|{error:string}>=[];
+  let capture!: {process(inputs:Float32Array[][]):boolean};
+  // Run the shipped worklet at its actual sample rate without a browser microphone.
+  runInNewContext(readFileSync(new URL("../src/shell/hub-capture.js",import.meta.url),"utf8"),{
+    AudioWorkletProcessor:class { port={postMessage:(data:Int16Array|{error:string})=>replies.push(data)}; },
+    registerProcessor:(_name:string,Processor:new()=>typeof capture)=>{capture=new Processor();},
+  });
+  const frame=(level:number)=>capture.process([[new Float32Array(128).fill(level/32767)]]);
+  for(let i=0;i<40;i++)assert.ok(frame(450));
+  for(let i=0;i<24;i++)assert.ok(frame(4000));
+  for(let i=0;i<124;i++)assert.ok(frame(450));
+  assert.equal(frame(450),false);
+  assert.equal(replies.length,1);
+  const audio=replies[0];
+  assert.ok("length" in audio);
+  assert.equal(audio.length,189*128);
+  assert.equal(audio[40*128],4000);
+});
+
+test("wake capture waits through long silence and sends only a short lead-in",()=>{
+  let capture!: {process(inputs:Float32Array[][]):boolean};
+  const clips:Int16Array[]=[];
+  runInNewContext(readFileSync(new URL("../src/shell/hub-capture.js",import.meta.url),"utf8"),{
+    AudioWorkletProcessor:class {port={postMessage:(clip:Int16Array)=>clips.push(clip)};},
+    registerProcessor:(_name:string,Processor:new(options:object)=>typeof capture)=>{
+      capture=new Processor({processorOptions:{wake:true}});
+    },
+  });
+  const frame=(loud=false)=>capture.process([[new Float32Array(128).fill(loud ? .12 : 0)]]);
+  for(let i=0;i<2200;i++)assert.ok(frame());
+  assert.equal(clips.length,0);
+  for(let i=0;i<26;i++)assert.ok(frame(true));
+  for(let i=0;i<124;i++)assert.ok(frame());
+  assert.equal(frame(),false);
+  assert.equal(clips.length,1);
+  assert.ok(clips[0].length<8*16000);
+});
+
+test("six quiet seconds end only the optional follow-up, once",()=>{
+  const events:any[]=[];
+  let capture!: {process(inputs:Float32Array[][]):boolean};
+  runInNewContext(readFileSync(new URL("../src/shell/hub-capture.js",import.meta.url),"utf8"),{
+    AudioWorkletProcessor:class {port={postMessage:(event:unknown)=>events.push(event)};},
+    registerProcessor:(_name:string,Processor:new(options:object)=>typeof capture)=>{
+      capture=new Processor({processorOptions:{wake:true,follow:true}});
+    },
+  });
+  const silence=[[new Float32Array(128)]];
+  for(let i=0;i<749;i++)assert.ok(capture.process(silence));
+  assert.equal(events.length,0);
+  assert.ok(capture.process(silence));
+  assert.equal(events[0].quiet,true);
+  for(let i=0;i<1600;i++)assert.ok(capture.process(silence));
+  assert.equal(events.length,1);
+});
+
+test("a word beginning just before six seconds can finish afterwards",()=>{
+  const events:any[]=[];
+  let capture!: {process(inputs:Float32Array[][]):boolean};
+  runInNewContext(readFileSync(new URL("../src/shell/hub-capture.js",import.meta.url),"utf8"),{
+    AudioWorkletProcessor:class {port={postMessage:(event:unknown)=>events.push(event)};},
+    registerProcessor:(_name:string,Processor:new(options:object)=>typeof capture)=>{
+      capture=new Processor({processorOptions:{wake:true,follow:true}});
+    },
+  });
+  const silence=[[new Float32Array(128)]], voice=[[new Float32Array(128).fill(.12)]];
+  for(let i=0;i<749;i++)assert.ok(capture.process(silence));
+  for(let i=0;i<250;i++)assert.ok(capture.process(voice));
+  for(let i=0;i<124;i++)assert.ok(capture.process(silence));
+  assert.equal(capture.process(silence),false);
+  assert.equal(events.length,1);
+  assert.equal(events[0].length,1124*128);
+});
+
+const sound = Buffer.alloc(16000, 11);
+test("short, silent, oversized and malformed clips do not reach the engine", () => {
+  assert.deepEqual(commandWindow(6*32000),["-ac","512"]);
+  assert.deepEqual(commandWindow(6*32000+2),[]);
+  assert.deepEqual(commandWindow(MAX_AUDIO),[]);
+  for(const pcm of [Buffer.alloc(16000), sound.subarray(0, 100), sound.subarray(1), Buffer.alloc(MAX_AUDIO+2)])
+    assert.throws(()=>validateAudio(pcm));
+  validateAudio(sound);
+  const padded=trimRoom(Buffer.concat([Buffer.alloc(50000),sound,Buffer.alloc(24000)]));
+  assert.equal(padded.length,sound.length+16000);
+  assert.deepEqual(trimRoom(sound),sound);
+  assert.deepEqual(padded.subarray(8000,-8000),sound);
+  const wav=wave(sound);
+  assert.equal(wav.readUInt32LE(24),16000);
+  assert.equal(wav.readUInt16LE(22),1);
+  assert.equal(wav.readUInt32LE(40),sound.length);
+  assert.deepEqual(wav.subarray(44),sound);
+  assert.equal(localSpeech({HUB_VOICE:"off"}),undefined);
+  assert.equal(localSpeech({HUB_WHISPER_BIN:"relative"}),undefined);
+});
+
+test("only a paired screen or the host can dictate and a transcript has no authority", {timeout:20000}, async t=>{
+  const db=openDatabase(":memory:");
+  const extensions=fileURLToPath(new URL("../src/extensions",import.meta.url));
+  const wall=new Wall(db,loadRegistry(extensions),{test:false,tickMs:30000,weather:false});
+  const paths:Paths={extensions,shell:fileURLToPath(new URL("../src/shell",import.meta.url)),art:"",sceneBuild:""};
+  const token=screenToken(db);
+  const a=await freePort(), b=await freePort();
+  const origin="http://127.0.0.1:"+a, phone="http://127.0.0.1:"+b;
+  const host=await startServer(wall,paths,a,token);
+  const pairing=wall.phone=new Pairing(db,b);
+  const client=await startPhoneServer(wall,pairing,paths,b,"127.0.0.1",token);
+  t.after(()=>{for(const s of [host,client]){s.closeAllConnections();s.close();}wall.stop();db.close();});
+  const pair=await fetch(phone+"/pair",{method:"POST",headers:{"content-type":"application/json",origin:phone},body:JSON.stringify({code:pairing.code})});
+  const cookie=pair.headers.get("set-cookie")!.split(";")[0];
+  const ask=(url:string,auth:Record<string,string>,pcm:Buffer=sound)=>fetch(url+"/api/speech",{
+    method:"POST",headers:{origin:url,"content-type":"audio/pcm",...auth},body:new Uint8Array(pcm)});
+  const auth={"x-meadow-token":token};
+  const warm=(url:string,credentials:Record<string,string>)=>fetch(url+"/api/hub",{
+    method:"POST",headers:{origin:url,"content-type":"application/json",...credentials},
+    body:JSON.stringify({action:"prepareReply",params:{}})});
+  assert.equal((await warm(origin,{})).status,403);
+  assert.equal((await warm(phone,{cookie})).status,403);
+  const speak=(url:string,auth:Record<string,string>,text="Hello",voice="heart")=>fetch(url+"/api/hub",{
+    method:"POST",headers:{origin:url,"content-type":"application/json",...auth},
+    body:JSON.stringify({action:"speakReply",params:{text,voice}})});
+  assert.equal((await speak(origin,{})).status,403);
+  assert.equal((await speak(phone,{cookie})).status,403);
+  assert.equal((await speak(origin,auth,"x".repeat(361))).status,400);
+  assert.equal((await speak(origin,auth,"Hello","other")).status,400);
+  if(replyEnabled()){
+    const r=await speak(origin,auth);
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("content-type"),"audio/wav");
+    assert.equal(r.headers.get("cache-control"),"no-store");
+    const wav=Buffer.from(await r.arrayBuffer());
+    assert.equal(wav.readUInt32LE(24),24000);
+    assert.equal(wav.readUInt32LE(40),wav.length-44);
+  }else assert.equal((await speak(origin,auth)).status,503);
+  assert.equal((await ask(origin,auth)).status,503);
+  let hits=0;
+  paths.listen=async pcm=>{hits++;assert.deepEqual(pcm,sound);return "Add task wash the car";};
+  assert.equal((await ask(origin,{})).status,403);
+  assert.equal((await ask(origin,{...auth,origin:phone})).status,403);
+  assert.equal((await ask(phone,{})).status,401);
+  assert.equal((await ask(phone,{cookie,origin})).status,403);
+  assert.equal((await ask(phone,{cookie,"content-type":"text/plain"})).status,415);
+  assert.equal((await ask(phone,{cookie},Buffer.alloc(16000))).status,422);
+  assert.equal((await ask(phone,{cookie},Buffer.alloc(MAX_AUDIO+2))).status,413);
+  assert.equal(hits,0);
+  for(const r of [await ask(origin,auth),await ask(phone,{cookie})]){
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("cache-control"),"no-store");
+    assert.deepEqual(await r.json(),{ok:true,result:{text:"Add task wash the car"}});
+  }
+  assert.deepEqual((hubRequest(wall,WALL,"home",{}) as {tasks:unknown[]}).tasks,[]);
+  const started=Promise.withResolvers<void>(), finish=Promise.withResolvers<string>();
+  paths.listen=async()=>{started.resolve();return finish.promise;};
+  const pending=ask(phone,{cookie});
+  await started.promise;
+  assert.equal((await ask(origin,auth)).status,429);
+  assert.ok(pairing.remove(pairing.devices()[0].id));
+  finish.resolve("No longer paired");
+  assert.equal((await pending).status,401);
+  assert.equal((await ask(origin,auth)).status,200);
+});

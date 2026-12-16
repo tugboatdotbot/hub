@@ -1,0 +1,12 @@
+{
+  "id": "collection",
+  "version": 1,
+  "name": "Collection day",
+  "data": "collection.next",
+  "accent": "#4f6b3a",
+  "layout": [
+    { "part": "eyebrow", "text": "Bins" },
+    { "part": "title", "text": "{{title}}" },
+    { "part": "detail", "text": "{{detail}}" }
+  ]
+}

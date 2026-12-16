@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-layout="phone">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tugboat Hub</title>
+  <!-- On the phone's home screen: the icon, the name, and opening without the browser's bars where the phone allows
+       it (docs/ARCHITECTURE.md#phones). The phone server sends the same lines with its code page. -->
+  <link rel="manifest" href="/meadow.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#f7f5ee">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tugboat Hub">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="/shell/fonts.css">
+  <link rel="stylesheet" href="/kit/tokens.css">
+  <link rel="stylesheet" href="/kit/theme.css">
+  <link rel="stylesheet" href="/shell/library-view.css">
+  <link rel="stylesheet" href="/kit/widgets.css">
+  <link rel="stylesheet" href="/kit/cards.css">
+  <link rel="stylesheet" href="/shell/today.css">
+  <link rel="stylesheet" href="/shell/pinpad.css">
+  <link rel="stylesheet" href="/shell/phone.css">
+  <!-- Sealed applet frames load Meadow's files from here: they can't carry this phone's pairing (src/core/phone-server.ts). -->
+  <script>window.MEADOW_FILES = "__MEADOW_FILES__";</script>
+</head>
+<body>
+  <!-- 1. Home: Today, then the applets, then Settings. -->
+  <main id="phone-home">
+    <header id="top">
+      <h1>Tugboat Hub</h1>
+      <p id="me"></p>
+    </header>
+    <div id="lost" role="alert" hidden>
+      <p><strong>Can't reach Hub.</strong> Are you on the home Wi-Fi?</p>
+      <button type="button" id="retry">Try again</button>
+      <p class="quiet">If that doesn't help, the wall's address may have changed. Scan the code on the wall again. If Hub is on this phone's home screen, add it again from the new page: the old icon keeps the old address.</p>
+    </div>
+    <section id="today" aria-labelledby="today-title">
+      <h2 id="today-title">Today</h2>
+      <div id="today-board" class="cards-grid"></div>
+    </section>
+    <nav id="applets" aria-label="Applets"></nav>
+    <a class="row-link" href="/hub"><span class="row-name">Tugboat Hub</span><span class="row-hint">Agenda and shared tasks</span><span class="go" aria-hidden="true">›</span></a>
+    <button type="button" id="library-open" class="row-link" hidden><span class="row-name">My applets</span><span class="go" aria-hidden="true">›</span></button>
+    <button id="look-link" class="row-link" type="button"><span class="row-name">Colors and type</span><span class="row-hint">Choose them with Meadow's own screens behind</span><span class="go" aria-hidden="true">›</span></button>
+    <a id="settings-link" class="row-link" href="/settings"><span class="row-name">Settings</span><span class="row-hint">People, the town, the grown-ups' PIN</span><span class="go" aria-hidden="true">›</span></a>
+    <p id="foot" class="quiet"></p>
+  </main>
+
+  <!-- 2. An applet, under the phone's own bar. The applet never draws its name or a way back. -->
+  <section id="applet" hidden>
+    <header id="bar">
+      <button type="button" id="home">‹ Home</button>
+      <span id="applet-name"></span>
+    </header>
+    <div id="applet-frames"></div>
+    <div id="undo" role="status" hidden><span id="undo-text"></span><button type="button" id="undo-btn">Undo</button></div>
+  </section>
+
+  <!-- 3. Asked once after pairing, and the few steps of a new household. -->
+  <section id="ask" hidden></section>
+
+  <script type="module" src="/shell/phone.js"></script>
+</body>
+</html>

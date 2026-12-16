@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Cook</title>
+  <link rel="stylesheet" href="/shell/applet.css">
+  <style>
+    /* The page is as tall as its panel. A step's words, timers and ingredients scroll in the middle; the two step
+       buttons stay at the bottom, above the wall's own bar. The wall's back button is the way out. */
+    body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    #choose, #cook { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .pick, .step { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .pick button { display: block; width: 100%; min-height: 150px; margin-top: 18px; text-align: left; padding: 0 40px;
+                   font: 400 52px Georgia, serif; letter-spacing: -.03em; background: var(--soft); border: 0; }
+    .progress { flex: none; display: flex; gap: 8px; margin: 18px 0 30px; }
+    .progress span { flex: 1; height: 8px; border-radius: 4px; background: var(--rule); } /* as the kit's progress ring: --rule, then --action */
+    .progress .done { background: var(--action); }
+    #title { font-size: 76px; }
+    #instruction { margin: 26px 0 34px; font-size: 38px; line-height: 1.42; color: var(--ink); }
+    .timerbox { display: flex; align-items: center; gap: 24px; padding: 26px 30px; border-radius: 24px; background: var(--soft); }
+    .timerbox .what { flex: 1; font-size: 30px; }
+    .timerbox.due { background: color-mix(in srgb, var(--warn) 16%, var(--paper-raised)); } /* tokens only, so night has its own */
+    nav { flex: none; display: flex; gap: 18px; padding-top: 24px; }
+    nav button { flex: 1; min-height: 116px; font-size: 34px; }
+    nav .primary { flex: 2; }
+    details { margin-top: 36px; border-top: 2px solid var(--rule); padding-top: 18px; }
+    summary { min-height: 92px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+    details ul { margin: 6px 0 0; padding-left: 36px; color: var(--muted); }
+    .others { margin-top: 26px; }
+    .others .spread { padding: 12px 0; border-top: 2px solid var(--rule); }
+    .error:empty { display: none; }
+    .error { flex: none; margin: 12px 0 0; }
+  </style>
+</head>
+<body>
+  <div id="choose" hidden>
+    <h2>What are you cooking?</h2>
+    <div class="pick" id="recipes"></div>
+  </div>
+  <div id="cook" hidden>
+    <h3 id="where"></h3>
+    <div class="progress" id="progress"></div>
+    <div class="step">
+      <h2 id="title"></h2>
+      <p id="instruction"></p>
+      <div id="timer"></div>
+      <div class="others" id="others"></div>
+      <details id="ingredients"><summary>Ingredients</summary><ul id="ingredient-list"></ul></details>
+    </div>
+    <nav>
+      <button id="back" type="button">Previous step</button>
+      <button id="next" class="primary" type="button">Next step</button>
+    </nav>
+  </div>
+  <p class="error" id="error"></p>
+  <script src="/shell/applet-client.js"></script>
+  <script src="applet.js"></script>
+</body>
+</html>

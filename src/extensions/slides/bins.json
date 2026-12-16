@@ -1,0 +1,1 @@
+{ "id": "bins", "version": 1, "name": "Collection day", "scene": "meadow", "cards": [ { "card": "collection", "required": true } ] }

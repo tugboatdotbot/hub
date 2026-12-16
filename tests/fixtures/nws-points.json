@@ -1,0 +1,6 @@
+{
+ "properties": {
+  "forecastHourly": "https://api.weather.gov/gridpoints/LWX/97,71/forecast/hourly",
+  "timeZone": "America/New_York"
+ }
+}

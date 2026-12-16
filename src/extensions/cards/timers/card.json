@@ -1,0 +1,13 @@
+{
+  "id": "timers",
+  "version": 1,
+  "name": "Kitchen timers",
+  "data": "timers.running",
+  "accent": "#8a4b2d",
+  "opens": ["timer"],
+  "layout": [
+    { "part": "eyebrow", "text": "Timers" },
+    { "part": "rows", "from": "timers", "text": "{{label}}", "right": "{{dueAt|countdown}}" },
+    { "part": "actions", "items": [ { "label": "Timers", "open": "timer" } ] }
+  ]
+}

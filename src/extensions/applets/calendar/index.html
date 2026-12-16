@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendar</title>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="calendar.css">
+</head>
+<body class="screen">
+  <header>
+    <p class="eyebrow">Calendar</p>
+    <h1 id="heading"></h1>
+    <p class="quiet large" id="sub"></p>
+    <ul class="allday" id="allday" hidden></ul>
+  </header>
+  <nav id="nav"><meadow-tabs id="tabs"></meadow-tabs></nav>
+  <main id="main">
+    <div class="view" id="view-today">
+      <div class="nothing" id="nothing" hidden>
+        <h2>Nothing on the calendar today</h2>
+        <p class="quiet large" id="next"></p>
+      </div>
+      <meadow-agenda id="agenda"></meadow-agenda>
+    </div>
+    <div class="view" id="view-week" hidden><meadow-week id="week"></meadow-week></div>
+    <div class="view" id="view-month" hidden><meadow-month id="month"></meadow-month></div>
+    <meadow-empty id="none" icon="calendar" heading="Your family's calendar can show here." hidden></meadow-empty>
+  </main>
+  <div class="status" id="status-row" hidden>
+    <meadow-notice id="status"></meadow-notice>
+    <button type="button" class="soft" id="refresh">Refresh now</button>
+  </div>
+  <meadow-sheet id="sheet"><button slot="actions" type="button" data-close>Close</button></meadow-sheet>
+  <script src="/shell/applet-client.js"></script>
+  <script type="module" src="/kit/kit.js"></script>
+  <script type="module" src="applet.js"></script>
+</body>
+</html>

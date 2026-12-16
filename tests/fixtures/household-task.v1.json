@@ -1,0 +1,13 @@
+{
+  "toMeadow": {
+    "version": 1,
+    "shareId": "example-swim-1",
+    "sourceRevision": 1,
+    "text": "Pack the green towel"
+  },
+  "toAssistant": [
+    { "version": 1, "shareId": "example-swim-1", "homeRevision": 1, "status": "open" },
+    { "version": 1, "shareId": "example-swim-1", "homeRevision": 2, "status": "accepted" },
+    { "version": 1, "shareId": "example-swim-1", "homeRevision": 3, "status": "done" }
+  ]
+}

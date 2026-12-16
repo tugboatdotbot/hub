@@ -1,0 +1,83 @@
+# Using Tugboat Hub
+
+[Try the sample](../../README.md#try-the-sample-home) before adding your own information. You can operate the home with a keyboard or touch screen.
+
+## Run from source
+
+Use a recent Node.js 24 or 26 LTS release. Run the command from the project folder and open the address it prints. Keep the terminal open while using Hub.
+
+| Goal | Command | Usual address on the host |
+| --- | --- | --- |
+| Temporary example | `node tools/home.mjs --demo` | [Sample](http://127.0.0.1:8842/hub) |
+| Save a home on this computer | `node tools/home.mjs` | [Home](http://127.0.0.1:8840/hub) |
+| Allow linked screens | `node tools/home.mjs --lan` | [Home](http://127.0.0.1:8840/hub) |
+| Choose a mode or manage backups | `node tools/home.mjs --choose` | Follow the prompts |
+
+Stop with **Ctrl+C** before switching modes. If a port is busy, set `HUB_HOME_PORT` to the first of four free consecutive ports. Windows users can append `--open` to open the browser.
+
+## A saved home
+
+Choose **More → Set up home → Privacy** to set a PIN. It protects setup and approvals. Anyone passing the wall can still see what is on screen.
+
+The home is stored in `Tugboat Hub/Home/household.sqlite3` under `%LOCALAPPDATA%` on Windows, or `XDG_DATA_HOME` with `~/.local/share` as the fallback. The database can contain calendar links, names and notes. Deleting the checkout leaves it in place.
+
+Stop the home before making a transfer. Run `node tools/home.mjs --choose` and use option **5** to export, store the code separately, and import with **6** before starting a new home. Keep the old copy until you verify your data. If Windows finds an earlier Meadow home, stop the old launcher before using option **9**. An imported wall can retain ports 8480 and 8481.
+
+## Around the screen
+
+Tap the painting for **Today**. Check **Calendar** for the day, start a **Timer**, or open **Shared tasks** to claim a job. **Shopping** and the full Lists applet share groceries. Close a panel with **×** or tap the uncovered painting. Treat timers and alerts as experimental, especially if a screen can sleep.
+
+## Link an Android screen
+
+Build the [Android app](../../CONTRIBUTING.md#hub-packaging) from the same source version as the home computer. The app links to a running home on a trusted home network. Keep the computer awake. Do not expose the service to the internet. This source preview has no signed app download.
+
+1. Start the saved home with `--lan`. Open **More → Access → Link a screen** on the host.
+2. Scan the invitation in the app. For manual pairing, compare the home IDs before entering the six digits. The one-use invitation lasts 90 seconds.
+3. Check **Connected · Encrypted** on Android. Match the screen ID on the host. Under **More → Access**, choose **Allow kitchen controls** for timers, grocery additions and installing widgets from local templates. This permission applies to anyone using that screen. Approve calendar access and list viewing separately.
+4. Use **More → Access → Disconnect screen** to revoke access.
+
+## Start on the tablet alone
+
+1. [Build the Android app](../../CONTRIBUTING.md#hub-packaging) for a supported 64-bit tablet. Install it and choose **Create a home on this tablet → Create home**. Hub and English speech run locally. No computer, account or pairing code is required.
+2. Check for **On this tablet · Offline** under **Menu → More & settings**. Tap **Speak**, allow microphone access and ask “What time is it?” Try [making a widget](#make-a-widget-by-voice).
+3. Reopen Hub to return to your home. Use the same signing key for updates. **Clearing app data or uninstalling Hub deletes the tablet home.** Use test data. This mode has no in-app export, linked displays, live weather or background listening.
+
+**Menu → Link a different home** keeps the tablet home saved separately. Choose **Open tablet home** on the setup screen to go back. The two homes never merge. Developers can also [run Hub in Termux](../wall.md#standalone-trial).
+
+## Voice
+
+Type a request first. To try local recognition on Windows x64, stop Hub and run `node tools/voice.mjs install`. This downloads speech software and a model. Check it with `node tools/voice.mjs status`. Set `HUB_VOICE=local` before starting Hub to require local recognition.
+
+Tap **Speak** and ask a question. If a transcript opens, check the words and choose **Go** to send. Closing an untouched transcript discards it. A typed or edited draft stays in Ask.
+
+### Hands-free conversation
+
+Tell everyone nearby before listening. On the computer, open **More → Hey Tugboat**. On Android, choose **Menu → Listen for Hey Tugboat**. Say the name and request together. Try “Hey Tugboat, will it rain tomorrow?”
+
+By default, say the name for each request. For follow-ups, select **Keep talking** before starting. When **No name needed** appears, start the next request within six seconds. You can finish the sentence after that. Each supported reply opens another window.
+
+**Anyone nearby can start a simple timer or add one grocery item immediately.** During a follow-up, neither action needs the wake phrase. Uncertain items and named timers need review. Say “Thanks” or let the window expire to require the name again. This keeps listening active. Choose **Stop** on Android or **Stop listening** on the computer to turn it off. Keep talking resets each session.
+
+### Make a widget by voice
+
+On a linked tablet, turn on **Allow kitchen controls** under **More → Access** on the home computer. A standalone tablet is ready to use.
+
+1. Open **Menu → Listen for Hey Tugboat**, check **Keep talking** and choose **Listen**. Wait for each reply, then start the next request within six seconds. You can also tap **Speak** for each turn and skip the name.
+2. Say “Hey Tugboat, create a travel checklist with keys and wallet.”
+3. Say “Call it Summer Trip.” Then try “Add sunscreen.” While the preview is open, that adds sunscreen to the checklist.
+4. Review the items. Say **“Install this widget”** or tap **Install widget**. If asked, enter the PIN on the tablet. Never speak it. “Yes” alone leaves the preview open. Say “Discard this widget” to cancel.
+5. Open **Today → Widgets**. Progress resets at local midnight. A linked home shows the new widget on the computer and the creating screen. Use **Show widget** under **More → Access** to share it with another screen. [How sharing works](catalog.md#spoken-ideas-and-shared-widgets)
+
+Closing an untouched spoken preview with **×** discards it. Closing a typed or edited draft keeps it in **Ask**. Finish or discard that draft before starting another. Previews expire after 15 minutes or a host restart.
+
+### Kitchen check
+
+On a test home with weather, ask about tomorrow’s forecast with **Keep talking** off and then on. After the reply, ask “What about Thursday?” without the name. Only the second session should answer. Say “Thanks” and check that the next request needs the name again. On either tablet setup, try the checklist above and check the items after reopening Hub. End listening and confirm the microphone indicator turns off.
+
+## What leaves the home
+
+- **Weather.** Town search runs locally. Forecasts send coordinates to the US weather service. Aurora requests space weather without a location. Start the saved home with `--offline` to skip those downloads. That flag also disables direct ChatGPT creation. Other services have their own settings.
+- **Calendar.** Enabled calendars are fetched from their providers. Treat subscription URLs like passwords.
+- **Voice.** On a standalone tablet, English speech stays on the device. For a linked home with local recognition, the home computer processes speech in memory. While hands-free listening is on, the PC browser sends every phrase it hears to the local recognizer before checking the name. The foreground session lasts 15 minutes and lets an active exchange finish. A linked Android screen checks for the wake phrase on the device, then sends a matched request to the home computer. A false match can send speech. With Keep talking on, follow-up speech also goes to the home computer. Online browser or Android dictation can use an external service. Check the prompt before speaking.
+- **Creating applets.** Offline templates are the default. For direct creation, the host must sign in to the Codex CLI and start with `--chatgpt`. Choosing **Create with ChatGPT** sends the idea. A separate AI chat receives what you paste into it. Automatic sharing starts off. See [catalog review](catalog.md) and [external feeds](feeds.md).
+- **Personal Tugboat.** A separate assistant can send selected tasks with an owner-specific key. Keep it private. See [how the handoff works](../ARCHITECTURE.md#household-task-handoff).

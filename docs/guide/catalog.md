@@ -1,0 +1,78 @@
+# Applets and widgets
+
+[Try the preview](README.md) · [Feed fields](feeds.md) · [Example assistant reply](../../src/core/garden.json)
+
+## What runs in a home
+
+The [library](../../src/core/library.ts) keeps one SQLite record per home under `catalog.v1`. Each linked screen uses that brain. Progress resets at local midnight. A tap carries the item ID, date and revision. A second screen with an older revision must read the new state. A catalog edit carries a separate version so ticking a task never invalidates an open settings form.
+
+The catalog at `/catalog` is a settings page. The brain checks the local screen token or linked device, origin, adult role and applicable PIN. A child can use a household checklist. An authorized settings screen manages the catalog. Kitchen screens can install the private previews described below. Built-in applets can be disabled and re-enabled. User additions can also be removed.
+
+`POST /api/library` receives `{action, params}`. Actions include `list`, `draft`, `brief`, `import`, `preview`, `install`, `configure`, `enable`, `remove`, `update`, `rollback`, `export`, `autoShare`, `submit`, `review`, `withdraw`, `send` and `refresh`. The shell receives enabled views and uses `library.tap` for progress. Preview frames render examples and have no way to change the installed list through the recipe.
+
+## Spoken ideas and shared widgets
+
+Follow the [widget walkthrough](README.md#make-a-widget-by-voice). The [widget builder](../../src/core/widget-builder.ts) uses validated local templates. Each screen can keep one draft for 15 minutes. Every edit replaces its confirmation token. A configured PIN authorizes one installation. The home saves the widget and grants access to the creating screen together. This flow uses no external model and sends nothing to a community catalog.
+
+Older linked apps can still **Send idea to PC** for review in **More → Applet ideas**. The inbox holds four ideas per screen and twelve in total. Ideas expire after an hour or a restart. Stopping kitchen access clears that screen’s suggestions.
+
+The [widget service](../../src/core/hub-widgets.ts) checks permission for each screen and widget. Installation, sharing with a screen and publishing a reusable recipe are separate choices. Editing, disabling or reinstalling a widget requires a new sharing decision. Checklists and counters without feeds can be shared. Only weather, daylight and space feeds are eligible. Calendar, lighting and indoor readings stay on the home computer.
+
+## Reusable recipe
+
+The [validator and vocabulary](../../src/core/blueprint.ts) define `meadow.recipe/1`. An export includes only `format`, `id`, `recipe` and `checksum`. An imported assistant draft is a separate input, checked by [the creator](../../src/core/studio.ts). Review it before installing.
+
+| Field | Meaning |
+|---|---|
+| `kind` | Applet, card, slide, automation, scene preset or collection. A collection groups one tool and its readings. |
+| `topic` | One standard subject, such as `garden`. Determines the generic title and starting labels. |
+| `tool` | `check` for one to ten tasks, `count` for a shared tally, `brief` for a summary or `windows` for a conditions comparison. |
+| `feeds` | Up to four distinct IDs from the [registry](../../src/core/feed-spec.ts). The only calendar value is the number of events today. |
+| `when` | `manual`, `daily`, `rain`, `sunset`, `storm` or `lights-on`. Conditions require a fresh reading. A timed reminder is eligible for one hour or until midnight. Quiet hours and the wall's chooser still apply. |
+| `scene` | Existing meadow or aurora art. Aurora requires space weather. |
+| `steps` | Optional ordered standard task codes. The local task labels are never used to infer these codes. |
+| `version` and `revisedSteps` | Versions 1–99. A later release may change default step codes. It cannot add a source, change a trigger or introduce code under the original ID. |
+
+Hub constructs the package from recognized fields. It rejects unknown fields and never runs imported code. The checksum detects changes. It does not identify an author. Titles, private task labels, times, weekdays, progress, input text and source values stay outside the package. A shared topic and rule can still reveal an interest or routine.
+
+The [interpreter](../../src/core/library-runtime.ts) checks each draft with sample and missing data. It uses the same rules on the wall. Setup belongs to each installation. An update preserves custom lists and matches completed tasks by label. One previous setup is available for rollback.
+
+## Optional AI on the home computer
+
+Installations run without AI. The standard trial uses offline templates.
+
+For personal PC use, run `node tools/trial.mjs --catalog --chatgpt`. The host checks for a [ChatGPT sign-in in Codex](https://developers.openai.com/codex/auth/) on each creation. Only the host screen can request `draft` with `via: "chatgpt"`. Linked screens use `offline: true`. The host sends the typed idea and Hub’s recipe instructions and schema. Leave personal details out. The connector supplies no readings, household records or service keys. A separate read-only Codex session returns JSON. Hub validates the draft before showing it. The user chooses whether to install it. The `balcony` action loads a saved example locally.
+
+To connect other services, set the following in the host process environment and run `node tools/trial.mjs --catalog --services`. This also enables normal weather and any explicitly configured readers. Keep secrets out of files distributed to screens.
+
+| Variable | Use |
+|---|---|
+| `MEADOW_AI_MODEL` | Model ID available to your account. Leave unset for offline templates. |
+| `MEADOW_AI_KEY` | Provider key, required for a remote endpoint. Calls may incur charges. |
+| `MEADOW_AI_BASE` | Defaults to `https://api.openai.com/v1`. Choose a compatible HTTPS endpoint, or a loopback server such as `http://127.0.0.1:11434/v1`. |
+| `MEADOW_AI_FORMAT` | Default is strict [structured output](https://developers.openai.com/api/docs/guides/structured-outputs/). Use `json` for a compatible JSON-only model, including a suitable [local server](https://docs.ollama.com/api/openai-compatibility). |
+
+The user chooses **Create draft**. The brain sends the typed request, general instructions, model ID and schema to `/chat/completions` with `store: false`. No stored household data or feed snapshots are appended. Input text itself can be personal. The provider's own data terms still apply. No automatic model calls occur on the wall. If unavailable, choose **Use offline templates**. The protocol test uses a local stand-in.
+
+## Separate review service
+
+For a private pilot, use two host processes. Give the reviewer a separate writable SQLite file with `MEADOW_REVIEW_DB` and a randomly generated private `MEADOW_SUBMISSION_KEY` of at least 24 characters. Start `node tools/catalog-service.mjs serve`. It listens on loopback port 8787 unless `MEADOW_REVIEW_PORT` overrides it.
+
+On the submitting brain set `MEADOW_CATALOG_URL=http://127.0.0.1:8787` and the same submission key. A reader can omit the key. Use `--catalog --services` for the trial. Configure a different trusted HTTPS address only for an intentional deployment. Never use the model key as the submission key.
+
+1. Turn on **Sharing** once for that destination. Only new, eligible, unlisted creations enter the automatic queue. Installing a known listing never counts. Manual submissions need explicit sending.
+2. If the service is unreachable, installation finishes locally. Automatic jobs retry at startup and every five minutes while consent remains active. Switching the destination requires fresh consent. Turning sharing off stops further automatic retries. Withdraw an unsent item under **Sharing**. Sent items cannot be recalled there.
+3. On the review host, run the following commands as needed. Replace `ID` with the ticket from `pending`. Only the local operator can approve or decline a submission.
+
+```sh
+node tools/catalog-service.mjs pending
+node tools/catalog-service.mjs show ID
+node tools/catalog-service.mjs approve ID
+node tools/catalog-service.mjs reject ID
+```
+
+4. **Refresh community catalog** on the other home to see approved recipes. **Check decisions** updates the creator's queue. To propose a checklist revision, run `node tools/catalog-service.mjs revise ID soil pick weeds tools` against an approved checklist. The resulting ticket goes through review again.
+
+`GET /v1/catalog` returns approved packages only. Submission and status calls require the pilot key. This pilot has no public endpoint, accounts, payments or untrusted code distribution. Before opening it publicly, decide who moderates, how creators authenticate, what license applies and how to handle reports and removals.
+
+Run `node tests/all.mjs --only catalog --only community --only library --only blueprint --only feeds --only trial` from the checkout. The [two-home test](../../tests/community.e2e.mjs) uses two real brains, the reviewer CLI and disposable databases.

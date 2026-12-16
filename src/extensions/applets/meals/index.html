@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meals</title>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="meals.css">
+</head>
+<body class="screen">
+  <header>
+    <p class="eyebrow">Meals</p>
+    <h1>Dinners this week</h1>
+    <p class="quiet" id="sub"></p>
+  </header>
+  <main>
+    <meadow-notice id="wrong" tone="wrong" hidden></meadow-notice>
+    <div id="week" class="week" role="list" aria-label="This week's dinners"></div>
+    <meadow-notice id="added" tone="good" hidden></meadow-notice>
+    <div id="field-home" class="field-home">
+      <div id="entry">
+        <meadow-field id="field" label="Add a meal" placeholder="Chili" maxlength="60"></meadow-field>
+        <button type="button" id="meal-submit" class="primary" disabled>Add</button>
+      </div>
+    </div>
+  </main>
+  <footer class="foot">
+    <button type="button" id="starters" class="primary" hidden></button>
+    <button type="button" id="edit" hidden>Change the meals list</button>
+  </footer>
+
+  <!-- Tap a day: pick its dinner from the household's meals or type a new one in the editor. -->
+  <meadow-sheet id="pick"></meadow-sheet>
+  <!-- The household's meals, to take one off the list. -->
+  <meadow-sheet id="list" heading="Your meals" eyebrow="Meals"></meadow-sheet>
+
+  <script src="/shell/applet-client.js"></script>
+  <script type="module" src="/kit/kit.js"></script>
+  <script type="module" src="applet.js"></script>
+</body>
+</html>

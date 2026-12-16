@@ -1,0 +1,112 @@
+package org.tugboathub.preview;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.util.Base64;
+import android.view.*;
+import android.webkit.WebView;
+import java.io.*;
+import java.util.concurrent.*;
+
+/** Separate instrumentation APK. Run only on a disposable emulator home. */
+public final class WidgetCheck extends Instrumentation {
+    private WebView view;
+    private String step;
+    private static WebView find(View v){
+        if(v instanceof WebView)return (WebView)v;
+        if(v instanceof ViewGroup){
+            ViewGroup g=(ViewGroup)v;
+            for(int i=0;i<g.getChildCount();i++){
+                WebView r=find(g.getChildAt(i));if(r!=null)return r;
+            }
+        }
+        return null;
+    }
+    private String js(String code)throws Exception{
+        BlockingQueue<String> out=new ArrayBlockingQueue<>(1);
+        runOnMainSync(()->view.evaluateJavascript(code,v->out.offer(v==null?"null":v)));
+        String result=out.poll(30,TimeUnit.SECONDS);
+        if(result==null)throw new IOException("WebView stalled during "+code.substring(0,Math.min(44,code.length())));
+        return result;
+    }
+    private void waitFor(String code)throws Exception{
+        for(int n=0;n<150;n++){
+            if("true".equals(js("Boolean("+code+")")))return;
+            SystemClock.sleep(150);
+        }
+        throw new IOException("Missing "+code);
+    }
+    private byte[] sample(String name)throws Exception{
+        try(InputStream in=getContext().getAssets().open(name+".pcm")){
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            byte[] b=new byte[4096];
+            int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            return out.toByteArray();
+        }
+    }
+    private void report(String s){
+        Bundle info=new Bundle();info.putString("stream","\n"+s+"\n");sendStatus(1,info);
+    }
+    private void say(String name,boolean follow)throws Exception{
+        String encoded=Base64.encodeToString(sample(name),Base64.NO_WRAP);
+        String id=js("hubVoice.begin(true,"+follow+")");
+        if(!id.matches("[1-9][0-9]*"))throw new IOException("No turn for "+name);
+        long start=SystemClock.elapsedRealtime();
+        js("window.testDone=false;hubVoice.audio("+id+",'"+encoded+"',"+!follow+").finally(()=>window.testDone=true);true");
+        waitFor("window.testDone");
+        report(name+" heard "+js("window.heard")+" in "+(SystemClock.elapsedRealtime()-start)+" ms");
+    }
+    @Override public void onCreate(Bundle args){super.onCreate(args);step=args.getString("step","check");start();}
+    @Override public void onStart(){
+        Bundle result=new Bundle();
+        try{
+            Context app=getTargetContext();
+            if(!Build.HARDWARE.matches("ranchu|goldfish")||
+                !app.getSharedPreferences("screen",0).getBoolean("tabletHome",false))
+                throw new IOException("Use a disposable emulator running a tablet home");
+            if(step.equals("decode")){
+                for(String name:new String[]{"create","name","add","negative","install","garden","count","packing","beach"})
+                    report(name+" heard "+WakeDetector.transcribe(app,sample(name)));
+            }else{
+                Intent intent=new Intent(app,HubActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                Activity activity=startActivitySync(intent);
+                runOnMainSync(()->view=find(activity.getWindow().getDecorView()));
+                if(view==null)throw new IOException("No home page");
+                // A navigation cancels callbacks scheduled against the blank page.
+                boolean[] loaded={false};
+                for(int i=0;i<150&&!loaded[0];i++){
+                    SystemClock.sleep(150);
+                    runOnMainSync(()->loaded[0]=view.getProgress()==100&&view.getUrl()!=null&&view.getUrl().endsWith("/hub"));
+                }
+                if(!loaded[0])throw new IOException("Tablet page did not load");
+                waitFor("window.HUB_TABLET_HOME&&window.hubVoice&&window.hubKitchen");
+                // Use the saved painting on the software-rendered emulator.
+                js("document.getElementById('motion').checked && document.getElementById('motion').click();true");
+                js("window.testDraft=document.getElementById('widget-draft');document.getElementById('read-replies').checked=false;"+
+                   "const original=window.fetch;window.fetch=async(...args)=>{let r=await original(...args);"+
+                   "if(args[0]==='/api/speech')window.heard=(await r.clone().json()).result?.text;return r;};true");
+                if(step.equals("reopen")){
+                    waitFor("document.querySelector('#widgets [aria-checked=true]')");
+                }else{
+                    if(!"0".equals(js("document.querySelectorAll('#widgets article').length")))
+                        throw new IOException("Use an empty test home");
+                    say("create",false);
+                    waitFor("!testDraft.hidden&&testDraft.querySelectorAll('li').length===2&&hubVoice.canFollow()");
+                    say("name",true);
+                    waitFor("testDraft.querySelector('h3').textContent.toLowerCase()==='summer trip'");
+                    say("add",true);
+                    waitFor("testDraft.querySelectorAll('li').length===3&&testDraft.textContent.includes('sunscreen')");
+                    say("negative",true);
+                    waitFor("!testDraft.hidden&&!document.querySelector('#widgets article')");
+                    say("install",true);
+                    waitFor("testDraft.hidden&&document.querySelector('#widgets article')");
+                    js("document.querySelector('#widgets [role=checkbox]').click()");
+                    waitFor("document.querySelector('#widgets [aria-checked=true]')");
+                }
+                waitFor("document.querySelectorAll('#widgets article').length===1&&document.querySelector('#widgets').textContent.toLowerCase().includes('summer trip')");
+            }
+            result.putString("stream","\nPASS offline "+step+"\n");finish(Activity.RESULT_OK,result);
+        }catch(Throwable e){result.putString("stream","\nFAIL "+e+"\n");finish(Activity.RESULT_CANCELED,result);}
+    }
+}

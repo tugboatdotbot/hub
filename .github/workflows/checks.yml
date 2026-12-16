@@ -1,0 +1,64 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+# A newer push to the same branch stops the run for the older one.
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Brain and screen checks
+    # A pull request from a branch of this repository is already checked by its push.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MEADOW_NO_PAINTING: "1"
+      # The checks expect the machine's clock to be set as a home's is; GitHub's machines are on world time (UTC).
+      TZ: America/New_York
+      MEADOW_CHECK_LOGS: ${{ github.workspace }}/check-output/logs
+      MEADOW_CHECK_OUTPUT: ${{ github.workspace }}/check-output/screens
+    steps:
+      # The Lists and Chores checks compare commits with their parents.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24.21"
+          cache: npm
+          cache-dependency-path: graphics/package-lock.json
+
+      - name: Check documentation links
+        run: node docs/site/serve.mjs --check
+
+      - name: Install the locked graphics and browser tools
+        working-directory: graphics
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Check the graphics types
+        working-directory: graphics
+        run: ./node_modules/.bin/tsc --noEmit
+
+      - name: Keep the browser between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-both-${{ runner.os }}-${{ hashFiles('graphics/package-lock.json') }}
+
+      # Both of Playwright's Chromiums: the small one for most checks, the full one for the kit's (tests/harness.mjs says why).
+      - name: Install the browser
+        working-directory: graphics
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Run tests without the hardware painting
+        run: node tests/all.mjs

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Packing</title>
+  <link rel="stylesheet" href="/kit/kit.css">
+</head>
+<body class="screen">
+  <header>
+    <p class="eyebrow">Packing</p>
+    <h1>Packing</h1>
+    <p class="quiet" id="sub"></p>
+  </header>
+  <main>
+    <meadow-field id="field" label="Add a thing" placeholder="Sunscreen"></meadow-field>
+    <meadow-checklist id="list"></meadow-checklist>
+    <meadow-empty id="empty" heading="Nothing to pack yet" text="Add things on a phone." icon="list" hidden></meadow-empty>
+    <meadow-notice id="wrong" tone="wrong" hidden></meadow-notice>
+  </main>
+  <footer class="foot">
+    <button type="button" id="clear" hidden>Clear packed</button>
+  </footer>
+
+  <script src="/shell/applet-client.js"></script>
+  <script type="module" src="/kit/kit.js"></script>
+  <script type="module" src="applet.js"></script>
+</body>
+</html>

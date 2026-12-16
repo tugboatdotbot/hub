@@ -1,0 +1,17 @@
+{
+  "id": "timer",
+  "version": 1,
+  "name": "Timer",
+  "entry": "index.html",
+  "abilities": [
+    "timers.write"
+  ],
+  "reads": [
+    "timers"
+  ],
+  "launcher": {
+    "label": "Timer",
+    "order": 3,
+    "hint": "Start a kitchen timer"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "cook",
+  "version": 1,
+  "name": "Cook",
+  "entry": "index.html",
+  "abilities": [
+    "cooking.write",
+    "timers.write"
+  ],
+  "reads": [
+    "cooking",
+    "timers"
+  ],
+  "launcher": {
+    "label": "Cook",
+    "order": 2,
+    "activeLabel": "Resume recipe",
+    "activeWhen": "cooking.session",
+    "hint": "Recipes, step by step, with their timers",
+    "activeHint": "{{recipeTitle}} · step {{step}} of {{steps}}"
+  }
+}

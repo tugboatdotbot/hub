@@ -1,0 +1,1 @@
+{ "id": "sunset", "version": 1, "name": "Sunset", "scene": "meadow", "cards": [ { "card": "daylight", "required": true } ] }

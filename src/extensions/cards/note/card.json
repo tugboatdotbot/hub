@@ -1,0 +1,19 @@
+{
+  "id": "note",
+  "version": 1,
+  "name": "A household note",
+  "data": "notes.latest",
+  "accent": "#2d503c",
+  "calls": ["notes.done"],
+  "opens": ["note"],
+  "layout": [
+    { "part": "eyebrow", "text": "Note from {{by}} · {{postedAt|ago}}" },
+    { "part": "drawing", "from": "strokes" },
+    { "part": "title", "text": "{{text}}", "when": "text", "size": "large" },
+    { "part": "detail", "text": "{{more}} more on the wall", "when": "more", "tone": "quiet" },
+    { "part": "actions", "items": [
+      { "label": "Mark done", "call": "notes.done", "params": { "id": "{{id}}", "revision": "{{revision}}" }, "primary": true },
+      { "label": "Leave a note", "open": "note" }
+    ] }
+  ]
+}

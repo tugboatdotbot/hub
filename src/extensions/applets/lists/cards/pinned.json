@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "A list on the wall today",
+  "accent": "#2d503c",
+  "layout": [
+    { "part": "eyebrow", "text": "{{name}}" },
+    { "part": "title", "text": "{{left}}" },
+    { "part": "detail", "text": "{{first}}", "when": "first" },
+    { "part": "actions", "items": [ { "label": "Open {{name}}", "open": "lists", "view": "pinned" } ] }
+  ]
+}

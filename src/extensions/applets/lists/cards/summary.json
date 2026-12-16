@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "What's on the lists",
+  "accent": "#2d503c",
+  "layout": [
+    { "part": "eyebrow", "text": "Lists" },
+    { "part": "rows", "from": "lists", "text": "{{name}}", "right": "{{left}}" },
+    { "part": "detail", "text": "{{more}}", "when": "more", "tone": "quiet" },
+    { "part": "actions", "items": [ { "label": "Lists", "open": "lists" } ] }
+  ]
+}

@@ -1,0 +1,41 @@
+/* The eight card parts (eyebrow, title, detail, big, drawing, rows, bars, actions), drawn with the kit's tokens.
+   A card is drawn by src/shell/cards.js from its template; how cards sit on the painting (their paper, shadow
+   and movement) stays the wall's own, in src/shell/shell.css. The wall loads tokens.css and this file after
+   shell.css. With the wall's tokens every part measures what it always has. */
+@import url("tokens.css");
+@import url("theme.css"); /* the household's colors and type, from the brain (src/shared/theme.js) */
+
+.card { --accent: var(--card-accent); }
+.card .eyebrow { font-size: var(--card-eyebrow); font-weight: var(--weight-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--accent); }
+[data-night] .card .eyebrow { color: color-mix(in srgb, var(--accent), var(--ink-strong) var(--night-accent-lift)); }
+.card .title { margin-top: var(--space-1); font: 400 var(--card-title)/1.05 var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); text-wrap: balance; }
+.card .title.large { font-size: var(--card-title-large); }
+.card .detail { margin-top: calc(var(--space-1) * 1.25); font-size: var(--card-detail); line-height: 1.3; color: var(--card-ink-quiet); }
+.card .detail.quiet { font-size: var(--card-small); color: var(--card-ink-faint); }
+.card .big { margin-top: calc(var(--space-1) * .75); font: 400 var(--card-big)/1 var(--font-heading); letter-spacing: -.04em; font-variant-numeric: tabular-nums lining-nums; }
+.card .drawing { margin-top: calc(var(--space-1) * 1.75); border-radius: var(--space-2); background: repeating-linear-gradient(var(--card-note) 0 var(--card-note-rule), var(--card-note-line) var(--card-note-rule) var(--card-note-rule-end)); }
+.card .drawing svg { display: block; width: 100%; height: auto; max-height: var(--card-drawing-max); }
+svg[aria-label="A drawn note"] path { stroke: var(--card-pen); }
+.card .rows { margin-top: var(--space-1); }
+.card .row { display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--space-1) * 2.5); padding: calc(var(--space-1) * 1.5) 0; border-top: var(--border) solid var(--card-rule); }
+.card .row:first-child { border-top: 0; }
+.card .row .label { font-size: var(--card-row); font-weight: var(--weight-strong); }
+.card .row .right { font: 400 var(--card-row-right)/1 var(--font-heading); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.03em; }
+.card .row.due .right { color: var(--warn); }
+/* A row that is somebody's starts with their color. The words still say who. */
+.card .row .who-dot { display: inline-block; width: var(--card-who); height: var(--card-who); margin-right: var(--space-2); border-radius: 50%; background: var(--person); vertical-align: .08em; }
+.card .bars { margin-top: calc(var(--space-1) * 2.75); }
+.card .bars .cols { display: flex; align-items: flex-end; gap: var(--space-1); height: var(--card-bars); }
+.card .bars .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.card .bars .bar { min-height: calc(var(--space-1) * .5); border-radius: calc(var(--space-1) * .75) calc(var(--space-1) * .75) var(--border) var(--border); background: var(--card-bar); }
+.card .bars .bar.wet { background: var(--card-bar-wet); }
+.card .bars .labels { display: flex; gap: var(--space-1); margin-top: var(--space-1); font-size: var(--card-tiny); color: var(--card-ink-faint); }
+.card .bars .labels span { flex: 1; white-space: nowrap; }
+.card .bars .caption { margin-top: calc(var(--space-1) * .5); font-size: var(--card-tiny); color: var(--card-ink-faint); }
+.card .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: calc(var(--space-1) * 3.5); }
+.card .actions button {
+  min-height: var(--card-button); padding: 0 var(--space-4); border-radius: var(--card-button-radius);
+  border: var(--border) solid var(--edge); background: transparent; font-size: var(--text-m); font-weight: var(--weight-strong);
+}
+.card .actions button.primary { background: var(--action); color: var(--on-action); border-color: transparent; }
+.card .actions button:disabled { opacity: .5; }

@@ -1,0 +1,12 @@
+{
+  "id": "packing",
+  "version": 1,
+  "name": "Packing",
+  "entry": "index.html",
+  "phone": true,
+  "records": {
+    "thing": { "text": "text", "packed": "yesno" }
+  },
+  "cards": ["left"],
+  "launcher": { "label": "Packing", "order": 20, "hint": "What's still to pack" }
+}

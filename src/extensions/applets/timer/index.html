@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Timer</title>
+  <link rel="stylesheet" href="/shell/applet.css">
+  <style>
+    section { margin-bottom: 40px; }
+    section h3 { margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+    .grid button { min-height: 120px; padding: 0; font: 400 46px Georgia, serif; }
+    .grid button small { display: block; font: 600 20px "Segoe UI", sans-serif; letter-spacing: .08em; }
+    #start { width: 100%; min-height: 124px; font-size: 36px; }
+    .running .spread { padding: 18px 0; border-top: 2px solid var(--rule); }
+    .running .name { flex: 1; font-size: 34px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <section>
+    <h3>What for</h3>
+    <div class="chips" id="labels"></div>
+  </section>
+  <section>
+    <h3>How long</h3>
+    <div class="grid" id="lengths"></div>
+  </section>
+  <button id="start" class="primary" type="button"></button>
+  <p class="error" id="error"></p>
+  <section class="running" id="running-box" hidden>
+    <h3>Running</h3>
+    <div id="running"></div>
+  </section>
+  <script src="/shell/applet-client.js"></script>
+  <script src="applet.js"></script>
+</body>
+</html>

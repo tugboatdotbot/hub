@@ -1,0 +1,14 @@
+{
+  "id": "recipe",
+  "version": 1,
+  "name": "Recipe in progress",
+  "data": "cooking.session",
+  "accent": "#2d503c",
+  "opens": ["cook"],
+  "layout": [
+    { "part": "eyebrow", "text": "Cooking · step {{step}} of {{steps}}" },
+    { "part": "title", "text": "{{recipeTitle}}" },
+    { "part": "detail", "text": "Paused at: {{stepTitle}}" },
+    { "part": "actions", "items": [ { "label": "Resume", "open": "cook", "primary": true } ] }
+  ]
+}

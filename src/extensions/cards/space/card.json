@@ -1,0 +1,13 @@
+{
+  "id": "space",
+  "version": 1,
+  "name": "Space weather",
+  "data": "space.weather",
+  "accent": "#4f9e86",
+  "layout": [
+    { "part": "eyebrow", "text": "Space weather" },
+    { "part": "title", "text": "{{title}}" },
+    { "part": "detail", "text": "{{detail}}" },
+    { "part": "detail", "text": "From NOAA {{asOf|ago}}. It may be out of date.", "when": "stale", "tone": "quiet" }
+  ]
+}

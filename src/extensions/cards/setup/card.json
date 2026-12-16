@@ -1,0 +1,18 @@
+{
+  "id": "setup",
+  "version": 1,
+  "name": "Set up Meadow",
+  "data": "setup.wall",
+  "accent": "#5a7f9a",
+  "layout": [
+    { "part": "eyebrow", "text": "Welcome" },
+    { "part": "title", "text": "Point your phone's camera here", "when": "code" },
+    { "part": "detail", "text": "It opens Meadow on your phone, to choose your town and who lives here.", "when": "code" },
+    { "part": "big", "text": "{{code}}", "when": "code" },
+    { "part": "detail", "text": "No camera? On this Wi‑Fi open {{url}} and enter the code.", "when": "code", "tone": "quiet" },
+    { "part": "title", "text": "Open {{url}} on a phone on this Wi‑Fi", "when": "url", "unless": "code" },
+    { "part": "detail", "text": "Or open {{also}}", "when": "also", "tone": "quiet" },
+    { "part": "title", "text": "Open {{local}} on this computer", "when": "local" },
+    { "part": "detail", "text": "Choose your town, names and bin days. Until then the sky follows a sample town.", "when": "local" }
+  ]
+}

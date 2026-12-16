@@ -1,0 +1,27 @@
+{
+  "kind": "collection",
+  "topic": "garden",
+  "tool": "check",
+  "feeds": [
+    "daylight",
+    "weather"
+  ],
+  "when": "daily",
+  "scene": "meadow",
+  "title": "Evening garden walk",
+  "time": "18:30",
+  "days": [],
+  "items": [
+    "Check the soil in the herb pots",
+    "Water dry containers",
+    "Pick ripe tomatoes",
+    "Put the tools away"
+  ],
+  "steps": [
+    "soil",
+    "water",
+    "pick",
+    "tools"
+  ],
+  "supported": true
+}

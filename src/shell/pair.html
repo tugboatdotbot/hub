@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Connect a wall tablet · Meadow</title>
+  <link rel="stylesheet" href="/shell/fonts.css">
+  <link rel="stylesheet" href="/kit/tokens.css">
+  <link rel="stylesheet" href="/kit/widgets.css">
+  <style>
+    body { background: var(--paper); color: var(--ink); margin: 0; font: 1.14rem/1.5 var(--font-body); }
+    main { width: min(92%, 36rem); margin: 6vh auto; text-align: center; }
+    h1 { font: 400 clamp(2rem, 5vw, 3rem)/1.15 var(--font-heading); margin: 0; }
+    p { margin: 1rem auto; overflow-wrap: anywhere; }
+    meadow-qr { width: min(76vw, 43vh, 24rem); margin: auto; }
+    select { color: var(--ink); background: var(--paper-raised); font: inherit; border: 1px solid var(--rule);
+      border-radius: .6rem; padding: .45rem .8rem; margin-left: .4rem; max-width: 100%; }
+    a { color: var(--action); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Connect a wall tablet</h1>
+  <p role="status">Looking for Meadow…</p>
+  <p id="options" hidden>
+    <label>Picture
+      <select id="picture">
+        <option value="">Standard</option>
+        <option value="tablet">Tablet motion (trial)</option>
+        <option value="photo">Saved painting</option>
+      </select>
+    </label>
+  </p>
+  <div id="scan"></div>
+  <p id="manual"></p>
+  <a href="/">Back to Meadow</a>
+</main>
+<script type="module">
+  import "/kit/qr.js";
+  const message = document.querySelector('[role="status"]');
+  const box = document.querySelector("#scan"), manual = document.querySelector("#manual");
+  const options = document.querySelector("#options"), picture = document.querySelector("#picture");
+  const checking = new URLSearchParams(location.search).get("check") === "1";
+  let stream, seen, timer, address;
+  function draw() {
+    if (!seen || !address) return;
+    const flags = new URLSearchParams();
+    if (picture.value) flags.set("picture", picture.value);
+    if (checking) flags.set("check", "1");
+    const url = address + (flags.size ? "?" + flags : "");
+    const qr = document.createElement("meadow-qr");
+    qr.setAttribute("text", url + "#" + seen);
+    qr.setAttribute("label", "Scan to open the wall on your tablet");
+    box.replaceChildren(qr);
+    const bold = (textContent) => Object.assign(document.createElement("b"), { textContent });
+    manual.replaceChildren("Or open ", bold(url), " on the tablet and enter ", bold(seen.slice(0, 3) + " " + seen.slice(3)), ".");
+  }
+  picture.onchange = draw;
+  function finish(text) {
+    stream?.close();
+    clearTimeout(timer);
+    box.replaceChildren();
+    manual.replaceChildren();
+    options.hidden = true;
+    seen = address = null;
+    message.textContent = text;
+  }
+  async function show() {
+    if (self !== top || !["localhost", "127.0.0.1"].includes(location.hostname)) {
+      return finish("Open this page on the computer running Meadow.");
+    }
+    const requested = new URLSearchParams(location.search).get("picture");
+    const hasMotion = await fetch("/scene/meadow/tablet/meadow2.html", {
+      method: "HEAD", signal: AbortSignal.timeout(3000),
+    }).then(r => r.ok).catch(() => false);
+    if (!hasMotion) picture.querySelector('[value="tablet"]').remove();
+    if (requested === "tablet" || requested === "photo") {
+      picture.value = requested === "tablet" && !hasMotion ? "photo" : requested;
+    }
+    // Read the local wall's regular stream. Never unlock a PIN or embed a key in this file.
+    const wall = await fetch("/", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const token = /window\.MEADOW_TOKEN = "([\w-]+)"/.exec(await wall.text())?.[1];
+    if (!token) return finish("Open Meadow on the computer running the wall.");
+    stream = new EventSource("/api/events?token=" + encodeURIComponent(token));
+    stream.onerror = () => finish("Meadow is offline. Refresh this page when it returns.");
+    stream.onmessage = (event) => {
+      const { phone } = JSON.parse(event.data);
+      if (!phone) return finish("Start Meadow with home Wi-Fi pairing turned on.");
+      if (!phone.code) return finish("The wall has a PIN. Open Meadow and choose Connect a phone to unlock pairing.");
+      if (seen && seen !== phone.code) return finish("The code has changed. If the tablet did not connect, refresh this page.");
+      const host = phone.urls.find((url) => !url.includes(".local:")) ?? phone.urls[0];
+      if (!host) return finish("Connect this computer to your home Wi-Fi and refresh.");
+      const url = host + "/wall";
+      if (seen && address === url) return;
+      seen = phone.code;
+      address = url;
+      options.hidden = false;
+      message.textContent = "On the same Wi-Fi, point the tablet’s camera here and tap the link.";
+      draw();
+      clearTimeout(timer);
+      timer = setTimeout(() => finish("The code is hidden. Refresh to show it again."), 120000);
+    };
+  }
+  addEventListener("pagehide", () => finish("Refresh to show the code again."));
+  show().catch(() => finish("Couldn’t reach Meadow. Refresh to try again."));
+</script>
+</body>
+</html>

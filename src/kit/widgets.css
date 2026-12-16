@@ -1,0 +1,295 @@
+/* The widgets' styles. Each widget draws into the page itself, so these rules (and an applet's own) reach it.
+   Everything is named under its widget's tag, so an applet's own class names can't collide.
+   Every color and size comes from tokens.css. */
+
+meadow-person, meadow-people, meadow-tabs, meadow-checklist, meadow-agenda, meadow-week, meadow-month, meadow-field,
+meadow-day, meadow-time, meadow-repeat, meadow-swatches, meadow-empty, meadow-stars, meadow-pin, meadow-qr { display: block; }
+
+/* ---- a widget stands on its own ----
+   On a page that loads tokens.css and this file but not kit.css (the wall's own page, which has its own body
+   and buttons), the buttons, headings and words inside a widget still look as they do in an applet. These are
+   kit.css's plain parts again, kept weak with :where() so kit.css and the rules further down win. The kit's
+   check compares the two, so they can't drift apart. */
+:where(meadow-people, meadow-tabs, meadow-checklist, meadow-agenda, meadow-week, meadow-month, meadow-sheet, meadow-field, meadow-day, meadow-time,
+  meadow-repeat, meadow-swatches, meadow-empty, meadow-notice, meadow-stars, meadow-qr, meadow-pin) {
+  font: var(--text-m)/var(--line) var(--font-body); color: var(--ink); text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(meadow-person, meadow-people, meadow-tabs, meadow-checklist, meadow-agenda, meadow-week, meadow-month, meadow-progress, meadow-sheet, meadow-field, meadow-day,
+  meadow-time, meadow-repeat, meadow-swatches, meadow-empty, meadow-notice, meadow-stars, meadow-qr, meadow-pin) {
+  &, & * { box-sizing: border-box; }
+  & [hidden] { display: none; }
+  & :where(h2, h3, p) { margin: 0; }
+  & h2 { font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); text-wrap: balance; }
+  & :where(h3, .eyebrow) { font: var(--weight-label) var(--text-s)/var(--line) var(--font-body); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-label); }
+  & .quiet { color: var(--ink-quiet); }
+  & .error { min-height: 1.4em; margin-top: var(--space-2); color: var(--warn); font-size: var(--text-s); }
+  & .sr { position: absolute; width: var(--border); height: var(--border); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  & button {
+    font: inherit; font-weight: var(--weight-strong); color: inherit; cursor: pointer; touch-action: manipulation;
+    min-height: var(--target); padding: 0 var(--space-4); border-radius: var(--radius);
+    border: var(--border) solid var(--edge); background: transparent;
+    transition: background-color var(--quick) var(--ease), color var(--quick) var(--ease), border-color var(--quick) var(--ease), opacity var(--quick) var(--ease);
+  }
+  & button.primary, & button.on:not(:where(meadow-agenda .event, meadow-week .week-day)) { background: var(--action); color: var(--on-action); border-color: transparent; }
+  & button.soft { background: var(--soft); border-color: transparent; }
+  & button:disabled { opacity: var(--dim); cursor: default; }
+  & :focus-visible { outline: var(--focus-ring) solid var(--focus); outline-offset: var(--focus-ring); }
+  & :focus:not(:focus-visible) { outline: none; }
+  & .chips { display: flex; gap: var(--target-gap); flex-wrap: wrap; }
+  & .chips button { padding: 0 var(--space-4); border-radius: var(--radius-pill); font-size: var(--text-s); transition-property: border-color, opacity; } /* Swap text and fill together to preserve contrast. */
+  & .icon { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.18em; }
+  & .icon .filled { fill: currentColor; stroke-width: 1; }
+}
+
+/* ---- a person's circle ---- */
+.chip-person {
+  --chip: var(--chip-m);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--chip); height: var(--chip); border-radius: 50%;
+  background: var(--person); color: var(--on-person);
+  font: var(--weight-label) max(calc(var(--chip) * .46), var(--text-s))/1 var(--font-body);
+}
+.chip-person.size-s { --chip: var(--chip-s); }
+.chip-person.size-l { --chip: var(--chip-l); }
+meadow-person { display: inline-flex; align-items: center; gap: var(--space-2); vertical-align: middle; min-width: 0; }
+/* A name breaks at a space or after a hyphen, never inside a word; a word too long for its room ends in "…". */
+meadow-person .name { font-weight: var(--weight-strong); overflow-wrap: normal; hyphens: manual; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+meadow-person[data-size="l"] { gap: var(--space-3); }
+meadow-person[data-size="l"] .name { font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); }
+
+/* ---- pick who ---- */
+meadow-people { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--target-gap); }
+meadow-people .who {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2);
+  min-height: var(--target); padding: var(--space-3) var(--space-1); border: var(--border-strong) solid transparent; background: var(--paper);
+}
+/* A name breaks at a space or after a hyphen, never inside a word. A tile whose name has a word too long for it
+   takes two places (people.js measures); a word too long even for that ends in "…". */
+meadow-people .who .name { font-size: var(--text-m); font-weight: var(--weight-strong); line-height: 1.15; text-align: center; overflow-wrap: normal; hyphens: manual; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+meadow-people .who.wide { grid-column: span 2; }
+meadow-people .who .mark { position: absolute; top: var(--space-1); right: var(--space-1); display: none; width: var(--chip-s); height: var(--chip-s); border-radius: 50%; background: var(--action); color: var(--on-action); align-items: center; justify-content: center; font-size: calc(var(--chip-s) * .6); }
+meadow-people .who.on { border-color: var(--action); background: var(--paper-raised); color: var(--ink); }
+meadow-people .who.on .mark { display: flex; }
+
+/* ---- tabs ---- */
+/* Tabs that fit are each the same width. A name is never broken onto two lines: a long one makes its own tab wider,
+   and when they can't all fit the row slides sideways (tabs.js keeps the chosen one in view). A name past about
+   thirty letters ends in "…". */
+meadow-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: var(--target-gap); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+meadow-tabs button { min-width: 0; max-width: 16em; padding: 0 var(--space-2); background: var(--soft); border-color: transparent; border-radius: var(--radius-pill); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+meadow-tabs button:focus-visible { outline-offset: calc(var(--focus-ring) * -1); } /* inside the tab: the sliding row would cut a ring outside it */
+
+/* ---- things to tick ---- */
+meadow-checklist .ticks { list-style: none; margin: 0; padding: 0; }
+meadow-checklist .tick-row { display: flex; align-items: stretch; }
+meadow-checklist .tick-row + .tick-row { border-top: var(--border) solid var(--rule); }
+meadow-checklist button { border: 0; border-radius: 0; background: none; text-align: left; padding: var(--space-2) 0; display: flex; align-items: center; gap: var(--space-3); }
+meadow-checklist .tick.wide, meadow-checklist .more { flex: 1; min-width: 0; }
+meadow-checklist .tick:not(.wide) { flex: none; min-width: calc(var(--tick) + var(--space-3)); padding-right: var(--space-3); }
+meadow-checklist .box {
+  flex: none; width: var(--tick); height: var(--tick); border-radius: calc(var(--tick) * .28);
+  border: var(--border-strong) solid var(--edge); background: var(--paper-raised); color: transparent;
+  display: flex; align-items: center; justify-content: center; font-size: calc(var(--tick) * .62);
+  transition: background-color var(--quick) var(--ease), border-color var(--quick) var(--ease);
+}
+meadow-checklist .box .icon { stroke-width: 3; }
+meadow-checklist .done .box { background: var(--action); border-color: var(--action); color: var(--on-action); }
+meadow-checklist .words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+meadow-checklist .text { font-size: var(--text-l); font-weight: var(--weight-strong); line-height: 1.2; overflow-wrap: anywhere; }
+meadow-checklist .done .text { color: var(--ink-quiet); font-weight: 400; }
+meadow-checklist .note { font-size: var(--text-s); font-weight: 400; color: var(--ink-quiet); }
+meadow-checklist .trail { flex: none; font-size: var(--text-s); font-weight: var(--weight-strong); color: var(--star); }
+meadow-checklist .group + .group { margin-top: var(--space-4); }
+meadow-checklist .group.by-who + .group.by-who { margin-top: var(--space-5); }
+meadow-checklist .who-head { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--border) solid var(--rule); }
+meadow-checklist .who-head .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); }
+meadow-checklist .who-head .count { flex: none; font: 400 var(--text-l)/1 var(--font-heading); color: var(--person); }
+meadow-checklist .band { margin-top: var(--space-3); padding-bottom: var(--space-1); border-bottom: var(--border) solid var(--rule); }
+meadow-checklist .who-head + .ticks, meadow-checklist .band + .ticks { margin: 0; }
+
+/* ---- days with their events ---- */
+meadow-agenda .day + .day { margin-top: var(--space-5); }
+meadow-agenda .day-name, meadow-month .month-name {
+  display: flex; align-items: baseline; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: var(--border) solid var(--rule);
+  font: 400 var(--text-l)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); text-transform: none; color: var(--ink-strong);
+}
+meadow-agenda .day-name .date { font: 400 var(--text-s)/1 var(--font-body); letter-spacing: 0; color: var(--ink-quiet); }
+meadow-agenda .events { list-style: none; margin: 0; padding: 0; }
+meadow-agenda li + li { border-top: var(--border) solid var(--rule); }
+meadow-agenda .event { width: 100%; border: 0; border-radius: 0; background: none; text-align: left; padding: var(--space-2) 0; display: flex; align-items: center; gap: var(--space-3); }
+meadow-agenda .hour { flex: none; width: 5.4em; font-size: var(--text-m); font-variant-numeric: tabular-nums; color: var(--ink-quiet); font-weight: var(--weight-strong); }
+meadow-agenda .bar { flex: none; align-self: stretch; width: var(--space-1); border-radius: var(--radius-pill); background: var(--person); }
+meadow-agenda .words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+meadow-agenda .title { font-size: var(--text-l); line-height: 1.2; overflow-wrap: anywhere; }
+meadow-agenda .place { font-size: var(--text-s); font-weight: 400; color: var(--ink-quiet); overflow-wrap: anywhere; }
+meadow-agenda .whose { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+meadow-agenda .whose .more { font-size: var(--text-s); font-weight: var(--weight-strong); color: var(--ink-quiet); }
+[data-layout="phone"] meadow-agenda .hour { width: 4.6em; }
+meadow-agenda .over { color: var(--ink-quiet); }
+meadow-agenda .over .title { font-weight: 400; }
+meadow-agenda .over .bar, meadow-agenda .over .whose { opacity: var(--dim); }
+meadow-agenda .nothing { padding: var(--space-2) 0; color: var(--ink-quiet); }
+
+/* ---- seven days as rows ---- */
+meadow-week .week { list-style: none; margin: 0; padding: 0; }
+meadow-week li + li { border-top: var(--border) solid var(--rule); }
+meadow-week .week-day { width: 100%; border: 0; border-radius: 0; background: none; text-align: left; padding: var(--space-3) 0; display: flex; align-items: center; gap: var(--space-3); }
+meadow-week .when { flex: none; width: 6.2em; display: flex; flex-direction: column; }
+meadow-week .when .name { line-height: 1.2; }
+meadow-week .today .when .name { color: var(--action); }
+meadow-week .when .date, meadow-week .nothing, meadow-week .more { font-size: var(--text-s); font-weight: 400; color: var(--ink-quiet); }
+meadow-week .lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+meadow-week .line { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+meadow-week .dot { flex: none; align-self: center; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--person); }
+meadow-week .hour { flex: none; font-size: var(--text-s); font-weight: 400; color: var(--ink-quiet); font-variant-numeric: tabular-nums; }
+meadow-week .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- a month ---- */
+meadow-month .grid-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--target-gap); margin-top: var(--space-2); }
+meadow-month .dow { text-align: center; font-size: var(--text-s); color: var(--ink-quiet); }
+meadow-month .date {
+  min-width: 0; padding: 0; border: var(--border-strong) solid transparent; border-radius: var(--radius-s); background: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--dot) / 2);
+}
+meadow-month .date .n { line-height: 1; font-variant-numeric: tabular-nums; }
+meadow-month .date.today { border-color: var(--action); }
+meadow-month .date.on { background: var(--action); color: var(--on-action); }
+meadow-month .dots { display: flex; align-items: center; gap: calc(var(--dot) / 3); min-height: var(--dot); }
+meadow-month .dots .count { margin-left: calc(var(--dot) / 3); font-size: var(--text-s); line-height: 1; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; color: var(--ink-quiet); }
+meadow-month .date.on .count { color: var(--on-action); }
+/* A phone's day is about as wide as three dots and "+2": everything sits closer there. */
+[data-layout="phone"] meadow-month .dots { gap: calc(var(--dot) / 6); }
+[data-layout="phone"] meadow-month .dots .count { margin-left: calc(var(--dot) / 6); font-weight: 400; letter-spacing: -.04em; }
+meadow-month .dot { width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--person); }
+meadow-month .date.on .dot { background: var(--on-action); }
+meadow-month .turns { display: flex; gap: var(--target-gap); margin-top: var(--space-3); }
+meadow-month .turns button { flex: 1; padding: 0 var(--space-2); }
+
+/* ---- "2 of 5" as a ring ---- */
+meadow-progress { display: inline-flex; align-items: center; gap: var(--space-3); vertical-align: middle; }
+meadow-progress .ring { position: relative; flex: none; width: var(--ring); height: var(--ring); }
+meadow-progress[size="s"] .ring { width: calc(var(--ring) / 2); height: calc(var(--ring) / 2); }
+meadow-progress svg { display: block; width: 100%; height: 100%; }
+meadow-progress circle { fill: none; stroke-width: 10; }
+meadow-progress .track { stroke: var(--rule); }
+meadow-progress .done { stroke: var(--person, var(--action)); stroke-linecap: round; transition: stroke-dasharray var(--quick) var(--ease); }
+meadow-progress .inside { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+meadow-progress .inside .n { font: 400 calc(var(--ring) * .36)/1 var(--font-heading); color: var(--ink-strong); font-variant-numeric: lining-nums; }
+meadow-progress .inside .of { font-size: var(--text-s); line-height: 1.1; color: var(--ink-quiet); }
+meadow-progress .words { font-weight: var(--weight-strong); }
+
+/* ---- stars ---- */
+meadow-stars { display: flex; flex-direction: column; gap: var(--space-2); }
+meadow-stars .count { display: flex; align-items: baseline; gap: var(--space-2); color: var(--star); }
+meadow-stars .count .icon { align-self: center; font-size: calc(var(--text-display) * .7); }
+meadow-stars .count .n { font: 400 var(--text-display)/1 var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); font-variant-numeric: lining-nums; }
+meadow-stars .count .of { font-size: var(--text-l); color: var(--ink-quiet); }
+meadow-stars .toward { display: flex; flex-direction: column; gap: var(--space-1); }
+meadow-stars .track { display: block; height: var(--bar); border-radius: var(--radius-pill); background: var(--rule); overflow: hidden; }
+meadow-stars .fill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--person, var(--star)); transition: width var(--quick) var(--ease); }
+meadow-stars .what { color: var(--ink-quiet); }
+meadow-stars.enough .what { color: var(--ink); font-weight: var(--weight-strong); }
+
+/* ---- a sheet: rises from the bottom, sinks back ---- */
+meadow-sheet { position: fixed; inset: 0; z-index: 10; display: block; }
+meadow-sheet:not(.shown) { visibility: hidden; pointer-events: none; transition: visibility 0s linear var(--quick); }
+/* The browser's own <dialog> holds the keyboard while the sheet is open. It is drawn even when closed, so the
+   panel can sink after the page behind is usable again; the shade is ours, not the browser's backdrop. */
+meadow-sheet > dialog {
+  position: fixed; inset: 0; display: block; width: auto; height: auto; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: inherit;
+}
+meadow-sheet > dialog::backdrop { background: none; }
+meadow-sheet .shade { position: absolute; inset: 0; background: var(--shade); opacity: 0; transition: opacity var(--quick) var(--ease); }
+meadow-sheet .panel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: var(--sheet-max); overflow: hidden;
+  display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-5) var(--page-side) var(--page-bottom); border-radius: calc(var(--radius) * 2) calc(var(--radius) * 2) 0 0;
+  background: var(--paper-raised); box-shadow: var(--lift);
+  transform: translateY(100%); transition: transform var(--quick) var(--ease);
+}
+meadow-sheet.shown .shade { opacity: 1; }
+meadow-sheet.shown .panel { transform: none; }
+meadow-sheet .panel > .eyebrow { margin-bottom: calc(var(--space-4) * -1 + var(--space-1)); }
+meadow-sheet .panel > .eyebrow, meadow-sheet .panel > h2 { flex: none; }
+meadow-sheet .panel > h2:empty { display: none; }
+meadow-sheet .panel > h2:focus, meadow-sheet .panel > h2:focus-visible { outline: none; } /* it takes the focus for reading out; it is never tabbed to */
+/* The heading and the buttons stay put; a long middle (forty chips) scrolls between them. The middle is a
+   focus ring wider than it looks, so a ring at its edge isn't cut. */
+meadow-sheet .body {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-3);
+  margin: calc(var(--focus-ring) * -2); padding: calc(var(--focus-ring) * 2);
+}
+meadow-sheet .body > * { flex: none; }
+meadow-sheet .actions { flex: none; display: flex; gap: var(--target-gap); }
+meadow-sheet .actions > :last-child { flex: 1; }
+/* A sheet's one button is a plain Cancel or Close on a soft background, unless the page made it the main action. */
+meadow-sheet .actions > button:only-child:not(.primary) { background: var(--soft); border-color: transparent; }
+
+/* ---- a line to type (phone); a quiet line instead (wall) ---- */
+meadow-field label { display: block; margin-bottom: var(--space-1); font-size: var(--text-s); font-weight: var(--weight-strong); color: var(--ink-quiet); }
+meadow-field label:empty { display: none; }
+meadow-field input {
+  width: 100%; min-height: var(--target); padding: 0 var(--space-4); font: inherit; color: var(--ink);
+  border: var(--border) solid var(--edge); border-radius: var(--radius); background: var(--paper-raised);
+}
+meadow-field input::placeholder { color: var(--ink-quiet); opacity: 1; }
+
+/* ---- on the wall: what a phone is for, and the button that shows the code to scan. The one place for its look. ---- */
+meadow-connect { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+meadow-connect .words { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-s); color: var(--ink-quiet); }
+meadow-connect .words .icon { font-size: var(--text-l); }
+meadow-connect button { flex: none; }
+
+/* ---- pick a day, a time, a repeat ---- */
+meadow-day meadow-month { margin-top: var(--space-3); }
+meadow-time, meadow-repeat { display: flex; flex-direction: column; gap: var(--space-3); }
+meadow-time .now { font: 400 var(--text-xl)/1 var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); font-variant-numeric: lining-nums tabular-nums; }
+meadow-time .hours, meadow-time .minutes, meadow-time .halves, meadow-repeat .days { display: grid; gap: var(--target-gap); }
+meadow-time .hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+meadow-time .minutes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+meadow-time .halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+meadow-repeat .days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+meadow-time button, meadow-repeat .days button { padding: 0; min-width: 0; font-variant-numeric: tabular-nums; }
+meadow-repeat .days button { font-size: var(--text-s); }
+meadow-repeat .said { color: var(--ink-quiet); }
+
+/* ---- the eight colors ---- */
+meadow-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--target-gap); }
+meadow-swatches .swatch { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1); border: var(--border-strong) solid transparent; }
+meadow-swatches .blob { display: flex; align-items: center; justify-content: center; width: var(--chip-m); height: var(--chip-m); border-radius: 50%; background: var(--person); color: var(--on-person); font: var(--weight-label) calc(var(--chip-m) * .46)/1 var(--font-body); }
+meadow-swatches .label { font-size: var(--text-s); font-weight: 400; color: var(--ink-quiet); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+meadow-swatches .swatch.on { border-color: var(--action); background: var(--paper-raised); color: var(--ink); }
+meadow-swatches .swatch.on .label { color: var(--ink); font-weight: var(--weight-strong); }
+
+/* ---- an empty screen ---- */
+meadow-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-3); padding: var(--space-5) 0; }
+meadow-empty .art { display: flex; align-items: center; justify-content: center; width: var(--chip-l); height: var(--chip-l); border-radius: 50%; background: var(--soft); color: var(--ink-label); font-size: calc(var(--chip-l) * .5); }
+meadow-empty p { max-width: 24em; text-wrap: balance; }
+meadow-empty button { margin-top: var(--space-3); min-width: 60%; }
+meadow-empty meadow-connect { display: contents; } /* its button sits in the empty screen's own column, under the main one */
+meadow-empty .primary + meadow-connect button { margin-top: 0; }
+
+/* ---- a quiet line about the state of things ---- */
+meadow-notice { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-s); color: var(--ink-quiet); }
+meadow-notice .icon { margin-top: .2em; }
+meadow-notice[data-tone="good"] { color: var(--ink); }
+meadow-notice[data-tone="wrong"] { color: var(--warn); padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--soft); }
+
+/* ---- a code to scan ---- */
+meadow-qr { width: var(--qr); max-width: 100%; aspect-ratio: 1; border-radius: var(--radius-s); overflow: hidden; background: var(--qr-light); }
+meadow-qr svg { display: block; width: 100%; height: 100%; }
+meadow-qr .light { fill: var(--qr-light); } /* dark squares on light at every hour, night too: what a camera reads */
+meadow-qr .dark { fill: var(--qr-dark); }
+
+/* ---- the PIN pad ---- */
+meadow-pin { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
+meadow-pin h2 { text-align: center; }
+meadow-pin .dots { display: flex; gap: var(--space-3); }
+meadow-pin .dot { width: var(--space-3); height: var(--space-3); border-radius: 50%; border: var(--border-strong) solid var(--ink); }
+meadow-pin .dot.full { background: var(--ink); }
+meadow-pin .error { margin: 0; text-align: center; }
+meadow-pin .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--target-gap); width: 100%; max-width: 22em; }
+meadow-pin .key { min-height: calc(var(--target) * 1.3); padding: 0; background: var(--paper-raised); font: 400 var(--text-xl)/1 var(--font-heading); font-variant-numeric: lining-nums; }
+meadow-pin .key.word { background: none; border-color: transparent; font: var(--weight-strong) var(--text-s)/1 var(--font-body); color: var(--ink-quiet); }

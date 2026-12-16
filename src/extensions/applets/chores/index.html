@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chores</title>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="chores.css">
+</head>
+<body class="screen">
+  <header>
+    <div class="spread">
+      <div>
+        <p class="eyebrow">Chores</p>
+        <h2 id="heading">Today</h2>
+      </div>
+      <meadow-progress id="ring" size="s" hidden></meadow-progress>
+    </div>
+  </header>
+  <nav id="nav" hidden><meadow-tabs id="tabs"></meadow-tabs></nav>
+  <main id="main"></main>
+  <footer class="foot" id="foot" hidden><button type="button" class="primary" id="add">Add chore</button></footer>
+
+  <meadow-sheet id="who-sheet" heading="Who did it?">
+    <meadow-people id="who-pick"></meadow-people>
+    <button type="button" slot="actions" id="who-cancel" data-close>Cancel</button>
+    <button type="button" slot="actions" class="soft" id="who-skip" data-close>Skip</button>
+  </meadow-sheet>
+
+  <meadow-sheet id="edit" heading="Add a chore">
+    <div class="stack loose form">
+      <section class="stack">
+        <meadow-field id="f-title" label="What" placeholder="Feed the cat" maxlength="80"></meadow-field>
+        <div class="chips" id="f-common"></div>
+      </section>
+      <section class="stack">
+        <h3>Who</h3>
+        <meadow-people id="f-who" none-label="Anyone"></meadow-people>
+      </section>
+      <section class="stack">
+        <h3>When</h3>
+        <meadow-repeat id="f-repeat"></meadow-repeat>
+        <div class="stack" id="f-once" hidden>
+          <p class="quiet">Just once, on</p>
+          <meadow-day id="f-day"></meadow-day>
+        </div>
+      </section>
+      <section class="stack">
+        <h3>Time of day</h3>
+        <div class="chips" id="f-band"></div>
+      </section>
+      <section class="stack">
+        <h3>Stars</h3>
+        <div class="chips" id="f-stars"></div>
+      </section>
+      <div class="row" id="f-more" hidden>
+        <button type="button" class="soft" id="f-pause">Pause</button>
+        <button type="button" class="soft" id="f-remove">Remove</button>
+      </div>
+      <p class="error" id="f-error" role="alert"></p>
+    </div>
+    <button type="button" slot="actions" data-close>Cancel</button>
+    <button type="button" slot="actions" class="primary" id="f-save">Add</button>
+  </meadow-sheet>
+
+  <script src="/shell/applet-client.js"></script>
+  <script type="module" src="/kit/kit.js"></script>
+  <script type="module" src="applet.js"></script>
+</body>
+</html>

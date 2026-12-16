@@ -1,0 +1,16 @@
+{
+  "id": "stars",
+  "version": 1,
+  "name": "Stars",
+  "entry": "index.html",
+  "phone": true,
+  "reads": ["people", "chores.done", "chores.earned"],
+  "records": {
+    "reward": { "title": "text", "cost": "number", "who": "person?" },
+    "spent": { "reward": "ref:reward", "title": "text", "who": "person", "stars": "number", "on": "date" },
+    "gift": { "who": "person", "stars": "number", "why": "text?", "on": "date" }
+  },
+  "grownUps": ["reward", "spent", "gift"],
+  "cards": ["enough"],
+  "launcher": { "label": "Stars", "order": 6, "hint": "Stars earned, and what they're saving for" }
+}

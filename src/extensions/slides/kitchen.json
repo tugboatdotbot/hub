@@ -1,0 +1,1 @@
+{ "id": "kitchen", "version": 1, "name": "Kitchen", "scene": "meadow", "cards": [ { "card": "recipe", "required": true }, { "card": "timers", "required": false } ] }

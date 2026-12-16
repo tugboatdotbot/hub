@@ -1,0 +1,28 @@
+Tugboat Hub for Android
+Tugboat Hub contributors developed the household software and artwork.
+The original Android code and launcher icon use the Apache License 2.0.
+See Apache-2.0.txt in these assets. The license grants no endorsement.
+
+The following offline components use the Apache License 2.0.
+
+Vosk Android 0.3.75 and vosk-model-small-en-us-0.15
+Copyright Alpha Cephei Inc. and contributors
+https://github.com/alphacep/vosk-api
+https://alphacephei.com/vosk/models
+
+Java Native Access 5.18.1 (Apache 2.0 option)
+Copyright Timothy Wall and JNA contributors
+https://github.com/java-native-access/jna
+
+ZXing core 3.5.4
+Copyright ZXing authors
+https://github.com/zxing/zxing
+
+The dependency archives are verified before packaging. Hub packages their Java classes as Android bytecode, includes the arm64 and x86_64 native libraries, and extracts the bundled English model locally.
+
+The tablet home also includes Node.js 24.24.0, copyright Node.js contributors.
+Android builds for arm64 and x64 from sigmaSd/node-android
+https://github.com/sigmaSd/node-android/releases/tag/v24.24.0
+The complete Node.js license and bundled third-party notices are in
+assets/node-arm64-LICENSE.txt and assets/node-x64-LICENSE.txt inside the APK.
+The matching BUILD-INFO files identify the toolchain and patches.

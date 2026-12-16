@@ -1,0 +1,99 @@
+/* Meals: layout only, from the kit's tokens. */
+
+.week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* A day: its name on the left, its dinner on the right, one button. */
+.week .day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--target);
+  text-align: left;
+  font-size: var(--text-l);
+}
+.week .day .when {
+  flex: none;
+  color: var(--ink-label);
+}
+.week .day .what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-strong);
+}
+.week .day .what.none {
+  color: var(--ink-quiet);
+}
+
+/* Tonight: the first day, large. */
+.week .day.tonight {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.week .day.tonight .when {
+  font-size: var(--text-m);
+}
+.week .day.tonight .what {
+  max-width: 100%;
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+}
+
+#entry { display: flex; align-items: flex-end; gap: var(--target-gap); }
+#entry meadow-field { flex: 1; min-width: 0; }
+.meals button { max-width: 100%; overflow-wrap: anywhere; }
+[data-layout="wall"] #meal-submit { display: none; }
+/* In landscape give tonight a full row and pair the six following days. */
+@media (min-width: 46em) {
+  [data-layout="phone"] .week { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-2); }
+  [data-layout="phone"] .week > :first-child { grid-column: 1 / -1; }
+}
+
+/* Leave room for a keyboard and for both actions on a short wall. */
+@media (max-height: 22em) {
+  [data-layout="phone"] .screen { gap: var(--space-1); padding-block: var(--space-2); }
+  [data-layout="phone"] header > :is(.eyebrow, #sub) { display: none; }
+  [data-layout="phone"] header h1 { font-size: var(--text-l); }
+  [data-layout="phone"] meadow-sheet .panel { max-height: 100%; gap: var(--space-2); padding-block: var(--space-2); }
+  [data-layout="phone"] meadow-sheet .panel > .eyebrow { margin-bottom: 0; }
+  [data-layout="phone"] meadow-sheet .panel > h2 { font-size: var(--text-l); }
+  /* The day and field label still identify this sheet. Keep its accessible name. */
+  [data-layout="phone"] #pick .panel > h2 { display: none; }
+}
+
+.field-home:empty {
+  display: none;
+}
+
+/* The meals list: rename one (a phone) or take one off. A long name ends in "…"; the buttons stay on one line. */
+.meal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.meal-list .meal-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-l);
+}
+.meal-list li > .row {
+  flex: none;
+  flex-wrap: nowrap;
+}

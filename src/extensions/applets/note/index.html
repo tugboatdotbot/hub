@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leave a note</title>
+  <link rel="stylesheet" href="/shell/applet.css">
+  <style>
+    /* The page is as tall as its panel: the sheet on top, the choices in the middle (they scroll if a big
+       household needs the room), Post note at the bottom. The wall's own back button is the way out. */
+    body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    /* The sheet keeps its 4:3 shape, so a drawing looks the same on the card; it gives way first when room is short. */
+    .sheet { position: relative; flex: 0 1000 726px; min-height: 420px; aspect-ratio: 4 / 3; align-self: center; max-width: 100%;
+             border-radius: 26px; overflow: hidden; touch-action: none;
+             background: repeating-linear-gradient(#faf3dd 0 62px, #eadfbf 62px 64px); box-shadow: inset 0 0 0 2px #e4d8b6; }
+    .sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+    .hint { position: absolute; inset: 0; display: grid; place-content: center; pointer-events: none;
+            font: italic 400 44px Georgia, serif; color: #b6a883; }
+    .tools { flex: none; margin: 20px 0 28px; }
+    .choices { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .typed { display: flex; align-items: center; gap: 16px; margin: 0 0 28px; padding: 14px 14px 14px 30px; border-radius: 20px;
+             background: var(--card-note); color: var(--card-pen); font: 400 44px/1.15 Georgia, serif; } /* a note's paper and pen, as on its card */
+    .typed span { flex: 1; }
+    .typed button { font: var(--weight-strong) 26px var(--font-body); }
+    section { margin-bottom: 28px; }
+    section:last-child { margin-bottom: 0; }
+    section h3 { margin-bottom: 14px; }
+    .end { flex: none; margin-top: auto; padding-top: 24px; }
+    .end .primary { width: 100%; font-size: 34px; min-height: 110px; }
+    .error:empty { display: none; }
+    .error { margin: 0 0 12px; }
+  </style>
+  <link rel="stylesheet" href="note.css">
+</head>
+<body>
+  <div class="composer" id="composer">
+    <div class="drawing">
+      <div class="sheet" id="sheet">
+        <canvas id="pad" aria-label="Drawing area"></canvas>
+        <div class="hint" id="hint">Write or draw with a finger</div>
+      </div>
+      <div class="row tools">
+        <button id="undo" class="soft" type="button">Undo</button>
+        <button id="clear" class="soft" type="button">Clear</button>
+      </div>
+    </div>
+    <div class="choices">
+      <div id="custom" hidden>
+        <div class="spread">
+          <label for="message">Household note</label>
+          <span id="remaining" class="small quiet"></span>
+        </div>
+        <textarea id="message" maxlength="240" rows="3" placeholder="Back by six. Dinner is in the fridge." aria-describedby="audience"></textarea>
+        <p id="audience" class="small quiet">Visible here and on screens with access to notes.</p>
+      </div>
+      <div class="typed" id="typed" hidden><span id="typed-text"></span><button id="untype" type="button">Remove</button></div>
+      <section>
+        <h3 id="ready-title">Or pick a ready-made note</h3>
+        <div class="chips" id="ready" role="group" aria-labelledby="ready-title"></div>
+      </section>
+      <section id="from-box">
+        <h3 id="from-title">From</h3>
+        <div class="chips" id="from" role="group" aria-labelledby="from-title"></div>
+      </section>
+    </div>
+  </div>
+  <div class="end">
+    <p class="error" role="alert" id="error"></p>
+    <button id="post" class="primary" type="button" disabled>Post note</button>
+  </div>
+  <script src="/shell/applet-client.js"></script>
+  <script src="applet.js"></script>
+</body>
+</html>

@@ -1,0 +1,195 @@
+import {test, type TestContext} from "node:test";
+import assert from "node:assert/strict";
+import {fileURLToPath} from "node:url";
+import {loadRegistry} from "../src/core/registry.ts";
+import {Wall} from "../src/core/wall.ts";
+import {WALL,type Asker} from "../src/core/lock.ts";
+import {Pairing} from "../src/core/phone.ts";
+import {openDatabase} from "../src/core/db.ts";
+import {hubRequest} from "../src/core/hub.ts";
+import {offlinePreview} from "../src/core/studio.ts";
+import {identity} from "../src/core/blueprint.ts";
+
+const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
+const idea={text:"Create a packing checklist with keys, wallet and phone",requestId:"tablet-widget-01"};
+function home(t:TestContext){
+  const db=openDatabase(":memory:");
+  t.after(()=>db.close());
+  const wall=new Wall(db,registry,{tickMs:30000,test:false,weather:false});
+  const pairing=wall.phone=new Pairing(db,8481);
+  function pair(){
+    const out=pairing.pair(pairing.code,Date.now());
+    if("error" in out)throw Error(out.error);
+    return {phone:true,device:pairing.device(out.key)!.id,person:null};
+  }
+  const screen=pair(),other=pair(),device=screen.device;
+  const call=(from:Asker,action:string,p={})=>hubRequest(wall,from,action,p) as any;
+  async function install(text:string){
+    const entry=offlinePreview(text);
+    const id=identity(entry.recipe);
+    await wall.library.request("install",{id,...entry});
+    return {id,device,edit:wall.library.data.installs[id].edit};
+  }
+  return {wall,screen,other,device,call,install};
+}
+
+test("spoken idea stays local and editable until a permitted screen explicitly sends it",t=>{
+  const {wall,screen,other,device,call}=home(t);
+  assert.throws(()=>call(screen,"suggestWidget",idea),{status:403});
+  call(WALL,"allowKitchen",{device});
+  assert.equal(call(screen,"conversation",idea).kind,"review");
+  const result=call(screen,"command",idea);
+  assert.deepEqual(result.preview.items,["keys","wallet","phone"]);
+  assert.equal(call(screen,"command",{text:"Build a spaceship widget"}).preview,undefined);
+  assert.equal(call(WALL,"home").ideaCount,0);
+  assert.throws(()=>call(screen,"suggestWidget",{...idea,text:"Create an app for https://private.invalid"}),/private/);
+  assert.throws(()=>call(screen,"suggestWidget",{...idea,text:"Add keys to my shopping list"}),/widget/);
+  call(screen,"suggestWidget",idea);
+  call(screen,"suggestWidget",idea);
+  assert.throws(()=>call(screen,"suggestWidget",{...idea,text:"Make an app for pets"}),{status:409});
+  assert.equal(call(WALL,"home").ideaCount,1);
+  for(const who of [screen,other]){
+    const page=call(who,"home");
+    assert.equal(page.ideaCount,undefined);
+    assert.doesNotMatch(JSON.stringify(page),/wallet/);
+    assert.throws(()=>call(who,"widgetIdeas"),{status:403});
+    assert.throws(()=>call(who,"dismissIdea"),{status:403});
+  }
+  const [item]=call(WALL,"widgetIdeas");
+  assert.equal(item.text,idea.text);
+  assert.equal(item.screen,device.slice(-5));
+  assert.deepEqual(call(WALL,"dismissIdea",{id:item.id}),[]);
+  call(screen,"suggestWidget",idea);
+  wall.lock.setPin(WALL,[],"1234");
+  assert.throws(()=>call(WALL,"widgetIdeas"),{status:403});
+  wall.lock.unlock(WALL,"1234",Date.now());
+  call(WALL,"stopKitchen",{device});
+  assert.deepEqual(call(WALL,"widgetIdeas"),[]);
+  assert.deepEqual(call(WALL,"home").widgets,[]);
+});
+test("the private inbox expires and limits submissions per screen",t=>{
+  const {screen,device,call}=home(t);
+  call(WALL,"allowKitchen",{device});
+  for(let i=0;i<4;i++)call(screen,"suggestWidget",{...idea,requestId:"some-display-idea-"+i});
+  assert.throws(()=>call(screen,"suggestWidget",idea),{status:409});
+  assert.equal(call(WALL,"widgetIdeas").length,4);
+  const later=Date.now()+3600001;
+  t.mock.method(Date,"now",()=>later);
+  assert.deepEqual(call(WALL,"widgetIdeas"),[]);
+  call(screen,"suggestWidget",idea);
+  assert.equal(call(WALL,"widgetIdeas").length,1);
+  call(WALL,"unlinkScreen",{device});
+  assert.deepEqual(call(WALL,"widgetIdeas"),[]);
+});
+test("permission binds one widget edition to one screen and rechecks stale taps",async t=>{
+  const {wall,screen,other,device,call,install}=home(t);
+  const grant=await install(idea.text);
+  const secret=await install("Create a calendar widget");
+  const list=()=>call(screen,"home").widgets;
+  const [first]=call(WALL,"home").widgets;
+  const tap={id:first.id,op:"toggle",index:1,revision:first.revision,day:first.day};
+  assert.deepEqual(list(),[]);
+  assert.throws(()=>call(screen,"widgetTap",tap),{status:403});
+  assert.throws(()=>call(screen,"showWidget",grant),{status:403});
+  assert.throws(()=>call(WALL,"showWidget",secret),{status:409});
+  assert.throws(()=>call(WALL,"showWidget",{...grant,edit:"other"}),{status:409});
+  call(WALL,"showWidget",grant);
+  assert.deepEqual(list(),[first]);
+  assert.equal(list()[0].edit,undefined);
+  assert.equal(call(screen,"home").display,false);
+  assert.deepEqual(call(other,"home").widgets,[]);
+  assert.throws(()=>call(other,"widgetTap",tap),{status:403});
+  call(screen,"widgetTap",tap);
+  assert.equal(call(WALL,"home").widgets[0].tasks[1].done,true);
+  assert.throws(()=>call(screen,"widgetTap",tap),{status:409});
+  call(WALL,"hideWidget",grant);
+  assert.deepEqual(list(),[]);
+  assert.throws(()=>call(screen,"widgetTap",tap),{status:403});
+  call(WALL,"showWidget",grant);
+  await wall.library.request("remove",{id:grant.id,expected:grant.edit});
+  const next=await install(idea.text);
+  assert.deepEqual(list(),[]);
+  assert.throws(()=>call(WALL,"showWidget",grant),{status:409});
+  call(WALL,"showWidget",next);
+  assert.equal(list().length,1);
+  wall.household.reconcile([], [{id:device,person:"someone",pairedAt:Date.now()}]);
+  assert.deepEqual(list(),[]);
+});
+
+const make={...idea,widgetBuilder:true};
+test("the tablet installs just its last reviewed edition and retries safely",t=>{
+  const {wall,screen,other,device,call}=home(t);
+  assert.throws(()=>call(screen,"voiceShortcut",make),{status:403});
+  call(WALL,"allowKitchen",{device});
+  call(WALL,"allowKitchen",{device:other.device});
+  const a=call(screen,"conversation",make);
+  assert.equal(a.kind,"widgetDraft");
+  assert.deepEqual(a.items,["keys","wallet","phone"]);
+  assert.throws(()=>call(screen,"installWidget",a),{status:400});
+  assert.throws(()=>call(other,"installWidget",{...a,confirmed:true}),{status:409});
+  assert.throws(()=>call(screen,"changeWidget",{...a,title:"https://private.invalid"}),/private/);
+  assert.throws(()=>call(screen,"changeWidget",{...a,items:[]}),/ten/);
+  const b=call(screen,"changeWidget",{...a,title:"Trip",items:["ticket","bag"]});
+  assert.notEqual(b.token,a.token);
+  assert.throws(()=>call(screen,"installWidget",{...a,confirmed:true}),{status:409});
+  assert.deepEqual(wall.library.data.installs,{});
+  const yes={token:b.token,confirmed:true,recipe:{tool:"windows"},title:"Invisible",feeds:["calendar"]};
+  const added=call(screen,"installWidget",yes);
+  assert.deepEqual(call(screen,"installWidget",yes),added);
+  const [card]=call(screen,"home").widgets;
+  assert.equal(card.title,"Trip");
+  assert.equal(card.id,added.id);
+  assert.deepEqual(card.tasks.map((x:any)=>x.text),["ticket","bag"]);
+  assert.equal(call(WALL,"home").widgets.length,1);
+  assert.deepEqual(call(other,"home").widgets,[]);
+  assert.deepEqual(wall.library.data.queue,{});
+  assert.equal(call(WALL,"home").ideaCount,0);
+  call(WALL,"hideWidget",{id:card.id,device,edit:wall.library.data.installs[card.id].edit});
+  assert.throws(()=>call(screen,"installWidget",yes),{status:409});
+  assert.deepEqual(call(screen,"home").widgets,[]);
+});
+test("PIN approval only authorizes one preview, with no settings session",t=>{
+  const {wall,screen,device,call}=home(t);
+  call(WALL,"allowKitchen",{device});
+  wall.lock.setPin(WALL,wall.settings.people,"2389");
+  const a=call(screen,"voiceShortcut",{widgetBuilder:true,text:"Build a widget that counts cups of coffee"});
+  const yes={token:a.token,confirmed:true};
+  assert.throws(()=>call(screen,"installWidget",yes),{code:"pin"});
+  assert.throws(()=>call(screen,"installWidget",{...yes,pin:"1234"}),{code:"wrong"});
+  assert.equal(call(screen,"installWidget",{...yes,pin:"2389"}).kind,"widgetInstalled");
+  assert.equal(wall.lock.may(screen,wall.settings.people,Date.now()),"pin");
+  assert.equal(call(screen,"home").widgets[0].tool,"count");
+  const b=call(screen,"command",make);
+  wall.lock.unlock(WALL,"2389",Date.now());
+  call(WALL,"stopKitchen",{device});
+  assert.throws(()=>call(screen,"installWidget",{...b,confirmed:true,pin:"2389"}),{status:403});
+  call(WALL,"allowKitchen",{device});
+  assert.throws(()=>call(screen,"installWidget",{...b,confirmed:true,pin:"2389"}),{status:409});
+});
+test("standalone uses the same private previews and keeps the regular catalog separate",t=>{
+  const {wall,call}=home(t);
+  assert.throws(()=>call(WALL,"voiceShortcut",{...make,text:"Build a widget to turn the lights off"}),/devices/);
+  const a=call(WALL,"voiceShortcut",{...make,text:"Make a gardening widget"});
+  assert.equal(a.kind,"widgetDraft");
+  assert.deepEqual(a.feeds,[]);
+  call(WALL,"changeWidget",{token:a.token,discard:true});
+  assert.throws(()=>call(WALL,"installWidget",{token:a.token,confirmed:true}),{status:409});
+  const b=call(WALL,"command",make);
+  call(WALL,"installWidget",{token:b.token,confirmed:true});
+  const c=call(WALL,"command",make);
+  assert.throws(()=>call(WALL,"installWidget",{token:c.token,confirmed:true}),/Already/);
+  assert.equal(Object.keys(wall.library.data.installs).length,1);
+});
+
+test("a spoken shortcut cannot imply a private calendar grant or a live feed in an offline home",t=>{
+  const {screen,device,call}=home(t);
+  call(WALL,"allowKitchen",{device});
+  const travel=call(screen,"voiceShortcut",{...make,text:"Make a packing checklist"});
+  assert.equal(travel.tool,"check");
+  assert.deepEqual(travel.feeds,[]);
+  const count=call(WALL,"voiceShortcut",{...make,text:"Building widget that counts cups of coffee"});
+  assert.equal(count.tool,"count");
+  assert.equal(count.title,"Cups of coffee");
+  assert.throws(()=>call(WALL,"command",{...make,text:"Make a forecast widget"}),/offline home/);
+  assert.throws(()=>call(screen,"command",{...make,text:"Make a lights widget"}),/private feeds/);
+});

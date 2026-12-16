@@ -1,0 +1,8 @@
+{
+  "id": "meadow",
+  "version": 1,
+  "name": "The meadow",
+  "entry": "/scene/meadow/meadow2.html",
+  "budget": true,
+  "trusted": true
+}

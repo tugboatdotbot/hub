@@ -1,0 +1,365 @@
+/* Meadow's look, in one place. Every color, size, space and shape the kit and the wall's own
+   frame use is named here, and nothing else in src/kit/, src/shell/shell.css or places.css writes a color or a pixel
+   size. Change a value and open /kit/gallery.html (or the wall) to see it everywhere at once.
+
+   Two layouts. The values under :root are the wall's (1080 wide, read from 3 meters, touched with a finger).
+   The block under [data-layout="phone"] is the phone's (held, read at arm's length, typed on). kit.js sets
+   data-layout on the page.
+
+   These are Meadow's own colors and type. A household may choose its own in Settings ("Colors and type"): the
+   brain then serves /kit/theme.css, read after this file, which sets the colors, the people and the two fonts
+   from src/shared/theme.js. Sizes, spaces and shapes are always this file's. */
+
+:root {
+  /* Paper and ink */
+  --paper: #f7f5ee;          /* the page */
+  --paper-raised: #fffdf7;   /* sheets, boxes to tick, fields */
+  --ink: #263b30;            /* text */
+  --ink-strong: #1d3126;     /* headings */
+  --ink-quiet: #56665b;      /* second-rank text; ticked things */
+  --ink-label: #4f6b56;      /* small capital labels */
+  --rule: #d8d8cb;           /* lines between rows */
+  --edge: #c9cbbd;           /* outlines of buttons and boxes */
+  --shade: rgb(29 49 38 / .45);          /* what dims the screen behind a sheet */
+  --lift: 0 -12px 48px rgb(29 49 38 / .18); /* a sheet's shadow */
+
+  /* Action */
+  --action: #2d503c;         /* the one main action, and anything "on" */
+  --on-action: #fffdf1;
+  --soft: #e8eadd;           /* quiet buttons and chips */
+  --focus: #d07a3a;          /* the ring around what a keyboard has reached */
+  --warn: #9a3a10;           /* only for something wrong */
+  --star: #7a6210;           /* stars */
+
+  /* People: eight hues told apart at a glance. Each reads as text on paper and carries --on-person-n as text.
+     --person-0 is someone who has left the household, or nobody. */
+  --person-0: #56665b;  --on-person-0: #fffdf7;
+  --person-1: #2a6592;  --on-person-1: #fffdf7;  /* blue */
+  --person-2: #9f4a17;  --on-person-2: #fffdf7;  /* rust */
+  --person-3: #29724a;  --on-person-3: #fffdf7;  /* green */
+  --person-4: #84467a;  --on-person-4: #fffdf7;  /* plum */
+  --person-5: #7a6210;  --on-person-5: #fffdf7;  /* ochre */
+  --person-6: #1f6f73;  --on-person-6: #fffdf7;  /* teal */
+  --person-7: #b03a4e;  --on-person-7: #fffdf7;  /* rose */
+  --person-8: #4b55a0;  --on-person-8: #fffdf7;  /* indigo */
+  --person-tint: 14%;        /* how much of a person's color is in their soft background */
+
+  /* Type */
+  --font-heading: Georgia, "DM Serif Text", serif;
+  --font-body: "Segoe UI", "DM Sans", system-ui, sans-serif;
+  --text-s: 26px;
+  --text-m: 30px;
+  --text-l: 40px;
+  --text-xl: 60px;
+  --text-display: 96px;
+  --line: 1.4;               /* body lines */
+  --line-tight: 1.06;        /* headings */
+  --track-heading: -.035em;
+  --track-label: .14em;
+  --weight-strong: 600;
+  --weight-label: 700;
+
+  /* Space */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 36px;
+  --space-5: 56px;
+  --space-6: 80px;
+  --page-top: 40px;          /* an applet page's own margins */
+  --page-side: 56px;
+  --page-bottom: 56px;
+
+  /* Shape */
+  --radius: 22px;
+  --radius-s: 12px;
+  --radius-pill: 999px;
+  --target: 92px;            /* the smallest thing to touch */
+  --target-gap: 16px;        /* the least room between two things to touch */
+  --border: 2px;
+  --border-strong: 3px;
+  --focus-ring: 4px;
+  --tick: 70px;              /* the box to tick */
+  --chip-s: 44px;            /* a person's circle: in a line of text, in a row, heading a group */
+  --chip-m: 84px;
+  --chip-l: 128px;
+  --dot: 16px;               /* a colored dot on a month day */
+  --ring: 168px;             /* the progress ring */
+  --bar: 18px;               /* the stars bar */
+  --qr: 420px;               /* the code a phone scans */
+  --qr-light: #fffdf7;       /* its paper and quiet edge, and its squares: never given night values, so the code is */
+  --qr-dark: #1d3126;        /* a pale tile with dark squares at every hour (many phone cameras can't read it inverted) */
+  --sheet-max: 66%;          /* a sheet never rises past the lower two thirds */
+  --reach: 640px;            /* one third down a 1920 wall: everything to tap sits below this */
+  --panel-top: 150px;        /* how far down the wall an applet's panel starts, under the strip of painting */
+
+  /* Motion. Nothing bounces. */
+  --quick: 160ms;
+  --night-fade: 1.5s;        /* the panels turning to their night colors at dusk, and back at first light */
+  --ease: cubic-bezier(.2, .7, .3, 1);
+  --dim: .45;                /* how faint a thing that can't be used is */
+
+  /* Cards on the painting. The sizes they have always had. */
+  --card-accent: #2d503c;
+  --card-ink-quiet: #4a5b50;
+  --card-ink-faint: #7b857c;
+  --card-rule: #e2e1d4;
+  --card-note: #faf3dd;
+  --card-note-line: #eadfbf;
+  --card-pen: #22372b;
+  --card-bar: #9db6c9;
+  --card-bar-wet: #3d6a8a;
+  --card-eyebrow: 22px;
+  --card-title: 64px;
+  --card-title-large: 76px;
+  --card-detail: 31px;
+  --card-small: 24px;
+  --card-tiny: 20px;
+  --card-big: 120px;
+  --card-row: 36px;
+  --card-row-right: 60px;
+  --card-who: 20px;          /* the dot of a person's color that starts a row */
+  --card-button: 80px;
+  --card-button-radius: 20px;
+  --card-bars: 96px;
+  --card-drawing-max: 520px;
+  --card-note-rule: 62px;
+  --card-note-rule-end: 64px;
+
+  /* The solid end of a fade-out mask ("more below"). A mask has no color to see; only its opacity counts. */
+  --mask: #000;
+
+  /* The wall's own frame (src/shell/shell.css and places.css): what sits on the painting (the clock, the cards,
+     the line under them, the pinned note, alerts, Undo), Today's dock, the one back button, the bar under an open
+     applet, and Connect a phone. Always laid out on the wall's 1080 x 1920 stage. The values it has always had. */
+  --wall-width: 1080px;
+  --wall-height: 1920px;
+  --wall-behind: #0b120d;    /* around the stage, where a screen isn't 9:16; also a tablet's bars (src/shell/wall.webmanifest, homeScreen() in src/core/phone-server.ts) */
+  --wall-ground: radial-gradient(120% 70% at 50% 100%, #2c3b24, #101912 70%); /* under the painting while it loads */
+  --wall-text: 28px;         /* the frame's own body text */
+  --wall-small: 22px;        /* the pinned note's "by" line, the status pill */
+  --wall-side: 52px;         /* the frame's left and right margin */
+  --wall-edge: 40px;         /* alerts and Connect a phone sit this far in */
+  --wall-low: 44px;          /* the back button and the why line sit this far up */
+  --wall-bar: 164px;         /* the band along the bottom: the bar under an applet; cards and the dock end above it */
+  --wall-gap: 22px;          /* between cards on the painting */
+  --wall-panel-radius: 40px; /* an open applet's panel, Connect a phone */
+  --on-painting: #fffaf0;    /* the clock and words over the painting */
+  --on-painting-soft: #e9e6da; /* quieter words over the dimmed painting */
+  --on-glass: #f2efe4;       /* words on dark glass (Undo, the status pill) */
+  --glass: rgb(14 24 17 / .8);         /* the Undo bar */
+  --glass-quiet: rgb(14 24 17 / .6);   /* the status pill */
+  --glass-dim: rgb(20 30 22 / .45);    /* Not now */
+  --glass-dim-edge: rgb(255 250 240 / .4);
+  --glass-light: rgb(247 245 238 / .16);   /* Today's applet buttons */
+  --glass-light-edge: rgb(255 250 240 / .42);
+  --glass-faint: rgb(247 245 238 / .06);   /* Today's quiet buttons */
+  --glass-faint-edge: rgb(255 250 240 / .2);
+  --clock-left: 64px;
+  --clock-text: 112px;
+  --clock-shadow: 0 2px 18px rgb(10 20 12 / .55), 0 1px 3px rgb(10 20 12 / .4);
+  --why-shadow: 0 1px 8px rgb(8 14 10 / .8), 0 0 2px rgb(8 14 10 / .6);
+  --pill-side: 32px;         /* Not now, All of today, Today's applet buttons */
+  --pill-side-quiet: 26px;
+  --pill-radius: 24px;
+  --frame-card-pad: 34px 44px 38px 52px; /* a card on the painting */
+  --frame-card-radius: 30px;
+  --frame-card-stripe: 9px;  /* the color down a card's left edge */
+  --frame-card-shadow: 0 18px 50px rgb(8 18 10 / .34), 0 2px 6px rgb(8 18 10 / .2);
+  --frame-card-go: 84px;     /* room on a card's right for its arrow */
+  --frame-card-half-title: 52px; /* a card's title when two share a line */
+  --missing-ink: #e9ecdf;    /* "the painting is missing" */
+  --missing-quiet: #b9c2b0;
+  --missing-text: 48px;
+  --missing-room: 120px;
+  --pin-right: 60px;         /* the pinned note */
+  --pin-top: 64px;
+  --pin-top-status: 136px;   /* under the status pill */
+  --pin-width: 264px;
+  --pin-radius: 18px;
+  --pin-shadow: 0 16px 40px rgb(8 18 10 / .34), 0 2px 6px rgb(8 18 10 / .2);
+  --pin-text: 34px;
+  --pin-rule: 34px;          /* the lines on its paper */
+  --pin-rule-end: 35px;
+  --pin-tack: 22px;
+  --pin-tack-light: #6f9a7d;
+  --pin-tack-shadow: 0 3px 6px rgb(8 18 10 / .4);
+  --pin-badge: 50px;         /* "+2" */
+  --pin-badge-shadow: 0 4px 10px rgb(8 18 10 / .35);
+  --alert-paper: #fff7e6;
+  --alert-edge: #c0602a;
+  --alert-line: 5px;
+  --alert-radius: 34px;
+  --alert-pad: 30px 34px 30px 46px;
+  --alert-gap: 28px;
+  --alert-ink: #6e2709;
+  --alert-quiet: #8a5a40;
+  --alert-title: 62px;
+  --alert-action: #87360e;
+  --on-alert-action: #fff;
+  --alert-button: 112px;
+  --alert-button-side: 48px;
+  --alert-button-radius: 26px;
+  --alert-button-text: 36px;
+  --alert-shadow: 0 24px 70px rgb(70 25 0 / .5);
+  --alert-glow: 0 24px 80px rgb(200 90 20 / .75);
+  --undo-low: 60px;
+  --undo-pad: 6px 8px 6px 30px;
+  --undo-button: 64px;
+  --undo-button-side: 34px;
+  --undo-ink: #1d3126;       /* Undo's word on its light button (--on-painting); like the glass around it, the same at night */
+  --today-shade: radial-gradient(ellipse 1000px 600px at 0 0, rgb(8 14 10 / .62), rgb(8 14 10 / .46) 45%, rgb(8 14 10 / 0) 100%), linear-gradient(to bottom, rgb(8 14 10 / .12) 0%, rgb(8 14 10 / .5) 32%, rgb(8 14 10 / .8));
+  --today-top: 318px;        /* where Today's cards start, under the clock */
+  --today-bottom: 500px;     /* where they end, until the dock has been measured */
+  --today-pad: 34px;
+  --today-fade: 30px;        /* the fade at the top and bottom of Today's cards when they scroll */
+  --today-gap: 20px;
+  --today-card-pad: 30px 40px 28px 48px;
+  --today-card-radius: 28px;
+  --today-card-shadow: 0 14px 40px rgb(8 18 10 / .28);
+  --today-card-title: 56px;
+  --today-card-right: 48px;
+  --dock-gap: 14px;
+  --setup-code: 300px;       /* the code on the setup card */
+  --setup-title: 44px;
+  --setup-big: 88px;
+  --home: 96px;              /* the one back button */
+  --home-side: 40px;
+  --home-radius: 26px;
+  --home-text: 34px;
+  --home-shadow: 0 8px 24px rgb(8 18 10 / .22);
+  --applet-shade: linear-gradient(rgb(8 14 10 / .2), rgb(8 14 10 / .6)); /* the painting above an open applet */
+  --applet-shadow: 0 -20px 60px rgb(8 18 10 / .35);
+  --applet-bar-pad: 0 56px 20px 340px; /* the back button is drawn over the bar's left */
+  --applet-bar-line: #e0dfd2;
+  --connect-shade: rgb(8 14 10 / .5);
+  --connect-pad: 52px 56px 44px;
+  --connect-shadow: 0 20px 70px rgb(8 18 10 / .45);
+  --connect-code: 460px;
+  --connect-gap: 30px;
+  --connect-done: 104px;
+  --connect-done-radius: 28px;
+  --connect-done-text: 32px;
+  --move-rise: 70px;         /* how far things travel as they come and go */
+  --move-sink: 50px;
+  --move-up: 120px;
+  --move-drop: 80px;
+  --move-pin: 40px;
+}
+
+[data-layout="phone"] {
+  --text-s: 15px;
+  --text-m: 17px;
+  --text-l: 20px;
+  --text-xl: 28px;
+  --text-display: 40px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --page-top: 16px;
+  --page-side: 16px;
+  --page-bottom: 24px;
+
+  --radius: 12px;
+  --radius-s: 8px;
+  --target: 48px;
+  --target-gap: 8px;
+  --border: 1px;
+  --border-strong: 2px;
+  --focus-ring: 3px;
+  --tick: 30px;
+  --chip-s: 24px;
+  --chip-m: 40px;
+  --chip-l: 56px;
+  --dot: 6px;
+  --ring: 88px;
+  --bar: 10px;
+  --qr: 240px;
+  --sheet-max: 88%;
+  --lift: 0 -6px 24px rgb(29 49 38 / .18);
+
+  /* the card parts (cards.css) at a phone's size */
+  --card-eyebrow: 12px;
+  --card-title: 26px;
+  --card-title-large: 30px;
+  --card-detail: 16px;
+  --card-small: 14px;
+  --card-tiny: 11px;
+  --card-big: 44px;
+  --card-row: 17px;
+  --card-row-right: 22px;
+  --card-who: 10px;
+  --card-button: 44px;
+  --card-button-radius: 10px;
+  --card-bars: 48px;
+  --card-drawing-max: 220px;
+  --card-note-rule: 30px;
+  --card-note-rule-end: 31px;
+}
+
+/* The night set. After dusk a paper-white panel glares in a dim kitchen, so the paper goes
+   dark and the ink light. The brain says when it's night (sun.night: the sun 6 degrees under the horizon, about half
+   an hour after sunset, until about half an hour before sunrise); the wall's page and every applet's frame then carry
+   data-night, and these values replace the day's. Phones keep the day's. Sizes don't change. */
+[data-night] {
+  --paper: #18211c;
+  --paper-raised: #222d27;
+  --ink: #e9e6da;
+  --ink-strong: #f4f1e6;
+  --ink-quiet: #a9b3a8;
+  --ink-label: #9fb5a3;
+  --rule: #36433b;
+  --edge: #55645a;
+  --shade: rgb(5 9 7 / .6);
+  --lift: 0 -12px 48px rgb(0 0 0 / .5);
+  --action: #a5cdae;
+  --on-action: #14201a;
+  --soft: #2b3830;
+  --focus: #e69a5e;
+  --warn: #f2a680;
+  --star: #dcbc60;
+  --person-0: #a9b3a8;  --on-person-0: #14201a;
+  --person-1: #8fbde0;  --on-person-1: #14201a;
+  --person-2: #e8a474;  --on-person-2: #14201a;
+  --person-3: #7fcf9f;  --on-person-3: #14201a;
+  --person-4: #d6a5ce;  --on-person-4: #14201a;
+  --person-5: #d6bd62;  --on-person-5: #14201a;
+  --person-6: #74c6c9;  --on-person-6: #14201a;
+  --person-7: #f29fac;  --on-person-7: #14201a;
+  --person-8: #adb4ee;  --on-person-8: #14201a;
+  --card-ink-quiet: #a9b3a8;
+  /* Added 2026-12-12 so the wall's cards read at night (night check, tests/night.e2e.mjs): the faint words, the
+     lines between rows, a note's paper and pen, the line over an applet's bar, and how far a card's own color is
+     lightened toward the ink for its small label (a card's color comes from its file, so it is mixed, not replaced). */
+  --card-ink-faint: #8f9a90;
+  --card-rule: #36433b;
+  --card-note: #2a2a20;
+  --card-note-line: #3a392c;
+  --card-pen: #f4f1e6;
+  --applet-bar-line: #36433b;
+  --night-accent-lift: 50%;
+}
+
+/* The change at dusk and first light is a slow cross-fade of the whole page (src/shell/shell.js, applet-client.js). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--night-fade); }
+
+/* A person's color. Put data-person-color="3" on anything; inside it, --person is that person's color,
+   --on-person is text on it, and --person-soft is their quiet background. */
+[data-person-color] { --person: var(--person-0); --on-person: var(--on-person-0); --person-soft: color-mix(in srgb, var(--person) var(--person-tint), var(--paper-raised)); }
+[data-person-color="1"] { --person: var(--person-1); --on-person: var(--on-person-1); }
+[data-person-color="2"] { --person: var(--person-2); --on-person: var(--on-person-2); }
+[data-person-color="3"] { --person: var(--person-3); --on-person: var(--on-person-3); }
+[data-person-color="4"] { --person: var(--person-4); --on-person: var(--on-person-4); }
+[data-person-color="5"] { --person: var(--person-5); --on-person: var(--on-person-5); }
+[data-person-color="6"] { --person: var(--person-6); --on-person: var(--on-person-6); }
+[data-person-color="7"] { --person: var(--person-7); --on-person: var(--on-person-7); }
+[data-person-color="8"] { --person: var(--person-8); --on-person: var(--on-person-8); }
+
+/* A device that asks for less motion gets none. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; }
+}

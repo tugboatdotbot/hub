@@ -1,0 +1,1 @@
+{ "id": "walk", "version": 1, "name": "Time for a walk?", "scene": "meadow", "cards": [ { "card": "weather", "required": true }, { "card": "daylight", "required": false } ] }

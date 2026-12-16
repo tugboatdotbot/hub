@@ -1,0 +1,87 @@
+/* Use the kit's palette. Outside the scaled stage all dimensions are CSS pixels. */
+.lv-dialog,.lv-preview {
+  color:var(--ink); background:var(--paper); font:17px/1.4 var(--font-body); text-align:left;
+  box-sizing:border-box; overflow-wrap:anywhere; -webkit-tap-highlight-color:transparent;
+}
+.lv-dialog *,.lv-preview * { box-sizing:border-box; }
+.lv-dialog {
+  width:min(94vw,620px); max-width:none; max-height:90dvh; overflow:auto; overscroll-behavior:contain;
+  border:0; border-radius:24px; padding:0; margin:auto; box-shadow:0 18px 60px #071c2140;
+}
+.lv-dialog::backdrop { background:rgb(16 32 26 / .62); }
+.lv-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 20px;
+  position:sticky; top:0; background:var(--paper); border-bottom:1px solid #8990804a; z-index:1; }
+.lv-card,.lv-list { display:grid; gap:18px; padding:clamp(18px,4.5vw,34px); }
+.lv-card h2,.lv-bar h2 { font:400 clamp(26px,4.8vw,36px)/1.08 var(--font-heading); letter-spacing:-.02em; color:var(--ink-strong); margin:0; }
+.lv-bar h2 { font-size:26px; }
+.lv-kicker { font-size:12px; text-transform:uppercase; letter-spacing:.12em; font-weight:650; margin-bottom:9px; opacity:.8; }
+.lv-dialog button,.lv-preview button,.lv-show {
+  appearance:none; cursor:pointer; font:inherit; color:inherit; margin:0; border:0; background:none; padding:0;
+  touch-action:manipulation; min-height:46px; text-decoration:none;
+}
+.lv-dialog button:focus-visible,.lv-show:focus-visible { outline:3px solid var(--focus); outline-offset:1px; }
+.lv-dialog .lv-nav { font-weight:600; color:var(--action); padding:0 8px; }
+.lv-card .lv-show,.lv-list .lv-show {
+  display:block; padding:13px 22px; border-radius:40px; background:var(--action); color:var(--on-action);
+  text-align:center; font-weight:600; margin-top:4px;
+}
+.lv-tasks { display:grid; background:var(--paper-raised); padding:2px 17px; border-radius:17px; }
+.lv-card .lv-task { display:flex; align-items:center; gap:13px; text-align:left; padding:12px 0; min-height:55px; }
+.lv-task + .lv-task,.lv-feed + .lv-feed { border-top:1px solid #8990804a; }
+.lv-task[aria-pressed=true] span:last-child { text-decoration:line-through; opacity:.68; }
+.lv-check { width:25px; height:25px; border:1.6px solid var(--action); border-radius:50%; flex-shrink:0; display:grid; place-content:center; }
+.lv-task[aria-pressed=true] .lv-check { background:var(--action); color:var(--on-action); }
+.lv-count { display:flex; justify-content:center; align-items:center; gap:24px; margin-top:14px; }
+.lv-count output { font:400 66px/1 var(--font-heading); }
+.lv-count .lv-adjust { width:54px; height:54px; border-radius:50%; background:var(--action); color:var(--on-action); font-size:30px; }
+.lv-adjust:disabled { opacity:.4; }
+.lv-count-label { margin-top:-12px; text-align:center; }
+.lv-summary { font-size:19px; margin:0; }
+.lv-total,.lv-count-label,.lv-warning { margin:0; font-size:15px; opacity:.8; }
+.lv-warning { padding:12px 25px 24px; }
+.lv-offline { padding:26px; }
+.lv-list { gap:11px; }
+.lv-list .lv-choice { display:block; width:100%; background:var(--paper-raised); border-radius:16px; padding:14px 20px; text-align:left; }
+.lv-choice strong,.lv-choice small { display:block; }
+.lv-choice small { margin-top:3px; opacity:.8; }
+.lv-feeds { margin:0; display:grid; }
+.lv-feed { padding:11px 0; }
+.lv-feed dt { font-size:14px; font-weight:600; display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; }
+.lv-feed small { font-size:13px; font-weight:500; }
+.lv-feed[data-status="fresh"] small { color:var(--action); }
+.lv-feed dd { margin:4px 0 0; font-size:17px; }
+.lv-preview { margin:0; background:var(--wall-ground); height:100vh; }
+.lv-preview #picture { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+.lv-preview::before { content:""; position:fixed; inset:0; z-index:-1; background:linear-gradient(#182e2770,transparent 38%,#11292350); }
+.lv-preview main { display:flex; flex-direction:column; justify-content:space-between; min-height:100%; padding:24px; gap:14px; }
+.lv-preview .lv-card { border-radius:22px; background:var(--paper); box-shadow:0 4px 28px #1933221c; gap:12px; }
+.lv-preview .lv-kicker { font-size:13px; }
+.lv-preview .lv-clock { color:var(--on-painting); font:400 50px/1 var(--font-heading); text-shadow:0 2px 14px #11292370; }
+.lv-clock small { display:block; font:600 14px/1.6 var(--font-body); margin-top:5px; }
+.lv-preview .lv-task { font-size:19px; }
+@media (orientation:landscape) {
+  .lv-preview main { display:grid; grid-template-columns:1fr 2fr; align-items:start; }
+  .lv-preview #content { align-self:end; }
+}
+/* Make the readings visible beside the tasks on a kitchen tablet. */
+@media (min-width:800px) and (orientation:landscape) {
+  .lv-dialog:has(.lv-tasks):has(.lv-feeds) { width:min(94vw,900px); max-height:96dvh; }
+  .lv-dialog .lv-card:has(.lv-tasks):has(.lv-feeds) {
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); padding:18px 26px; gap:12px 24px;
+  }
+  .lv-dialog .lv-card:has(.lv-tasks) .lv-heading { grid-column:1/-1; }
+  .lv-dialog .lv-card:has(.lv-tasks) .lv-feeds { grid-column:2; grid-row:2; align-self:start; }
+  .lv-dialog .lv-card:has(.lv-tasks) .lv-total { grid-column:1; }
+  .lv-dialog .lv-card:has(.lv-tasks):has(.lv-feeds) .lv-show { grid-column:2; grid-row:3/5; align-self:center; margin:0; }
+  .lv-dialog .lv-card:has(.lv-tasks):has(.lv-feeds) .lv-total { align-self:center; }
+}
+@media (orientation:landscape) and (max-height:460px) {
+  .lv-preview main:has(.lv-tasks):has(.lv-feeds) { grid-template-columns:108px 1fr; padding:14px; gap:10px; }
+  .lv-preview .lv-card:has(.lv-tasks):has(.lv-feeds) {
+    grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:12px; padding:17px;
+  }
+  .lv-preview .lv-card:has(.lv-tasks) .lv-heading { grid-column:1/-1; }
+  .lv-preview .lv-card:has(.lv-tasks) .lv-feeds { grid-column:2; grid-row:2; align-self:start; }
+  .lv-preview .lv-task { font-size:16px; min-height:48px; padding:8px 0; }
+  .lv-preview .lv-feed dd { font-size:15px; }
+}

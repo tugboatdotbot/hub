@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lists</title>
+  <link rel="stylesheet" href="/kit/kit.css">
+  <link rel="stylesheet" href="lists.css">
+</head>
+<body class="screen" hidden>
+  <header>
+    <div class="spread top">
+      <div class="what">
+        <p class="eyebrow">Lists</p>
+        <h1 id="name" class="for-wall"></h1>
+        <button id="switch" class="switch for-phone" type="button" aria-haspopup="dialog"><span id="switch-name"></span><meadow-icon name="down"></meadow-icon></button>
+        <p id="sub" class="sub for-phone"></p>
+      </div>
+      <p id="count" class="count for-wall"></p>
+      <button id="options" class="soft for-phone" type="button" aria-haspopup="dialog">Options</button>
+    </div>
+  </header>
+
+  <nav>
+    <meadow-tabs id="tabs" class="for-wall"></meadow-tabs>
+    <div class="add for-phone">
+      <meadow-field id="field" maxlength="80"></meadow-field>
+      <button id="add" class="primary" type="button">Add</button>
+    </div>
+  </nav>
+
+  <main>
+    <div id="scroll" class="scroll">
+      <meadow-checklist id="list"></meadow-checklist>
+      <p id="cut" class="cut" hidden></p>
+      <meadow-empty id="empty" icon="list" hidden></meadow-empty>
+      <section id="again" class="again" hidden>
+        <h3>Add again</h3>
+        <div id="chips" class="chips"></div>
+      </section>
+    </div>
+    <meadow-notice id="wrong" tone="wrong" hidden></meadow-notice>
+  </main>
+
+  <footer class="foot">
+    <meadow-field id="hint" class="for-wall"></meadow-field>
+    <button id="clear" type="button" hidden>Clear ticked</button>
+  </footer>
+
+  <!-- One detail at a time: each sheet asks one thing. -->
+  <meadow-sheet id="more-sheet" heading="More lists" eyebrow="Lists">
+    <div id="more-lists" class="stack tight choices"></div>
+  </meadow-sheet>
+
+  <meadow-sheet id="switch-sheet" heading="Lists">
+    <div id="switch-lists" class="stack tight choices"></div>
+    <button id="new-list" class="soft wide" type="button">New list</button>
+  </meadow-sheet>
+
+  <meadow-sheet id="name-sheet">
+    <meadow-field id="name-field" label="Name" maxlength="30"></meadow-field>
+    <meadow-notice id="name-wrong" tone="wrong" hidden></meadow-notice>
+    <button type="button" slot="actions" data-close>Cancel</button>
+    <button id="name-save" type="button" slot="actions" class="primary">Save</button>
+  </meadow-sheet>
+
+  <meadow-sheet id="item-sheet" heading="Change">
+    <meadow-field id="item-field" label="What" maxlength="80"></meadow-field>
+    <meadow-notice id="item-wrong" tone="wrong" hidden></meadow-notice>
+    <button id="item-remove" type="button" slot="actions">Remove</button>
+    <button id="item-save" type="button" slot="actions" class="primary">Save</button>
+  </meadow-sheet>
+
+  <meadow-sheet id="options-sheet" eyebrow="List options">
+    <div class="stack tight choices">
+      <button id="opt-rename" class="soft wide" type="button">Rename</button>
+      <button id="opt-copy" class="soft wide" type="button">Copy list</button>
+      <button id="opt-pin" class="soft wide" type="button">Show on the wall today</button>
+      <button id="opt-remove" class="soft wide" type="button">Remove list</button>
+      <p id="opt-fixed" class="quiet small" hidden></p>
+    </div>
+  </meadow-sheet>
+
+  <meadow-sheet id="copy-sheet" heading="Copy list">
+    <p id="copy-said" class="quiet"></p>
+    <textarea id="copy-text" class="copy" readonly rows="6"></textarea>
+    <button type="button" slot="actions" class="primary" data-close>Done</button>
+  </meadow-sheet>
+
+  <script src="/shell/applet-client.js"></script>
+  <script type="module" src="/kit/kit.js"></script>
+  <script src="applet.js"></script>
+</body>
+</html>

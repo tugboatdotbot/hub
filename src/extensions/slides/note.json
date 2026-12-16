@@ -1,0 +1,1 @@
+{ "id": "note", "version": 1, "name": "A note was left", "scene": "meadow", "cards": [ { "card": "note", "required": true }, { "card": "timers", "required": false } ] }

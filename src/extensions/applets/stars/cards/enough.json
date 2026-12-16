@@ -1,0 +1,13 @@
+{
+  "id": "stars.enough",
+  "version": 1,
+  "name": "Enough stars",
+  "accent": "#7a6210",
+  "layout": [
+    { "part": "eyebrow", "text": "Stars" },
+    { "part": "title", "text": "{{title}}", "size": "large" },
+    { "part": "rows", "from": "rows", "text": "{{name}} · {{reward}}", "right": "{{stars}} stars" },
+    { "part": "detail", "text": "{{detail}}", "when": "detail", "tone": "quiet" },
+    { "part": "actions", "items": [ { "label": "Open Stars", "open": "stars", "primary": true } ] }
+  ]
+}

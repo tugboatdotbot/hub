@@ -1,0 +1,20 @@
+{
+  "name": "meadow-threejs",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort --open /meadow2.html",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5174 --strictPort"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "1.65.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

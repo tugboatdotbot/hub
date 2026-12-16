@@ -1,0 +1,10 @@
+{
+  "id": "aurora",
+  "version": 1,
+  "name": "Aurora",
+  "by": "Tugboat Hub contributors, from the Ambient OS demo",
+  "entry": "/ext/scenes/aurora/aurora.html",
+  "data": "space.weather",
+  "budget": true,
+  "trusted": false
+}

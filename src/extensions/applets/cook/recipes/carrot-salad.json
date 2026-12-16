@@ -1,0 +1,15 @@
+{
+  "id": "carrot-salad",
+  "revision": 1,
+  "title": "Roasted carrot salad",
+  "servings": 2,
+  "ingredients": ["6 carrots", "2 tbsp olive oil", "1 lemon", "1 tsp Dijon mustard", "A handful of parsley", "Salt"],
+  "steps": [
+    { "id": "heat", "title": "Heat the oven", "instruction": "Heat the oven to 425°F (220°C). Set a rack in the middle and line a baking sheet." },
+    { "id": "trim", "title": "Prepare the carrots", "instruction": "Trim the carrots and halve them lengthwise. Toss with a tablespoon of olive oil and a pinch of salt." },
+    { "id": "roast-carrots", "title": "Roast the carrots", "instruction": "Spread the carrots cut side down on the baking sheet. Roast for about 20 minutes, until golden at the edges and tender.", "timer": { "label": "Carrots", "minutes": 20 } },
+    { "id": "dressing", "title": "Make the dressing", "instruction": "Whisk a tablespoon of lemon juice with the Dijon and the remaining olive oil. Taste and add a pinch of salt." },
+    { "id": "toss", "title": "Toss while warm", "instruction": "Fold the warm carrots through the lemon dressing. Roughly chop the parsley and scatter it over the top." },
+    { "id": "serve", "title": "Bring it to the table", "instruction": "Arrange the carrots on a platter. Spoon over the remaining dressing and finish with a squeeze of lemon." }
+  ]
+}

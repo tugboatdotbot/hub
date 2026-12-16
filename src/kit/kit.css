@@ -1,0 +1,79 @@
+/* Meadow's kit: the plain parts that need no code (buttons, chips, rows and stacks, headings, quiet text,
+   error text), then the widgets' styles. Every color and size comes from tokens.css; none is written here. */
+@import url("/shell/fonts.css");
+@import url("tokens.css");
+@import url("theme.css"); /* the household's colors and type, from the brain (src/shared/theme.js) */
+@import url("widgets.css");
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { --muted: var(--ink-quiet); --primary: var(--action); } /* the names the first three applets use */
+html, body { margin: 0; background: var(--paper); color: var(--ink); }
+body {
+  font: var(--text-m)/var(--line) var(--font-body);
+  padding: var(--page-top) var(--page-side) var(--page-bottom);
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+input, textarea { user-select: text; -webkit-user-select: text; }
+
+/* ---- headings and text ---- */
+h1, h2, h3, p { margin: 0; }
+h1 { font: 400 var(--text-display)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); text-wrap: balance; }
+h2 { font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); text-wrap: balance; }
+h3, .eyebrow { font: var(--weight-label) var(--text-s)/var(--line) var(--font-body); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-label); }
+.muted, .quiet { color: var(--ink-quiet); }
+.small { font-size: var(--text-s); }
+.large { font-size: var(--text-l); }
+.error { min-height: 1.4em; margin-top: var(--space-2); color: var(--warn); font-size: var(--text-s); }
+.time { font: 400 var(--text-xl)/1 var(--font-heading); letter-spacing: var(--track-heading); font-variant-numeric: tabular-nums lining-nums; }
+.sr { position: absolute; width: var(--border); height: var(--border); overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* read out, not seen */
+
+/* ---- buttons: plain (outlined), primary (the one main action), soft, quiet (words alone) ---- */
+button {
+  font: inherit; font-weight: var(--weight-strong); color: inherit; cursor: pointer; touch-action: manipulation;
+  min-height: var(--target); padding: 0 var(--space-4); border-radius: var(--radius);
+  border: var(--border) solid var(--edge); background: transparent;
+  transition: background-color var(--quick) var(--ease), color var(--quick) var(--ease), border-color var(--quick) var(--ease), opacity var(--quick) var(--ease);
+}
+button.primary { background: var(--action); color: var(--on-action); border-color: transparent; }
+button.soft { background: var(--soft); border-color: transparent; }
+button.quiet { border-color: transparent; color: var(--ink-quiet); }
+button.on:not(:where(meadow-agenda .event, meadow-week .week-day)) { background: var(--action); color: var(--on-action); border-color: transparent; } /* a chosen chip or tile; never a row of the agenda or the week that an applet marked "on" */
+button.wide { width: 100%; }
+button:disabled { opacity: var(--dim); cursor: default; }
+:focus-visible { outline: var(--focus-ring) solid var(--focus); outline-offset: var(--focus-ring); }
+:focus:not(:focus-visible) { outline: none; }
+
+/* ---- rows and stacks ---- */
+.row { display: flex; gap: var(--target-gap); align-items: center; flex-wrap: wrap; }
+.spread { display: flex; gap: var(--target-gap); align-items: center; justify-content: space-between; }
+.stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.stack.loose { gap: var(--space-5); }
+.stack.tight { gap: var(--space-1); }
+
+/* ---- chips: small choices, side by side ---- */
+.chips { display: flex; gap: var(--target-gap); flex-wrap: wrap; }
+.chips button { padding: 0 var(--space-4); border-radius: var(--radius-pill); font-size: var(--text-s); transition-property: border-color, opacity; } /* Swap text and fill together to preserve contrast. */
+
+/* ---- a whole screen: what it is at the top, things in the middle, the one main action at the bottom ----
+   <body class="screen"> <header>…</header> <nav>tabs</nav> <main>…</main> <footer class="foot">…</footer>
+   The screen is as tall as its panel. A long list scrolls in the middle; the heading and the foot stay put.
+   On the wall the top third is for reading (the heading, the date, a count) and everything to tap sits in the
+   lower two thirds, within a child's reach: the heading rests on that line, and tabs go to the bottom.
+   On a phone the heading is as tall as its words and tabs sit under it. */
+.screen { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: var(--space-3); overflow: hidden; }
+.screen > header { order: 0; flex: none; display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(var(--reach) - var(--panel-top) - var(--page-top) - var(--space-3)); }
+.screen > nav { order: 3; flex: none; }
+.screen > main { order: 2; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-4); }
+.screen > main.low > :first-child { margin-top: auto; } /* a short screen keeps its things at the bottom */
+.screen > .foot { order: 4; }
+.foot { flex: none; display: flex; gap: var(--target-gap); align-items: center; padding-top: var(--space-2); }
+.foot > button.primary, .foot > meadow-tabs { flex: 1; }
+[data-layout="phone"] .screen > header { min-height: 0; }
+[data-layout="phone"] .screen > nav { order: 1; }
+[data-layout="phone"] .screen > main.low > :first-child { margin-top: 0; }
+
+/* ---- icons take the size and color of the words beside them ---- */
+.icon { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.18em; }
+.icon .filled { fill: currentColor; stroke-width: 1; }
+meadow-icon { display: inline-flex; }

@@ -1,0 +1,71 @@
+/* Lists: only what the kit doesn't already give. Tokens only (src/kit/tokens.css); no colors or sizes of its own. */
+
+/* Parts for one layout only. */
+[data-layout="wall"] .for-phone, [data-layout="phone"] .for-wall { display: none !important; }
+
+/* The heading: what this is, and how many things are on it. */
+.top { align-items: flex-end; }
+.what { min-width: 0; display: flex; flex-direction: column; }
+.what h1 { overflow-wrap: anywhere; }
+.count { flex: none; font: 400 var(--text-l)/var(--line-tight) var(--font-heading); color: var(--ink-quiet); padding-bottom: var(--space-1); }
+.sub { color: var(--ink-quiet); font-size: var(--text-s); }
+/* On a phone the bar above already names the applet; the list's own name leads. */
+[data-layout="phone"] .what > .eyebrow { display: none; }
+
+/* On a phone the list's name is the button that switches lists. */
+button.switch {
+  display: inline-flex; align-items: center; gap: var(--space-1); align-self: flex-start; max-width: 100%;
+  padding: 0; border: 0; min-height: var(--target); background: none; text-align: left;
+  font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong);
+}
+button.switch > span { overflow-wrap: anywhere; }
+button.switch meadow-icon { font-size: var(--text-m); color: var(--ink-quiet); }
+#options { flex: none; align-self: flex-start; }
+
+/* The middle: the list scrolls; on the wall the usual things stay under it, in reach. */
+.screen > main { overflow: hidden; gap: var(--space-3); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-3); }
+.scroll > meadow-empty { margin-top: auto; }
+[data-layout="phone"] .scroll > meadow-empty { margin-top: 0; }  /* on a phone the welcome sits under the box to type in */
+.again { flex: none; display: flex; flex-direction: column; gap: var(--space-2); }
+[data-layout="phone"] .again { padding-top: var(--space-2); }
+.cut { color: var(--ink-quiet); font-size: var(--text-s); }
+.scroll.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, var(--mask) calc(100% - var(--space-5)), transparent);
+  mask-image: linear-gradient(to bottom, var(--mask) calc(100% - var(--space-5)), transparent);
+}
+meadow-notice[hidden] { display: none; }
+
+/* An unticked thing typed again flashes, so you can see it's already there. */
+meadow-checklist .tick-row { transition: background-color var(--quick) var(--ease); }
+meadow-checklist .tick-row.flash { background: var(--soft); border-radius: var(--radius-s); }
+
+/* Phone: the box to type in, with its Add button beside it. */
+.add { display: flex; align-items: flex-end; gap: var(--target-gap); }
+.add meadow-field { flex: 1; min-width: 0; }
+.add > button { flex: none; }
+
+/* The bottom: the quiet "type on a phone" line, and Clear ticked. */
+.foot meadow-field { flex: 1; min-width: 0; }
+.foot > #clear { flex: none; }
+[data-layout="phone"] .foot > #clear { flex: 1; }
+.foot.bare { display: none; }
+
+/* A short landscape window or the keyboard can leave no room between
+   the add field and Clear. Let the whole editor scroll as one then. */
+@media (max-height: 24em) {
+  [data-layout="phone"] .screen { height: auto; min-height: 100dvh; overflow-y: auto; }
+  [data-layout="phone"] .screen > main, [data-layout="phone"] .scroll { flex: none; overflow: visible; }
+}
+
+/* Lists to pick from, in a sheet. */
+.choices > button.choice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); text-align: left; background: var(--soft); border-color: transparent; }
+.choices > button.choice.on { background: var(--action); color: var(--on-action); }
+.choices > button.choice .name { min-width: 0; overflow-wrap: anywhere; }
+.choices > button.choice .n { flex: none; font-weight: 400; font-size: var(--text-s); }
+
+/* Copy list: the words, ready to select. */
+textarea.copy {
+  width: 100%; resize: none; font: var(--text-m)/var(--line) var(--font-body); color: var(--ink);
+  padding: var(--space-2); border: var(--border) solid var(--edge); border-radius: var(--radius-s); background: var(--paper-raised);
+}

@@ -1,0 +1,386 @@
+{
+ "@context": [
+  "https://geojson.org/geojson-ld/geojson-context.jsonld",
+  {
+   "@version": "1.1",
+   "wx": "https://api.weather.gov/ontology#",
+   "geo": "http://www.opengis.net/ont/geosparql#",
+   "unit": "http://codes.wmo.int/common/unit/",
+   "@vocab": "https://api.weather.gov/ontology#"
+  }
+ ],
+ "type": "Feature",
+ "properties": {
+  "units": "us",
+  "forecastGenerator": "HourlyForecastGenerator",
+  "generatedAt": "2026-12-08T07:34:50+00:00",
+  "updateTime": "2026-12-08T07:19:55+00:00",
+  "validTimes": "2026-12-08T01:00:00+00:00/P8D",
+  "elevation": {
+   "unitCode": "wmoUnit:m",
+   "value": 6.096
+  },
+  "periods": [
+   {
+    "number": 1,
+    "startTime": "2026-12-08T02:00:00-05:00",
+    "endTime": "2026-12-08T03:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 39,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "W",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 2,
+    "startTime": "2026-12-08T03:00:00-05:00",
+    "endTime": "2026-12-08T04:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 39,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "W",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 3,
+    "startTime": "2026-12-08T04:00:00-05:00",
+    "endTime": "2026-12-08T05:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 38,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "W",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 4,
+    "startTime": "2026-12-08T05:00:00-05:00",
+    "endTime": "2026-12-08T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 38,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "W",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 5,
+    "startTime": "2026-12-08T06:00:00-05:00",
+    "endTime": "2026-12-08T07:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 37,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "W",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 6,
+    "startTime": "2026-12-08T07:00:00-05:00",
+    "endTime": "2026-12-08T08:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 38,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "W",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 7,
+    "startTime": "2026-12-08T08:00:00-05:00",
+    "endTime": "2026-12-08T09:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 39,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "W",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 8,
+    "startTime": "2026-12-08T09:00:00-05:00",
+    "endTime": "2026-12-08T10:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 44,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "W",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 9,
+    "startTime": "2026-12-08T10:00:00-05:00",
+    "endTime": "2026-12-08T11:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 47,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "W",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 10,
+    "startTime": "2026-12-08T11:00:00-05:00",
+    "endTime": "2026-12-08T12:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 49,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "5 mph",
+    "windDirection": "W",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 11,
+    "startTime": "2026-12-08T12:00:00-05:00",
+    "endTime": "2026-12-08T13:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 50,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "5 mph",
+    "windDirection": "SW",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 12,
+    "startTime": "2026-12-08T13:00:00-05:00",
+    "endTime": "2026-12-08T14:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 51,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "5 mph",
+    "windDirection": "SW",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 13,
+    "startTime": "2026-12-08T14:00:00-05:00",
+    "endTime": "2026-12-08T15:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 51,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "5 mph",
+    "windDirection": "SW",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 14,
+    "startTime": "2026-12-08T15:00:00-05:00",
+    "endTime": "2026-12-08T16:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 51,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "5 mph",
+    "windDirection": "SW",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 15,
+    "startTime": "2026-12-08T16:00:00-05:00",
+    "endTime": "2026-12-08T17:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 50,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "SW",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 16,
+    "startTime": "2026-12-08T17:00:00-05:00",
+    "endTime": "2026-12-08T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 49,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "S",
+    "shortForecast": "Sunny"
+   },
+   {
+    "number": 17,
+    "startTime": "2026-12-08T18:00:00-05:00",
+    "endTime": "2026-12-08T19:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 46,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "S",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 18,
+    "startTime": "2026-12-08T19:00:00-05:00",
+    "endTime": "2026-12-08T20:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 43,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "S",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 19,
+    "startTime": "2026-12-08T20:00:00-05:00",
+    "endTime": "2026-12-08T21:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 42,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "S",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 20,
+    "startTime": "2026-12-08T21:00:00-05:00",
+    "endTime": "2026-12-08T22:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 42,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "SW",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 21,
+    "startTime": "2026-12-08T22:00:00-05:00",
+    "endTime": "2026-12-08T23:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 41,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "SW",
+    "shortForecast": "Mostly Clear"
+   },
+   {
+    "number": 22,
+    "startTime": "2026-12-08T23:00:00-05:00",
+    "endTime": "2026-12-09T00:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 40,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "3 mph",
+    "windDirection": "SW",
+    "shortForecast": "Clear"
+   },
+   {
+    "number": 23,
+    "startTime": "2026-12-09T00:00:00-05:00",
+    "endTime": "2026-12-09T01:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 39,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "SW",
+    "shortForecast": "Clear"
+   },
+   {
+    "number": 24,
+    "startTime": "2026-12-09T01:00:00-05:00",
+    "endTime": "2026-12-09T02:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 38,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "windSpeed": "2 mph",
+    "windDirection": "SW",
+    "shortForecast": "Mostly Clear"
+   }
+  ]
+ }
+}

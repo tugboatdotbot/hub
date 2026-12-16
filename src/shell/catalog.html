@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-layout="phone">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Applet catalog · Tugboat Hub</title>
+  <link rel="stylesheet" href="/shell/fonts.css">
+  <link rel="stylesheet" href="/shell/catalog.css">
+  <link rel="stylesheet" href="/kit/tokens.css">
+  <link rel="stylesheet" href="/kit/widgets.css">
+  <link rel="stylesheet" href="/kit/theme.css">
+  <link rel="stylesheet" href="/shell/pinpad.css">
+  <script>window.MEADOW_TOKEN = "__MEADOW_TOKEN__";</script>
+  <script type="module" src="/shell/catalog.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="mast">
+    <div class="wrap">
+      <a class="brand" href="/hub" aria-label="Tugboat Hub home">
+        <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor">
+          <path d="M21 31Q13 13 3 18q1 12 15 11m3-4Q20 8 34 5q3 16-13 20M17 17Q6 14 8 4q10 2 9 13m6 14q6-10 15-9-1 9-15 9M3 35q18-6 34 0Q20 34 3 37"/>
+        </svg>
+        Tugboat Hub
+      </a>
+      <nav aria-label="Catalog">
+        <a href="#browse">Browse</a>
+        <a href="#installed">Installed</a>
+        <a href="#sources">Sources</a>
+        <a href="#sharing">Sharing</a>
+      </nav>
+      <a class="back-settings" href="/settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 5-7 7 7 7M3 12h18"/></svg>
+        Settings
+      </a>
+    </div>
+  </header>
+  <div id="progress" role="status" hidden></div>
+  <div id="error" role="alert" hidden></div>
+  <main id="content" class="wrap" tabindex="-1">
+    <p class="intro">Opening the catalog…</p>
+  </main>
+  <div id="notice" role="status"></div>
+  <dialog id="sheet" aria-labelledby="sheet-heading"></dialog>
+</body>
+</html>

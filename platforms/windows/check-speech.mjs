@@ -1,0 +1,215 @@
+// Optional release check for the extracted Windows build. Use a generated
+// English voice. A virtual MediaStream replaces the microphone, so recording,
+// pause detection, local Whisper, permissions and the UI all run as shipped.
+import {spawnSync} from "node:child_process";
+import {readFileSync} from "node:fs";
+import {join} from "node:path";
+import assert from "node:assert/strict";
+import {playwright,browserLaunch} from "../../tests/harness.mjs";
+
+const cases=[
+  ["Add milk to the shopping list.", "list", /milk/i],
+  ["What's on our calendar Wednesday?", "review", /Wednesday/i],
+  ["Tell me what the weather is going to be tomorrow.", "weather", /tomorrow/i],
+  ["Is it going to rain tonight?", "weather", /tonight/i],
+  ["What about this afternoon?", "weather", /afternoon/i],
+  ["What time is it?", "time", /time/i],
+  ["Set a five minute timer.", "timer", /(?:five|5) minute/i],
+  ["How much time is left on the timer?", "timers", /left/i],
+  ["Make me a gardening applet.", "review", /gardening/i],
+  ["Schedule a dentist appointment tomorrow at three P M.", "appointment", /dentist/i],
+];
+
+function synthesize(text,folder){
+  const script=String.raw`
+    $ErrorActionPreference='Stop'
+    Add-Type -AssemblyName System.Speech
+    $voice=[System.Speech.Synthesis.SpeechSynthesizer]::new()
+    try{
+      $english=$voice.GetInstalledVoices() | Where-Object {$_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'en-US'} | Select-Object -First 1
+      if(!$english){throw 'This check needs an installed US English speech voice.'}
+      $voice.SelectVoice($english.VoiceInfo.Name)
+      $format=[System.Speech.AudioFormat.SpeechAudioFormatInfo]::new(16000,[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,[System.Speech.AudioFormat.AudioChannel]::Mono)
+      $voice.SetOutputToWaveFile($env:VOICE_FILE,$format)
+      $voice.Speak($env:VOICE_INPUT)
+    }finally{$voice.Dispose()}
+  `;
+  const file=join(folder,"request.wav");
+  const result=spawnSync(join(process.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe"),
+    ["-NoProfile","-NonInteractive","-Command",script],{
+      windowsHide:true,encoding:"utf8",timeout:15000,env:{...process.env,VOICE_FILE:file,VOICE_INPUT:text},
+    });
+  assert.equal(result.status,0,result.stderr||String(result.error));
+  return readFileSync(file).toString("base64");
+}
+
+export async function checkSpeech(origin,folder){
+  const {chromium}=playwright();
+  const browser=await chromium.launch(browserLaunch(["--use-fake-device-for-media-stream","--mute-audio"]));
+  try{
+    const page=await browser.newPage();
+    await page.route("**/*",route=>new URL(route.request().url()).hostname==="127.0.0.1"?route.continue():route.abort());
+    await page.addInitScript(()=>{
+      navigator.mediaDevices.getUserMedia=async()=>{
+        const ctx=new AudioContext({sampleRate:16000});
+        await ctx.resume();
+        const out=ctx.createMediaStreamDestination(), source=ctx.createBufferSource();
+        const clip=window.clips?window.clips.shift():window.clip;
+        if(clip){
+          const bytes=Uint8Array.from(atob(clip),c=>c.charCodeAt(0));
+          source.buffer=await ctx.decodeAudioData(bytes.buffer);
+          source.connect(out);
+          source.start(ctx.currentTime+.42);
+        }
+        window.track=out.stream.getTracks()[0];
+        window.audio=ctx;
+        return out.stream;
+      };
+    });
+    const sent=[];
+    page.on("request",req=>{
+      if(req.url()===origin+"/api/hub" && req.method()==="POST"){
+        const action=req.postDataJSON().action;
+        if(["voiceShortcut","command","followUp","conversation"].includes(action))sent.push(action);
+      }
+    });
+    await page.goto(origin+"/hub");
+    const ask=page.locator('#dock [data-open="request"]');
+    await ask.click();
+    await page.getByText(/Speech stays on your home computer/).first().waitFor({timeout:5000});
+    const field=page.locator("#words");
+    for(const [request,kind,keyword] of cases){
+      if(!await field.isVisible())await ask.click();
+      assert.equal(await field.inputValue(),"","A new request inherited old words");
+      await page.evaluate(data=>window.clip=data,synthesize(request,folder));
+      const [audio,action]=await Promise.all([
+        page.waitForResponse(r=>r.url()===origin+"/api/speech"),
+        page.waitForResponse(r=>r.url()===origin+"/api/hub" && r.request().postDataJSON()?.action==="voiceShortcut"),
+        page.getByRole("button",{name:"Speak",exact:true}).first().click(),
+      ]);
+      const transcript=(await audio.json()).result?.text;
+      assert.match(transcript,keyword);
+      const response=(await action.json()).result;
+      assert.equal(response?.kind,kind);
+      if(kind==="list")assert.match(response.message,/milk.*shopping/i);
+      if(kind==="appointment"){
+        await page.locator(".appointment").waitFor();
+        assert.match(await page.getByLabel("Event title").inputValue(),/dentist/i);
+        assert.equal(await page.getByLabel("Start time").inputValue(),"15:00");
+        await page.getByRole("button",{name:"Cancel",exact:true}).click();
+      }else if(kind==="review"){
+        await page.locator("#words[data-voice-review]").waitFor();
+        assert.equal(await field.inputValue(),transcript);
+        await page.locator("#dismiss").click();
+      }
+      await page.waitForFunction(()=>!document.querySelector("#words").value);
+      assert.equal(await page.evaluate(()=>window.track.readyState),"ended");
+      await page.evaluate(()=>window.audio.close());
+      assert.deepEqual(sent.splice(0),["voiceShortcut"]);
+      const timing=audio.request().timing();
+      console.log("Speak:",transcript,"→",kind,"(recognition request",Math.round(timing.responseEnd),"ms)");
+    }
+    // Real worklet and Whisper, with synthetic room speech and no hardware.
+    await page.reload();
+    await page.locator("#tools-button").click();
+    await page.locator("#wake").waitFor();
+    await page.locator("#read-replies").uncheck();
+    await page.evaluate(clips=>window.clips=clips,[
+      synthesize("Add pears to the shopping list.",folder),
+      synthesize("Hey Tugboat, add bananas to the shopping list.",folder)
+    ]);
+    const heard=[];
+    page.on("response",async r=>{
+      if(r.url()===origin+"/api/speech"){
+        const words=(await r.json()).result?.text;
+        heard.push(words);
+        console.log("Trial:",words);
+      }
+    });
+    await page.locator("#wake").click();
+    await page.locator("#wake-start").click();
+    await page.locator("#shop").click();
+    await page.locator("#basket").getByText("bananas",{exact:true}).waitFor({timeout:38000});
+    await page.waitForFunction(()=>window.track?.readyState==="live");
+    await page.locator("#wake-stop").click();
+    await page.waitForFunction(()=>window.track?.readyState==="ended");
+    assert.equal(heard.length,2);
+    assert.deepEqual(sent,["voiceShortcut"]);
+    assert.equal(await page.locator("#basket").getByText("pears",{exact:true}).count(),0);
+
+    // Exercise the actual worklet, recognizer and kitchen actions across
+    // several turns. The sample can lack a forecast, but each query must
+    // still refer to the right subject and day.
+    sent.length=0;
+    await page.reload();
+    await page.locator("#tools-button").click();
+    await page.locator("#read-replies").uncheck();
+    const lines=["Hey Tugboat, check the weather.", "What about tomorrow?", "Will it rain?", "What time?",
+      "Set a seven minute timer.", "Add apples to the shopping list.", "And add bananas too.", "Thank you."];
+    await page.evaluate(clips=>window.clips=clips,[...lines.map(s=>synthesize(s,folder)),null]);
+    const answers=[];
+    page.on("response",r=>{
+      if(r.url()===origin+"/api/hub"&&["voiceShortcut","conversation"].includes(r.request().postDataJSON()?.action))
+        answers.push(r.json().then(body=>body.result));
+    });
+    await page.locator("#wake").click();
+    await page.locator("#wake-follow").check();
+    await page.locator("#wake-start").click();
+    await page.waitForFunction(()=>!window.clips.length&&window.track?.readyState==="live"&&
+      document.body.dataset.voicePhase==="wake",null,{timeout:75000});
+    await page.locator("#wake-stop").click();
+    assert.deepEqual(sent,["voiceShortcut",...Array(6).fill("conversation")]);
+    const replies=await Promise.all(answers);
+    assert.deepEqual(replies.slice(0,4).map(a=>[a.topic,a.when,!!a.timing]),[
+      ["weather","now",false],["weather","tomorrow",false],["rain","tomorrow",false],["rain","tomorrow",true]
+    ]);
+    assert.equal(replies[4].kind,"timer");
+    assert.match(replies[4].message,/7 minutes/);
+    assert.equal(replies[5].kind,"list");
+    assert.match(replies[5].message,/apples.*shopping/i);
+    assert.equal(replies[6].kind,"list");
+    assert.match(replies[6].message,/bananas.*already.*shopping/i);
+    console.log("Conversation: four answers, one timer, a grocery and a duplicate check, then back to the wake phrase.");
+
+    // Go through the complete editor in this temporary sample home. Force
+    // offline templates so the packaging check never needs an AI provider.
+    await page.reload();
+    await ask.click();
+    await page.evaluate(data=>window.clip=data,synthesize("Build a widget for my garden.",folder));
+    const click=name=>page.getByRole("button",{name,exact:true}).first().click();
+    await click("Speak");
+    await page.locator("#words[data-voice-review]").waitFor({timeout:24000});
+    const idea=await field.inputValue();
+    assert.match(idea,/widget.*garden/i);
+    await click("Go");
+    await page.waitForURL("**/catalog#create");
+    const editor=page.getByLabel("Describe your idea");
+    assert.equal(await editor.inputValue(),idea.replace(/[.!?]+$/,""));
+    const offline=page.getByRole("button",{name:"Use offline templates"});
+    if(await offline.isVisible())await offline.click();
+    else {
+      assert.match(await page.locator("#prompt-note").innerText(),/processed locally/);
+      await click("Create draft");
+    }
+    const frame=page.frameLocator("iframe");
+    await frame.getByText("Garden round",{exact:true}).waitFor();
+    await page.getByLabel("Title",{exact:true}).fill("Kitchen herbs");
+    await page.getByLabel("List items, one per line").fill("Check the basil\nWater the mint");
+    await frame.getByText("Kitchen herbs",{exact:true}).waitFor();
+    await click("Install");
+    await page.waitForURL("**#installed");
+    await page.goto(origin+"/hub");
+    const open=async()=>{
+      await page.locator('#dock [data-open="today"]').click();
+      await page.locator("#open-widgets").click();
+      await page.locator("#widgets").getByText("Kitchen herbs",{exact:true}).waitFor();
+    };
+    await open();
+    await page.getByRole("checkbox",{name:"Water the mint"}).click();
+    await page.locator('#widgets [aria-checked=true]').waitFor();
+    await page.reload();
+    await open();
+    assert(await page.getByRole("checkbox",{name:"Water the mint"}).isChecked());
+    console.log("Widget:",idea,"→ reviewed, edited, installed and checked after reload.");
+  }finally{await browser.close();}
+}

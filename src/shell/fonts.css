@@ -1,0 +1,8 @@
+/* Meadow's two typefaces. Windows has Segoe UI and Georgia; Linux doesn't. On Linux these names fall
+   back to free fonts made to match them in shape and spacing (SIL Open Font License, in fonts/):
+   Selawik for Segoe UI (Microsoft) and Gelasio for Georgia. On Windows the installed fonts are used. */
+@font-face { font-family: "Segoe UI"; font-weight: 400; src: local("Segoe UI"), url("fonts/selawk.woff2") format("woff2"); }
+@font-face { font-family: "Segoe UI"; font-weight: 600; src: local("Segoe UI Semibold"), url("fonts/selawksb.woff2") format("woff2"); }
+@font-face { font-family: "Segoe UI"; font-weight: 700; src: local("Segoe UI Bold"), url("fonts/selawkb.woff2") format("woff2"); }
+@font-face { font-family: "Georgia"; font-style: normal; font-weight: 400 700; src: local("Georgia"), url("fonts/gelasio.ttf") format("truetype"); }
+@font-face { font-family: "Georgia"; font-style: italic; font-weight: 400 700; src: local("Georgia Italic"), url("fonts/gelasio-italic.ttf") format("truetype"); }

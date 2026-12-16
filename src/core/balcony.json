@@ -1,0 +1,30 @@
+{
+  "kind": "collection",
+  "topic": "garden",
+  "tool": "check",
+  "feeds": [
+    "daylight",
+    "weather"
+  ],
+  "when": "daily",
+  "scene": "meadow",
+  "steps": [
+    "soil",
+    "water",
+    "weeds",
+    "tools"
+  ],
+  "title": "Balcony Garden Checklist",
+  "time": "18:00",
+  "days": [
+    1,
+    5
+  ],
+  "items": [
+    "Check soil moisture",
+    "Water plants as needed",
+    "Remove weeds and dead leaves",
+    "Put tools away"
+  ],
+  "supported": true
+}

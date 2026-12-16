@@ -1,0 +1,148 @@
+@import url("fonts.css");
+/* Meadow's screen. Everything is laid out on a 1080 x 1920 stage, the size of the portrait wall. Every color and
+   size comes from the kit's one file, src/kit/tokens.css (its section "The wall's own frame"), loaded after this. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wall-behind); }
+body {
+  font: var(--wall-text)/var(--line) var(--font-body);
+  color: var(--ink);
+  user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: var(--focus-ring) solid var(--focus); outline-offset: var(--focus-ring); }
+
+#stage {
+  position: absolute; left: 50%; top: 50%;
+  width: var(--stage-w, var(--wall-width)); height: var(--wall-height);
+  transform: translate(-50%, -50%) scale(var(--fit, 1));
+  overflow: hidden;
+  background: var(--wall-ground);
+}
+
+/* A saved Android page has no scripts. Never show a frozen clock as live. */
+#saved-wall { display: none; }
+@media (scripting: none) {
+  #saved-wall + #stage { display: none; }
+  #saved-wall {
+    display: grid; place-content: center; justify-items: center; gap: var(--space-3);
+    height: 100%; color: var(--ink); background: var(--paper); text-align: center;
+    font: var(--text-m)/var(--line) var(--font-heading);
+  }
+  #saved-wall a {
+    background: var(--action); color: var(--on-action); border-radius: var(--radius-pill);
+    padding: var(--space-2) var(--space-3); text-decoration: none;
+    font: var(--weight-strong) var(--text-s)/var(--line) var(--font-body);
+  }
+}
+
+/* 1. Scene */
+#preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+[data-night] #preview { filter: brightness(.4); }
+#scene:not(.ready), #scene-missing { pointer-events: none; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity 1.2s ease; }
+#scene.ready { opacity: 1; }
+#scene-missing { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--missing-ink); padding: var(--missing-room); }
+#scene-missing p { margin: 0 0 var(--space-2); font: 400 var(--missing-text)/1.2 var(--font-heading); }
+#scene-missing .hint { font: var(--text-s)/var(--line) var(--font-body); color: var(--missing-quiet); }
+
+/* 2. Slide */
+#slide { position: absolute; inset: 0; pointer-events: none; }
+#clock { position: absolute; left: var(--clock-left); top: var(--space-5); color: var(--on-painting); text-shadow: var(--clock-shadow); transition: opacity .4s; }
+#clock-time { font: 400 var(--clock-text)/1 var(--font-heading); letter-spacing: -.04em; font-variant-numeric: lining-nums; }
+#clock-date { font-size: var(--text-m); margin-top: calc(var(--space-1) * 1.25); opacity: .92; }
+#clock-weather { font-size: var(--text-s); margin-top: calc(var(--space-1) * .75); opacity: .9; }
+#clock-weather:empty { display: none; }
+#cards { position: absolute; left: var(--wall-side); right: var(--wall-side); bottom: var(--wall-bar); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--wall-gap); }
+/* Under the cards: why they were picked, in plain words, then Not now and All of today (src/shell/places.css). */
+#why {
+  position: absolute; left: var(--wall-side); right: var(--wall-side); bottom: var(--wall-low);
+  display: flex; align-items: center; gap: var(--space-2);
+  color: var(--on-painting); font-size: var(--text-s); pointer-events: auto; animation: fade .6s ease both;
+}
+#why-text { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; text-shadow: var(--why-shadow); }
+#not-now, #all-today { flex: none; min-height: var(--target); padding: 0 var(--pill-side); border-radius: var(--pill-radius); font-size: var(--text-m); font-weight: var(--weight-strong); white-space: nowrap; }
+#not-now { background: var(--glass-dim); color: var(--on-painting); border: var(--border) solid var(--glass-dim-edge); }
+#all-today { background: var(--paper); color: var(--ink); border: var(--border) solid transparent; }
+
+/* The pinned note: while a note waits, it stays in the top corner between its turns. Tap to read it. */
+#pin {
+  position: absolute; right: var(--pin-right); top: max(var(--pin-top), var(--alert-room, var(--pin-top))); width: var(--pin-width);
+  padding: var(--space-2) var(--space-2) calc(var(--space-1) * 1.75); border: 0; border-radius: var(--pin-radius); text-align: left;
+  background: var(--card-note); color: var(--ink-strong); pointer-events: auto;
+  transform: rotate(1.5deg);
+  box-shadow: var(--pin-shadow);
+  animation: pin-in .6s cubic-bezier(.2, .8, .2, 1) both;
+  transition: opacity .8s ease, top .45s cubic-bezier(.2, .8, .2, 1);
+}
+#stage.has-status #pin { top: max(var(--pin-top-status), var(--alert-room, var(--pin-top-status))); }
+#pin::before { /* the tack */
+  content: ""; position: absolute; left: 50%; top: calc(var(--space-1) * -1.25); width: var(--pin-tack); height: var(--pin-tack); margin-left: calc(var(--pin-tack) / -2); border-radius: 50%;
+  background: radial-gradient(circle at 36% 34%, var(--pin-tack-light), var(--action) 68%); box-shadow: var(--pin-tack-shadow);
+}
+#pin.quiet { opacity: .7; }
+#pin .pin-paper { border-radius: calc(var(--space-1) * 1.25); overflow: hidden; background: repeating-linear-gradient(var(--card-note) 0 var(--pin-rule), var(--card-note-line) var(--pin-rule) var(--pin-rule-end)); }
+#pin .pin-paper svg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+#pin .pin-text {
+  padding: calc(var(--space-1) * 1.25) calc(var(--space-1) * 1.5) calc(var(--space-1) * 1.5); font: 400 var(--pin-text)/1.08 var(--font-heading); letter-spacing: -.02em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+#pin .pin-text.under { padding-top: var(--border); font-size: var(--text-s); -webkit-line-clamp: 2; }
+#pin .pin-by { margin-top: calc(var(--space-1) * 1.25); font-size: var(--wall-small); font-weight: var(--weight-strong); color: var(--action); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pin .pin-more {
+  position: absolute; right: calc(var(--space-1) * -1.75); top: calc(var(--space-1) * -1.75); min-width: var(--pin-badge); height: var(--pin-badge); padding: 0 calc(var(--space-1) * 1.5); border-radius: calc(var(--pin-badge) / 2);
+  display: grid; place-items: center; background: var(--action); color: var(--on-action); font-size: var(--card-small); font-weight: var(--weight-label);
+  box-shadow: var(--pin-badge-shadow);
+}
+
+/* Cards: drawn by the screen from each card's template. No card brings its own code. */
+.card {
+  --accent: var(--card-accent);
+  position: relative; pointer-events: auto; overflow: hidden;
+  padding: var(--frame-card-pad); border-radius: var(--frame-card-radius);
+  background: var(--paper);
+  box-shadow: var(--frame-card-shadow);
+  animation: rise .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms);
+}
+.card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--frame-card-stripe); background: var(--accent); }
+.card.leaving { animation: sink .32s ease-in both; }
+.card[data-card="note"] { background: var(--card-note); }
+/* The parts inside a card (eyebrow, title, detail, big, drawing, rows, bars, actions) are the kit's: src/kit/cards.css,
+   linked after this file. Here is only how a card sits on the painting: its paper, its shadow, how it rises. */
+
+/* 3 and 4. Today, an applet, the one back button, connecting a phone: src/shell/places.css */
+#system { position: absolute; inset: 0; pointer-events: none; }
+#system > * { pointer-events: auto; }
+
+#alerts { position: absolute; left: var(--wall-edge); right: var(--wall-edge); top: var(--wall-edge); display: flex; flex-direction: column; gap: var(--space-2); pointer-events: none; }
+.alert {
+  pointer-events: auto; display: flex; align-items: center; gap: var(--alert-gap); padding: var(--alert-pad);
+  background: var(--alert-paper); border: var(--alert-line) solid var(--alert-edge); border-radius: var(--alert-radius);
+  box-shadow: var(--alert-shadow); animation: drop .5s cubic-bezier(.2, .8, .2, 1) both, glow 2.4s ease-in-out .5s infinite;
+}
+.alert .words { flex: 1; min-width: 0; }
+.alert .t { font: 400 var(--alert-title)/1.04 var(--font-heading); letter-spacing: var(--track-heading); color: var(--alert-ink); }
+.alert .d { margin-top: calc(var(--space-1) * .75); font-size: var(--text-s); color: var(--alert-quiet); }
+.alert button { flex: none; min-height: var(--alert-button); padding: 0 var(--alert-button-side); border: 0; border-radius: var(--alert-button-radius); background: var(--alert-action); color: var(--on-alert-action); font-size: var(--alert-button-text); font-weight: var(--weight-label); }
+
+/* Undo: takes the why line's place for a few seconds after a tap that changed something for everyone. */
+#undo {
+  position: absolute; left: 50%; bottom: var(--undo-low); transform: translateX(-50%);
+  display: flex; align-items: center; gap: calc(var(--space-1) * 1.75); padding: var(--undo-pad); border-radius: var(--radius-pill);
+  background: var(--glass); color: var(--on-glass); font-size: var(--text-s); white-space: nowrap;
+  animation: fade .3s ease both;
+}
+#undo-btn { border: 0; min-height: var(--undo-button); padding: 0 var(--undo-button-side); border-radius: var(--radius-pill); background: var(--on-painting); color: var(--undo-ink); font-size: var(--text-s); font-weight: var(--weight-label); }
+#stage.undoing #why { visibility: hidden; }
+
+#status { position: absolute; right: var(--wall-edge); top: var(--space-5); padding: calc(var(--space-1) * 1.5) var(--space-3); border-radius: var(--radius-pill); background: var(--glass-quiet); color: var(--on-glass); font-size: var(--wall-small); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(var(--move-rise)); } }
+@keyframes sink { to { opacity: 0; transform: translateY(var(--move-sink)); } }
+@keyframes up { from { transform: translateY(var(--move-up)); opacity: 0; } }
+@keyframes drop { from { transform: translateY(calc(var(--move-drop) * -1)); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pin-in { from { opacity: 0; transform: translateY(calc(var(--move-pin) * -1)) rotate(1.5deg); } }
+@keyframes glow { 50% { box-shadow: var(--alert-glow); } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

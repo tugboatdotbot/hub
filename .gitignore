@@ -1,0 +1,40 @@
+# Household data and local credentials
+.env
+.env.*
+*.sqlite*
+*.db
+*.db-shm
+*.db-wal
+*.tugboat
+*.hubhome
+*.key
+*.secret
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.apk
+*.aab
+*.zip
+*.tar
+*.tgz
+
+# Dependencies, downloaded art and builds
+node_modules/
+dist/
+.cache/
+__pycache__/
+assets/source/
+assets/optimized/
+build/
+*.blend*
+*.log
+docs/site/index.json
+check-output/
+.DS_Store
+Thumbs.db
+
+# Local screenshot output and temporary homes
+/previews/
+/trial-profile/

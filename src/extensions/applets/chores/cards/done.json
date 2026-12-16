@@ -1,0 +1,11 @@
+{
+  "id": "done",
+  "version": 1,
+  "name": "Chores all done",
+  "accent": "#3f6b4a",
+  "layout": [
+    { "part": "eyebrow", "text": "Chores" },
+    { "part": "title", "text": "{{title}}" },
+    { "part": "detail", "text": "{{detail}}", "when": "detail", "tone": "quiet" }
+  ]
+}

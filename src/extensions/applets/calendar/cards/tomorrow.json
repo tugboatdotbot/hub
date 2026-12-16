@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Tomorrow on the calendar",
+  "layout": [
+    { "part": "eyebrow", "text": "Tomorrow" },
+    { "part": "rows", "from": "rows", "text": "{{time}} · {{label}}" },
+    { "part": "detail", "tone": "quiet", "text": "{{more}}", "when": "more" },
+    { "part": "actions", "items": [{ "label": "Open Calendar", "open": "calendar", "view": "tomorrow" }] }
+  ]
+}

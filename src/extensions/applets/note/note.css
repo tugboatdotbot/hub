@@ -1,0 +1,85 @@
+/* The Hub editor uses natural-size controls. The original wall keeps its scaled sheet. */
+.composer, .drawing { display: contents; }
+
+[data-layout="phone"] body {
+  padding: var(--space-3) var(--page-side);
+  max-width: 74rem;
+  margin-inline: auto;
+}
+[data-layout="phone"] .composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--space-5);
+  align-items: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2);
+  margin: calc(-1 * var(--space-2));
+  min-height: 0;
+}
+[data-layout="phone"] .choices {
+  grid-row: 1;
+  min-width: 0;
+  overflow: visible;
+}
+[data-layout="phone"] .drawing { display: block; }
+[data-layout="phone"] .sheet {
+  width: min(100%, 32rem, max(18rem, 93dvh));
+  min-height: 0;
+  margin-inline: auto;
+  border-radius: var(--radius);
+  background: repeating-linear-gradient(var(--card-note) 0 var(--card-note-rule), var(--card-note-line) var(--card-note-rule) var(--card-note-rule-end));
+  box-shadow: inset 0 0 0 var(--border) var(--card-note-line);
+  color: var(--card-pen);
+}
+[data-layout="phone"] .hint {
+  color: inherit;
+  font: italic var(--text-l)/var(--line) var(--font-heading);
+  padding: var(--space-3);
+  text-align: center;
+}
+[data-layout="phone"] .tools {
+  justify-content: center;
+  margin: var(--space-2) 0 0;
+}
+[data-layout="phone"] .end { padding-top: var(--space-3); }
+[data-layout="phone"] .end .primary { min-height: var(--target); font-size: var(--text-m); }
+[data-layout="phone"] .error { margin: 0 0 var(--space-2); }
+[data-layout="phone"] section { margin: 0 0 var(--space-4); }
+[data-layout="phone"] section:last-child { margin: 0; }
+[data-layout="phone"] h3 { margin-bottom: var(--space-2); }
+[data-layout="phone"] button { overflow-wrap: anywhere; max-width: 100%; }
+#custom { margin-bottom: var(--space-4); }
+#custom label { font: var(--text-xl)/var(--line-tight) var(--font-heading); color: var(--ink-strong); }
+#custom textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: calc(1.5 * var(--target));
+  font: inherit;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-block: var(--space-2);
+}
+#custom textarea::placeholder { color: var(--ink-quiet); }
+#remaining { font-variant-numeric: tabular-nums; }
+@media (max-width: 38em), (max-width: 46em) and (orientation: portrait) {
+  [data-layout="phone"] .composer { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+}
+@media (max-height: 25em) {
+  [data-layout="phone"] body { padding-block: var(--space-2); }
+  [data-layout="phone"] .end { padding-top: var(--space-2); }
+  [data-layout="phone"] .sheet {
+    width: min(100%, max(9rem, calc((100dvh - 2 * var(--target) - 4 * var(--space-2)) * 4 / 3)));
+  }
+  [data-layout="phone"] .tools button { padding-inline: var(--space-2); font-size: var(--text-s); }
+}
+@media (max-height: 12em) {
+  [data-layout="phone"] body { overflow: auto; display: block; }
+  [data-layout="phone"] .composer { overflow: visible; }
+}

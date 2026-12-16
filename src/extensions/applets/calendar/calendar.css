@@ -1,0 +1,58 @@
+/* The Calendar applet's own few styles: what the kit's agenda doesn't draw yet (the mark for now, a bar for
+   each person, all-day chips) and where the quiet "Updated" line sits. Every size and color is a kit token. */
+
+/* The quiet line and Refresh now: under the view on both layouts, above the wall's tabs. */
+.screen > .status { order: 2; flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--target-gap); }
+.status meadow-notice { flex: 1; min-width: 0; align-items: center; }
+.status button { flex: none; font-size: var(--text-s); }
+
+.view { display: flex; flex-direction: column; gap: var(--space-4); }
+
+/* A long day scrolls in the middle. Its last lines fade out, so a row that is cut reads as "there is more below"
+   and not as a mistake; the room under the list lets its end scroll clear of the fade. */
+.screen > main { padding-bottom: var(--space-4); -webkit-mask-image: linear-gradient(var(--mask) calc(100% - var(--space-4)), transparent); mask-image: linear-gradient(var(--mask) calc(100% - var(--space-4)), transparent); }
+
+/* The day's events are what the eye lands on: what is still to come has its time in full ink. */
+meadow-agenda .event:not(.over) .hour { color: var(--ink); }
+
+/* Week on the wall: an ordinary week fits without scrolling. A day is two lines at most: its events run down,
+   then across ("and 2 more" last), under the day's name. The phone keeps the kit's one line per event. */
+[data-layout="wall"] meadow-week .week-day { padding: var(--space-2) 0; min-height: var(--target); }
+[data-layout="wall"] meadow-week .lines { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: minmax(0, max-content); justify-content: start; gap: 0 var(--space-4); line-height: 1.25; }
+[data-layout="wall"] meadow-week .lines > :only-child { grid-row: 1 / -1; align-self: center; }
+
+/* All-day things, first, as chips. They are read, not tapped. */
+.allday { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.allday li { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--person-soft); font-size: var(--text-s); font-weight: var(--weight-strong); }
+.allday li.everyone { background: var(--soft); padding-left: var(--space-3); }
+.allday .what { min-width: 0; overflow-wrap: anywhere; }
+
+/* Today's own heading is the screen's; a day's sheet is headed by the sheet. */
+meadow-agenda.headed .day:first-child .day-name { display: none; }
+
+/* The day as a line: a mark for now, between what's over and what's still to come. */
+meadow-agenda li.now-mark { border-top: var(--border-strong) solid var(--action); display: flex; }
+meadow-agenda li.now-mark + li { border-top: 0; }
+meadow-agenda .now-mark span {
+  padding: 0 var(--space-2); border-radius: 0 0 var(--radius-s) var(--radius-s); background: var(--action); color: var(--on-action);
+  font: var(--weight-label) var(--text-s)/var(--line) var(--font-body); letter-spacing: var(--track-label); text-transform: uppercase; font-variant-numeric: tabular-nums;
+}
+/* What's on now. */
+meadow-agenda .event.happening .hour { color: var(--ink-strong); }
+meadow-agenda .on-tag { display: block; color: var(--action); font-size: var(--text-s); font-weight: var(--weight-label); letter-spacing: var(--track-label); text-transform: uppercase; }
+/* An event for several people: a bar in each one's color. One for everyone: the ink color. */
+meadow-agenda .event .bar + .bar { margin-left: calc(var(--space-3) * -1 + var(--space-1) / 2); }
+meadow-agenda .event.everyone .bar { background: var(--ink); }
+meadow-agenda .event.over.everyone .bar { opacity: var(--dim); }
+
+/* The month's name is the screen's heading. */
+#view-month meadow-month .month-name { position: absolute; width: var(--border); height: var(--border); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A sheet's heading takes the focus so a screen reader starts there; it isn't a thing to tap, so it shows no ring
+   (one showed when a card on the painting opened Calendar straight at tomorrow's sheet). */
+meadow-sheet h2:focus { outline: none; }
+
+/* One event, in a sheet. */
+.detail { display: flex; flex-direction: column; gap: var(--space-3); }
+.detail .when { font-size: var(--text-l); line-height: var(--line-tight); }
+.detail .who { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }

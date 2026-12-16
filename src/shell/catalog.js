@@ -1,0 +1,720 @@
+// Applet catalog. Each page is addressable, but prompts, imports and draft
+// edits stay in memory. The brain owns validation, access and all persistence.
+import { request } from "/shell/library-api.js";
+import { icon, tile, valley } from "./catalog-art.js";
+
+const $ = (id) => document.getElementById(id);
+const main = $("content"), sheet = $("sheet");
+const types = { applet: "Applet", card: "Card", slide: "Slide", scene: "Scene", automation: "Automation", collection: "Collection", feed: "Source" };
+const pages = { browse: "Browse", installed: "Installed", sources: "Sources", sharing: "Sharing", create: "Create with AI", import: "Import" };
+const status = { fresh: "Up to date", missing: "Unavailable", stale: "Out of date", error: "Couldn’t refresh", sample: "Sample data" };
+const reviewState = { pending: "Pending review", approved: "Approved", rejected: "Declined", sent: "Sent for review" };
+const filters = () => ({ search: "", kind: "", category: "" });
+const choices = { browse: filters(), installed: filters() };
+let data, draft, busy = false, noticeTimer, route = "", promptText = "", jsonText = "";
+let origin = "browse", lastCard, draftSource, scroll = 0, view = 0;
+
+// Never interpret item, prompt or bundle text as markup.
+function el(tag, cls = "", ...children) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  node.append(...children.flat().filter((c) => c != null && c !== false));
+  return node;
+}
+function attr(node, values) {
+  for (const [key, value] of Object.entries(values)) node.setAttribute(key, String(value));
+  return node;
+}
+const text = (s, cls = "muted") => el("p", cls, s);
+const eyebrow = (s) => el("div", "eyebrow", s);
+const label = (name, field) => el("label", "field", el("span", "", name), field);
+const badge = (s, style = "") => el("span", "badge " + style, s);
+function button(name, go, glyph, cls = "") {
+  const b = el("button", cls, glyph && icon(glyph), name);
+  b.type = "button";
+  b.onclick = () => { if (!busy) go(b); };
+  return b;
+}
+const action = (name, go, glyph) => button(name, go, glyph, "primary");
+const link = (name, target, glyph, cls = "") => attr(el("a", "button " + cls, glyph && icon(glyph), name), { href: "#" + target });
+const back = (page) => link("Back to " + pages[page], page, "back", "plain backlink");
+const find = (id) => data.items.find((item) => item.id === id);
+const itemLink = (item) => "item/" + encodeURIComponent(item.id);
+const providerName = () => window.MEADOW_PHONE && data.provider?.includes("ChatGPT via Codex") ? "Offline templates" : (data.provider || "Offline templates");
+const createLabel = () => providerName().startsWith("Offline") ? "Create from an idea" : "Create with AI";
+const missing = (f) => !f || ["missing", "stale", "error"].includes(f.status);
+function sourcesFor(item) {
+  return (item.requires ?? []).map((id) => data.feeds.find((f) => f.id === id) ?? { id, name: id, status: "missing" });
+}
+function error(message) {
+  const box = $("error");
+  box.hidden = !message;
+  if (message) box.replaceChildren(icon("info"), el("span", "", message),
+    attr(button("", () => error(""), "close", "plain"), { "aria-label": "Dismiss error" }));
+}
+function notice(message = "") {
+  clearTimeout(noticeTimer);
+  $("notice").textContent = message;
+  if (message) noticeTimer = setTimeout(() => notice(), 3800);
+}
+
+// A PIN pad from library-api must be able to appear above the page. Close
+// confirmation dialogs before starting any request.
+async function run(message, work) {
+  if (busy) return;
+  error("");
+  notice();
+  busy = true;
+  const start = view;
+  const fields = [...main.querySelectorAll("textarea, input:not([type=search])")];
+  for (const field of fields) field.readOnly = true;
+  main.setAttribute("aria-busy", "true");
+  $("progress").textContent = message;
+  const timer = setTimeout(() => { $("progress").hidden = false; }, 250);
+  try { await work(() => start === view); } catch (e) { error(e.message || "Couldn’t reach Meadow. Try again."); }
+  finally {
+    busy = false;
+    for (const field of fields) field.readOnly = false;
+    clearTimeout(timer);
+    $("progress").hidden = true;
+    main.removeAttribute("aria-busy");
+  }
+}
+
+function dialog(title, content, go, cancel = "Cancel", danger = false) {
+  const close = () => sheet.close();
+  const actions = el("div", "actions", button(cancel, close));
+  sheet.replaceChildren(
+    el("div", "dialog-top", attr(el("h2", "", title), { id: "sheet-heading" }),
+      attr(button("", close, "close", "plain"), { "aria-label": "Close" })),
+    el("div", "dialog-content", content), actions);
+  sheet.showModal();
+  if (go) actions.append(button(go.label, () => { close(); go.confirm(); }, null, danger ? "danger" : "primary"));
+  actions.firstChild.focus();
+  return actions;
+}
+
+function change(method, params, message, destination) {
+  const start = route;
+  const focused = document.activeElement?.textContent;
+  return run("Saving changes…", async () => {
+    // Another screen may have changed or removed the item since we opened it.
+    const item = find(params.id);
+    if (item?.edit && ["configure","enable","update","rollback","remove","submit"].includes(method)) {
+      params = { ...params, expected: item.edit };
+      if (method === "update") params.version = item.nextVersion;
+    }
+    data = received(await request(method, params));
+    if (method === "install") {
+      choices.installed = filters();
+      if (start === "draft") { draft = null; promptText = ""; jsonText = ""; }
+    }
+    if (route === start && destination && destination !== route) {
+      history.replaceState(null, "", "#" + destination);
+      render();
+    } else {
+      const y = window.scrollY;
+      render(false);
+      window.scrollTo(0, y);
+      const node = [...main.querySelectorAll("button")].find((b) => b.textContent === focused && !b.disabled)
+        ?? main.querySelector(".manage button, .contributions button");
+      (node ?? main).focus({ preventScroll: true });
+    }
+    notice(message);
+  });
+}
+
+function hero() {
+  return el("section", "hero", valley(),
+    el("div", "hero-copy", el("h1", "", "Applet catalog"),
+      text("Find something for your home or make your own."),
+      el("div", "actions", link(createLabel(), "create", "spark", "primary"), link("Import", "import", "import", "secondary"))));
+}
+
+function itemCard(item, installedOnly) {
+  const detail = [types[item.kind], item.category].filter(Boolean).join(" · ");
+  const state = item.update ? badge("Update", "gold") : item.installed && !item.enabled ? badge("Off") :
+    item.installed && !installedOnly ? badge("Installed") : null;
+  const info = sourcesFor(item).filter(missing);
+  const byline = item.author === "Community" ? detail + " · Community" : detail;
+  const card = attr(el("a", "item", el("div", "row", tile(item),
+    el("div", "grow", el("h3", "", item.title), el("span", "meta", byline)), icon("next")),
+    text(item.description, "description"),
+    (state || info.length > 0) && el("div", "flags", state, info.map((f) => badge(f.name + " · " + status[f.status], "gold")))),
+    { href: "#" + itemLink(item) });
+  card.onclick = () => { lastCard = item.id; scroll = window.scrollY; };
+  return card;
+}
+
+function select(name, options, value, onChange) {
+  const node = attr(el("select"), { "aria-label": name });
+  for (const [id, title] of options) node.add(new Option(title, id));
+  node.value = value;
+  node.onchange = () => onChange(node.value);
+  return el("div", "select", node, icon("down"));
+}
+
+function openHere(id) {
+  return attr(el("a", "button primary", icon("next"), "Open now"), {href:"/?library=" + encodeURIComponent(id)});
+}
+
+function library(installed) {
+  origin = installed ? "installed" : "browse";
+  const q = choices[origin];
+  const items = data.items.filter((i) => i.kind !== "feed" && (!installed || i.installed));
+  const results = el("div", "results");
+  const summary = attr(el("span", "sr"), { role: "status" });
+  const search = attr(el("input"), { type: "search", placeholder: installed ? "Search installed items" : "Search the catalog", "aria-label": "Search catalog" });
+  search.value = q.search;
+  search.oninput = () => { q.search = search.value; showItems(); };
+  const options = (key, name, choices) => {
+    if (!choices.some(([v]) => v === q[key])) q[key] = "";
+    return select(name, [["", name], ...choices], q[key], (v) => { q[key] = v; showItems(); });
+  };
+  const kinds = options("kind", "All types", Object.entries(types).filter(([k]) => items.some((i) => i.kind === k)));
+  const categories = options("category", "All categories",
+    [...new Set(items.map((i) => i.category).filter(Boolean))].sort().map((v) => [v, v]));
+  const reset = button("Clear filters", () => {
+    Object.assign(q, filters());
+    search.value = "";
+    for (const x of [categories, kinds]) x.firstChild.value = "";
+    search.focus();
+    showItems();
+  }, "close", "plain");
+  const tools = el("div", "tools", el("div", "search", icon("search"), search), kinds, categories);
+  function showItems() {
+    const tokens = q.search.toLowerCase().trim().split(/\s+/);
+    const matches = items.filter((i) => {
+      const str = [i.title, i.description, i.author, types[i.kind], i.category].join(" ").toLowerCase();
+      return (!q.kind || q.kind === i.kind) && (!q.category || q.category === i.category) && tokens.every((w) => str.includes(w));
+    });
+    const filtering = q.search.trim() || q.kind || q.category;
+    summary.textContent = matches.length === 1 ? "1 result" : matches.length + " results";
+    results.replaceChildren();
+    const group = (title, list) => {
+      if (!list.length) return;
+      results.append(el("section", "group",
+        el("div", "group-head", el("h2", "", title, el("span", "count", list.length)), filtering && reset),
+        el("div", "grid", list.map((i) => itemCard(i, installed)))));
+    };
+    if (!matches.length) {
+      results.append(el("div", "empty", icon("search"), el("h2", "", filtering ? "No matches" : "Nothing here yet"),
+        filtering ? text("Try another search or clear your filters.") : text("Create a draft or import a Meadow recipe."),
+        filtering ? reset : link(createLabel(), "create", "spark")));
+    } else if (filtering) group("Results", matches);
+    else if (installed) {
+      group("Updates available", matches.filter((i) => i.update));
+      group("Added to your home", matches.filter((i) => !i.update && !i.builtin));
+      group("Built into Hub", matches.filter((i) => !i.update && i.builtin));
+    } else {
+      group("Explore", matches.filter((i) => !i.installed));
+      group("Already installed", matches.filter((i) => i.installed));
+    }
+  }
+  main.append(installed
+    ? el("div", "intro", el("h1", "", "Installed"), text("Manage what’s available in Today and on the wall."))
+    : hero(), tools, summary, results);
+  if (installed && data.added && find(data.added)?.enabled) {
+    main.firstChild.append(el("div", "open-added", openHere(data.added)));
+  }
+  showItems();
+  if (!installed && (data.canBrowse || data.remote)) main.append(el("div", "actions end",
+    button("Refresh community catalog", () => change("refresh", {}, "Community catalog refreshed."), "refresh")));
+}
+
+// A catalog is a snapshot. Expire a value on screen even if Wi-Fi drops.
+function received(next) {
+  for (const f of next.feeds) if (Number.isFinite(f.validFor)) f.until = Date.now() + f.validFor;
+  return next;
+}
+function sourceRow(f) {
+  const when = f.asOf == null ? "" : new Date(f.asOf).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const row = el("div", "source", el("div", "spread", el("strong", "", f.name), badge(status[f.status] ?? f.status, missing(f) ? "gold" : "green")),
+    f.summary && text(f.summary), when && text("Last reading · " + when, "meta"));
+  if (f.until) setTimeout(() => {
+    if (!row.isConnected) return;
+    row.replaceChildren(el("div", "spread", el("strong", "", f.name), badge("Refresh needed", "gold")),
+      text("Check Sources for a new reading."));
+  }, Math.max(0, f.until - Date.now()));
+  return row;
+}
+
+function sources() {
+  const feeds = [...data.feeds];
+  for (const item of data.items) {
+    if (item.kind !== "feed" || feeds.some((f) => f.id === item.id || f.name === item.title)) continue;
+    if (!sourcesFor(item).some((f) => feeds.some((known) => known.id === f.id))) {
+      feeds.push({ id: item.id, name: item.title, summary: item.description, status: "missing" });
+    }
+  }
+  main.append(el("div", "narrow", el("div", "intro", el("h1", "", "Sources"),
+    text("Check what your wall can use and when each source last updated."),
+    button("Refresh readings", () => change("list", {}, "Source status updated."), "refresh", "plain")),
+    el("div", "panel", feeds.length ? feeds.map(sourceRow) : text("No sources are available yet.")),
+    attr(el("a", "button quiet", "Open settings", icon("arrow")), { href: "/settings" })));
+}
+
+const ideas = ["Did we feed the dog?", "Good time to open the windows?", "Remind me to water my plants at 6 pm"];
+function chatInstructions() {
+  void run("Getting the recipe format…", async (current) => {
+    const brief = await request("brief");
+    if (!current()) return;
+    const box = attr(el("textarea"), { rows: 5, readonly: "", "aria-label": "Instructions for an AI chat" });
+    box.value = brief;
+    const status = attr(text("The instructions contain no household data or typed idea."), { role: "status" });
+    const controls = dialog("Use an AI chat", [
+      text("Copy these instructions into a chat you trust. Add your idea there. Leave out personal information."),
+      box, status, text("Paste the JSON answer into Import to check it and see a preview.")
+    ], null, "Done");
+    controls.append(button("Copy instructions", async () => {
+      try {
+        await navigator.clipboard.writeText(brief);
+        status.textContent = "Copied. Add your idea at the end in your chat.";
+      } catch {
+        box.focus();
+        box.select();
+        status.textContent = "Instructions selected. Use Copy on this device.";
+      }
+    }, null, "primary"), link("Import", "import", "import", "secondary"));
+    controls.lastChild.addEventListener("click", () => sheet.close());
+  });
+}
+import { dictation, takeIdea } from "/shell/hub-voice.js";
+function compose(importing) {
+  if (!importing) promptText = takeIdea() || promptText;
+  const provider = providerName();
+  const chatgpt = provider.includes("ChatGPT via Codex");
+  const cloud = provider.startsWith("Cloud");
+  const form = el("form", "panel compose");
+  const field = attr(el("textarea"), { required: "", rows: importing ? 7 : 4,
+    placeholder: importing ? "Paste a Meadow JSON bundle here" : "What would you like Hub to do?", "aria-describedby": "prompt-note" });
+  const input = label(importing ? "Recipe JSON" : "Describe your idea", field);
+  const note = attr(text(importing ? "You’ll review the recipe and its permissions before installation." :
+    chatgpt ? "Create with ChatGPT sends this idea and the recipe format through your signed-in Codex account. It uses your plan’s limits. Leave out private details."
+    : cloud ? "Creating a draft sends this text to your configured cloud AI. Leave out names, addresses and other personal information."
+      : "Your idea is processed locally when you create a draft. Nothing is installed until you review it.", "prompt-note"),
+    { id: "prompt-note" });
+  field.maxLength = importing ? 32768 : 1200;
+  field.value = importing ? jsonText : promptText;
+  field.oninput = () => {
+    if (importing) jsonText = field.value;
+    else promptText = field.value;
+    field.setCustomValidity("");
+  };
+  if (importing) {
+    const file = attr(el("input"), { type: "file", accept: ".json,application/json" });
+    file.onchange = async () => {
+      const chosen = file.files[0];
+      if (!chosen) return;
+      if (chosen.size > 32768) { error("Choose a recipe under 32 KB."); file.value = ""; return; }
+      try { field.value = await chosen.text(); field.oninput(); error(""); }
+      catch { error("Couldn’t open this file. Try pasting the recipe instead."); }
+    };
+    form.append(label("Choose a recipe file", file));
+    field.spellcheck = false;
+  } else {
+    form.append(el("div", "provider", icon(cloud ? "cloud" : "locked"), provider));
+  }
+  form.append(input, note);
+  if (!importing) {
+    const speak = el("button", "plain");
+    const hint = el("p", "prompt-note");
+    form.append(speak, hint);
+    dictation(field, speak, hint);
+  }
+  const submit = action(importing ? "Review import" : chatgpt ? "Create with ChatGPT" : "Create draft", () => {}, importing ? "import" : "spark");
+  submit.type = "submit";
+  const offline = !importing && !provider.startsWith("Offline") && button("Use offline templates", () => {
+    form.requestSubmit(local);
+  }, null, "plain");
+  const local = attr(el("button"), { type: "submit", hidden: "" });
+  form.append(el("div", "actions", offline, submit, local));
+  if (!importing) form.append(button("Use an AI chat", chatInstructions, "spark", "plain"));
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const value = field.value.trim();
+    const personalOnPhone = window.MEADOW_PHONE && data.provider?.includes("ChatGPT via Codex");
+    let params = e.submitter === local || personalOnPhone ? { prompt: value, offline: true }
+      : chatgpt ? { prompt: value, via: "chatgpt" } : { prompt: value };
+    if (!value) { field.setCustomValidity("Enter something to review."); field.reportValidity(); return; }
+    if (importing) {
+      try {
+        const bundle = JSON.parse(value.replace(/^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i, "$1"));
+        if (!bundle || Array.isArray(bundle) || typeof bundle !== "object") throw new Error();
+        params = { bundle };
+      } catch {
+        field.setCustomValidity("Choose or paste a valid Meadow JSON recipe.");
+        field.reportValidity();
+        return;
+      }
+    }
+    void run(importing ? "Checking this recipe…" : params.via === "chatgpt" ? "Creating with ChatGPT… This can take a minute." : "Making a draft…", async (current) => {
+      const result = await request(importing ? "import" : "draft", params);
+      if (!current()) return;
+      if (result.library) data = received(result.library);
+      draft = result;
+      draftSource = route;
+      location.hash = "draft";
+    });
+  };
+  const examples = el("section", "examples", el("h2", "", "Try an idea"),
+    ideas.map((idea) => {
+      const b = button(idea, () => {
+        field.value = idea;
+        field.oninput();
+        field.focus();
+      }, null, "example");
+      b.prepend(tile({ title: idea }));
+      b.append(icon("arrow"));
+      return b;
+    }));
+  examples.append(chatgpt ? link("Preview a ChatGPT example", "balcony", "next", "plain")
+    : link("Preview a garden routine", "garden", "next", "plain"));
+  main.append(el("div", importing ? "narrow" : "creator", back("browse"),
+    el("div", "intro", el("h1", "", importing ? "Import a recipe" : createLabel()),
+      text(importing ? "Use a shared Meadow recipe or paste a JSON draft from your AI chat." : "Describe what would help at home. You can change it before installing.")),
+    importing ? form : el("div", "compose-grid", form, examples)));
+}
+
+// Keep an actual portrait or landscape viewport even on a narrow phone.
+// Always use the brain's own preview page, never an imported document.
+let observer;
+function preview(item, config) {
+  const frame = attr(el("iframe"), { src: "/catalog-preview", title: "Meadow sample preview" });
+  const stage = el("div", "device", frame);
+  const area = el("div", "preview-area", stage);
+  let portrait = true, sample = true;
+  const send = () => frame.contentWindow?.postMessage({ type: "meadow:preview", item, config, mode: sample ? "sample" : "missing" }, location.origin);
+  frame.onload = send;
+  const resize = () => {
+    const w = portrait ? 430 : 688, h = portrait ? 688 : 430;
+    const scale = Math.min(area.clientWidth / w, area.clientHeight / h);
+    stage.style.width = w * scale + "px";
+    stage.style.height = h * scale + "px";
+    frame.width = w;
+    frame.height = h;
+    frame.style.transform = "scale(" + scale + ")";
+  };
+  observer = new ResizeObserver(resize);
+  observer.observe(area);
+  const tall = button("Portrait", () => orient(true), "portrait");
+  const wide = button("Landscape", () => orient(false), "landscape");
+  const orientation = attr(el("div", "segmented orientation", tall, wide), { role: "group", "aria-label": "Preview orientation" });
+  function orient(value) {
+    portrait = value;
+    attr(tall, { "aria-pressed": portrait });
+    attr(wide, { "aria-pressed": !portrait });
+    resize();
+    send();
+  }
+  orient(true);
+  const example = button("Sample", () => mode(true));
+  const absent = button("Missing data", () => mode(false));
+  function mode(value) {
+    sample = value;
+    attr(example, { "aria-pressed": sample });
+    attr(absent, { "aria-pressed": !sample });
+    send();
+  }
+  mode(true);
+  const expand = attr(button("Preview", () => {
+    const dialog = panel.closest("dialog");
+    if (dialog) { dialog.close(); return; }
+    // Keep the edited draft and the selected mode across both sizes.
+    const modal = attr(el("dialog", "big-preview"), { "aria-label": "Larger preview" });
+    const space = el("div", "preview-space");
+    space.style.height = panel.offsetHeight + "px";
+    panel.replaceWith(space);
+    document.body.append(modal);
+    modal.append(panel);
+    expand.replaceChildren(icon("close"), "Done");
+    expand.setAttribute("aria-label", "Close larger preview");
+    modal.onclose = () => {
+      space.replaceWith(panel);
+      modal.remove();
+      expand.replaceChildren(icon("enlarge"), "Preview");
+      expand.setAttribute("aria-label", "Enlarge preview");
+      expand.focus({ preventScroll: true });
+    };
+    modal.showModal();
+    expand.focus();
+  }, "enlarge", "plain expand"), { "aria-label": "Enlarge preview" });
+  const panel = el("section", "preview panel", el("div", "spread", expand, orientation),
+    area, attr(el("div", "segmented", example, absent), { role: "group", "aria-label": "Preview data" }));
+  return { panel, send };
+}
+
+function configFields(item, config, send) {
+  const fields = el("div", "fields");
+  const field = (key, title, type) => {
+    const input = key === "items" ? attr(el("textarea"), { rows: 4 }) : attr(el("input"), { type });
+    input.value = key === "items" ? config[key].join("\n") : config[key] ?? "";
+    input.required = key !== "items";
+    input.oninput = () => {
+      const s = input.value.trim();
+      input.setCustomValidity(input.required && !s ? "Enter a value." : "");
+      config[key] = key === "items" ? s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : s;
+      send();
+    };
+    fields.append(label(title, input));
+  };
+  if (item.editable) {
+    field("title", "Title", "text");
+    if (config.time != null) {
+      field("time", "Time", "time");
+      const options = el("div", "weekdays");
+      const days = new Set(config.days ?? [0,1,2,3,4,5,6]);
+      const names = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+      const update = () => [...options.children].forEach((b, i) => {
+        b.setAttribute("aria-pressed", String(days.has(i)));
+        b.disabled = days.size === 1 && days.has(i);
+      });
+      names.forEach((name, i) => options.append(attr(button(name.slice(0, 3), () => {
+        if (days.has(i)) days.delete(i);
+        else days.add(i);
+        if (days.size === 7) delete config.days;
+        else config.days = [...days].sort();
+        update();
+        options.dispatchEvent(new Event("input", {bubbles:true}));
+        send();
+      }), {"aria-label":name})));
+      update();
+      fields.append(el("div", "field", el("span", "", "Show on"), attr(options, {role:"group","aria-label":"Days of the week"})));
+    }
+    if (Array.isArray(config.items)) field("items", "List items, one per line");
+  }
+  return fields;
+}
+
+function detail(item, isDraft) {
+  if (!item) {
+    main.append(el("div", "empty", el("h1", "", "This item isn’t available"), back("browse")));
+    return;
+  }
+  if (item.kind === "feed") { sources(); return; }
+  const { id, installed, shareable, builtin } = item;
+  const config = isDraft ? (draft.edits ??= structuredClone(item.config)) : structuredClone(item.config);
+  const { panel, send } = preview(item, config);
+  const heading = el("div", "intro detail-heading", tile(item),
+    el("div", "grow", eyebrow(isDraft ? "Review draft" : [types[item.kind], item.category].filter(Boolean).join(" · ")),
+      el("h1", "", item.title), text(item.description),
+      el("div", "meta", [isDraft ? types[item.kind] : "", item.author, "Version " + item.version,
+        builtin ? "Built in" : "", installed ? item.enabled ? "Enabled" : "Disabled" : ""].filter(Boolean).join(" · "))));
+  const form = el("form", "editor");
+  const body = el("div", "body");
+  const footer = el("div", "save");
+  const earlier = isDraft ? draftSource : origin;
+  if (isDraft) {
+    const matches = draft.similar.map(find).filter((i) => i && i.kind !== "feed");
+    body.append(el("section", "draft", draft.why && text(draft.why, "reason"),
+      draft.checks.map((s) => el("div", "check", icon("check"), s)),
+      matches.length > 0 && el("div", "similar", el("strong", "", "Similar items"),
+        matches.map((i) => link(i.title, itemLink(i), "next", "plain")))));
+  }
+  if (item.editable) body.append(configFields(item, config, send));
+  if (item.kind === "automation") body.append(text("This displays a timed card on the wall. It cannot operate devices."));
+  if (item.kind === "scene") body.append(text("This preset uses artwork already in Meadow."));
+  const feeds = sourcesFor(item);
+  const permissions = el("section", "access", el("h2", "", "Access"),
+    item.permissions.length ? el("ul", "", item.permissions.map((p) => el("li", "", p))) : text("No permissions requested."),
+    feeds.length > 0 && el("div", "feeds", feeds.map(sourceRow)));
+  body.append(permissions);
+  if (item.genericSteps?.length) {
+    body.append(el("section", "access", el("h2", "", "Reusable steps"),
+      text("Only these standard steps go into a shared checklist. Your own edits stay in this home."),
+      el("ol", "", item.genericSteps.map((s) => el("li", "", s)))));
+  }
+  if (!installed || item.editable) {
+    const save = action(installed ? "Save changes" : "Install", () => {}, installed ? "check" : "add");
+    save.type = "submit";
+    const dirty = () => JSON.stringify(config) !== JSON.stringify(item.config);
+    form.oninput = () => {
+      save.disabled = installed && !dirty();
+      // A second management request would reload the item's saved config.
+      const hint = form.querySelector(".unsaved");
+      if (hint) {
+        hint.hidden = !dirty();
+        for (const b of form.querySelectorAll(".manage button")) b.disabled = !hint.hidden;
+        for (const link of form.querySelectorAll(".manage a")) link.hidden = !hint.hidden;
+      }
+    };
+    form.oninput();
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      if (installed && !dirty()) return;
+      if (installed) void change("configure", { id, config }, "Changes saved.");
+      else void change("install", { id, recipe: item.recipe, config }, "Installed. Open Today → Widgets. Share with a screen in More → Access.", "installed");
+    };
+    if (!installed && shareable && !builtin && data.autoShare) {
+      body.append(el("div", "callout", sharingNote(), link("Sharing settings", "sharing", "next", "plain")));
+    }
+    footer.append(link(isDraft ? (earlier === "import" ? "Edit import" : "Edit request") : "Cancel", earlier, null, "plain"), save);
+  }
+  if (installed) {
+    const tools = el("div", "manage", el("h2", "", "Manage"),
+      attr(text("Save your changes before managing this item.", "unsaved"), { hidden: "" }));
+    if (!builtin && item.enabled) tools.append(openHere(id));
+    tools.append(button(item.enabled ? "Disable" : "Enable", () => change("enable", { id, enabled: !item.enabled }, item.enabled ? "Disabled." : "Enabled.")));
+    const confirm = (method, name, summary, glyph, danger = false) => button(name, () =>
+      dialog(name + " “" + item.title + "”?", text(summary), {
+        label: name, confirm: () => change(method, { id }, "Catalog updated.", method === "remove" ? "installed" : null),
+      }, "Cancel", danger), glyph, danger ? "remove" : "");
+    if (item.update) {
+      const changes = item.nextSteps?.length
+        ? "New standard steps include “" + item.nextSteps.join("”, “") + "”. Your own list edits, title and schedule stay in place."
+        : "Install the available version for everyone in your home.";
+      tools.append(confirm("update", "Update", changes, "refresh"));
+    }
+    if (item.rollback) tools.append(confirm("rollback", "Roll back", "Restore the previous version for your home.", "undo"));
+    if (shareable) {
+      tools.append(button("Export recipe", () => exportRecipe(item), "export"));
+      tools.append(button("Submit for review", () => submit(item), "share"));
+    }
+    if (!builtin) tools.append(confirm("remove", "Remove", "Remove this item for everyone in your home. Any changes to it may be lost.", "trash", true));
+    body.append(tools);
+  }
+  form.append(heading, panel, body, footer);
+  main.append(back(earlier), form);
+}
+
+const privacy = "A shared recipe can include its topic, sources, rule and standard steps. Your title, list entries, time, conversation and credentials stay out of it.";
+function sharingNote() {
+  return text(data.remote ? "Automatic sharing is on. New eligible recipes go to the community catalog for review."
+    : "Automatic sharing is on. New eligible recipes go to your private review queue on this Meadow.");
+}
+const bundleView = (bundle) => attr(el("pre", "bundle", JSON.stringify(bundle, null, 2)), { tabindex: 0, "aria-label": "Recipe JSON" });
+
+function exportRecipe(item) {
+  return run("Preparing recipe…", async (current) => {
+    const bundle = await request("export", { id: item.id });
+    if (!current()) return;
+    const controls = dialog("Export recipe", [text(privacy), bundleView(bundle)], null, "Done");
+    const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }));
+    const file = (bundle.id || item.id).replace(/[^a-z0-9_-]/gi, "-") + ".json";
+    controls.append(attr(el("a", "button primary", icon("export"), "Download JSON"), { href: url, download: file }));
+    sheet.addEventListener("close", () => URL.revokeObjectURL(url), { once: true });
+  });
+}
+
+function submit(item) {
+  return run("Checking recipe…", async (current) => {
+    const bundle = await request("export", { id: item.id });
+    if (!current()) return;
+    dialog("Submit for review?", [
+      text(data.remote ? "Add this recipe to your review queue. Open Sharing to review what can be sent to the community." :
+        "This goes to your local review queue. No community catalog is connected.", "reason"),
+      text(privacy), bundleView(bundle),
+    ], { label: "Submit for review", confirm: () => change("submit", { id: item.id }, "Submitted for review.", "sharing") });
+  });
+}
+
+function review(entry) {
+  return run("Opening submission…", async (current) => {
+    const bundle = await request("review", { id: entry.id });
+    if (!current()) return;
+    const local = entry.status === "pending";
+    const send = data.remote && local;
+    const controls = dialog(entry.title, [text(reviewState[entry.status], "reason"),
+      text(entry.status === "approved" ? "A reviewer approved this recipe for the community catalog."
+        : entry.status === "rejected" ? "A reviewer declined this recipe. It stays installed in your home."
+        : !local ? "This recipe was sent to the community catalog for review." : send
+        ? "Check the exact recipe below. Sending it will share it with the community catalog for review."
+        : "This copy is in your local queue."), bundleView(bundle)],
+      send && { label: "Send for review", confirm: () => change("send", { id: entry.id }, "Sent to the community for review.") }, "Close");
+    if (local) controls.insertBefore(button("Withdraw", () => {
+      sheet.close();
+      void change("withdraw", { id: entry.id }, "Submission withdrawn.");
+    }, null, "remove"), controls.children[1] ?? null);
+  });
+}
+
+function sharing() {
+  const on = data.autoShare;
+  const policy = data.remote ?
+    "New eligible recipes will be sent automatically to the community catalog for review. You can turn this off at any time." :
+    "New eligible recipes will go into your local review queue. If you connect a community catalog later, turn sharing on again to send new submissions.";
+  const toggle = button(on ? "Turn off" : "Turn on", () => {
+    if (on) return change("autoShare", { enabled: false }, "Automatic sharing is off.");
+    dialog(data.remote ? "Send recipes automatically?" : "Queue recipes automatically?", [text(policy, "reason"), text(privacy)],
+      { label: data.remote ? "Turn on automatic sending" : "Turn on local review",
+        confirm: () => change("autoShare", { enabled: true }, "Automatic review is on.") });
+  }, null, on ? "" : "primary");
+  const list = el("div", "panel queue");
+  for (const entry of data.queue) {
+    const b = button("", () => review(entry), null, "submission");
+    b.append(el("div", "grow", el("div", "spread", el("strong", "", entry.title), badge(reviewState[entry.status])),
+      text(entry.summary), text(types[entry.kind] + " · Version " + entry.version, "meta")), icon("next"));
+    list.append(b);
+  }
+  if (!data.queue.length) list.append(text("No submissions yet. Open an installed item to submit a reusable recipe."));
+  main.append(el("div", "narrow", el("div", "intro", el("h1", "", "Sharing"),
+    text(data.remote ? "Community catalog connected" + (data.community ? " · " + data.community : "") : "Local review only", "provider")),
+    el("section", "panel contributions", el("div", "spread", el("h2", "", "Automatic contributions"), badge(on ? "On" : "Off", on ? "green" : "")),
+      on ? sharingNote() : text("Your creations stay private unless you choose to share them."),
+      text(privacy), el("div", "actions", toggle)),
+    el("div", "group-head", el("h2", "", "Review queue", el("span", "count", data.queue.length)),
+      data.remote && data.queue.some(q => q.status === "sent") &&
+        button("Check decisions", () => change("refresh", {}, "Review decisions updated."), "refresh", "plain")),
+    list));
+}
+
+function render(move = true) {
+  view++;
+  document.querySelector("dialog.big-preview[open]")?.close();
+  if (sheet.open) sheet.close();
+  observer?.disconnect();
+  const previous = route;
+  route = location.hash.slice(1) || "browse";
+  if (!data) return;
+  pages.create = createLabel();
+  const current = route.split("/")[0];
+  const section = current === "item" ? origin : ["installed", "sources", "sharing"].includes(current) ? current : "browse";
+  for (const a of document.querySelectorAll("nav a")) {
+    if (a.hash === "#" + section) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  main.replaceChildren();
+  if (current === "create" || current === "import") compose(current === "import");
+  else if (current === "draft" && draft) detail(draft.item, true);
+  else if (current === "item") detail(data.items.find((i) => itemLink(i) === route), false);
+  else if (current === "sources") sources();
+  else if (current === "sharing") sharing();
+  else library(current === "installed");
+  document.title = (main.querySelector("h1")?.textContent || "Catalog") + (current === "browse" ? "" : " · Applet catalog");
+  if (move) {
+    const returning = previous.startsWith("item/") && lastCard && current === origin;
+    const target = returning && [...main.querySelectorAll(".item")].find((a) => a.hash === "#" + itemLink({ id: lastCard }));
+    window.scrollTo(0, target ? scroll : 0);
+    (target || main).focus({ preventScroll: true });
+  }
+}
+async function openGarden() {
+  const fragment = location.hash;
+  const sample = await request(fragment === "#balcony" ? "balcony" : "garden");
+  if (location.hash !== fragment) return;
+  draft = sample;
+  draftSource = "create";
+  data = received(sample.library);
+  history.replaceState(null, "", "#draft");
+}
+function load() {
+  return run("Opening the catalog…", async () => {
+    try {
+      data = received(await request("list"));
+      if (["#garden", "#balcony"].includes(location.hash)) await openGarden();
+      render(false);
+    } catch (e) {
+      main.replaceChildren(el("section", "empty", el("h1", "", "Can’t open the catalog"), action("Try again", load, "refresh")));
+      throw e;
+    }
+  });
+}
+
+document.querySelector(".skip").onclick = (e) => { e.preventDefault(); main.focus(); };
+window.addEventListener("hashchange", () => {
+  error(""); notice();
+  if (["#garden", "#balcony"].includes(location.hash) && !busy) {
+    void run("Opening the example…", async () => { await openGarden(); render(); });
+  } else render();
+});
+void load();

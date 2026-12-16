@@ -1,0 +1,31 @@
+/* The Today board's cards, for the wall and the phone (src/shell/today.js). Sizes come from the kit's tokens, so the
+   phone layout follows by itself. The card's own box (paper, shadow) is each page's: shell.css or phone.css. */
+
+/* A card that opens its applet: the whole card is the button. It answers the finger at once. */
+.card.opens { cursor: pointer; transition: transform 90ms var(--ease), filter 90ms var(--ease); }
+.card.opens:active, .card.opens.pressed { transform: scale(.985); filter: brightness(.94); }
+.card .go { position: absolute; right: var(--space-4); top: var(--space-3); font: 400 var(--text-l)/1 var(--font-body); color: var(--card-ink-faint); pointer-events: none; }
+.card .row.more { justify-content: flex-start; font-size: var(--card-small); color: var(--card-ink-quiet); padding-bottom: 0; }
+.card .later { margin-top: var(--space-1); }
+.card.now::after { content: "Now"; position: absolute; right: calc(var(--space-4) + var(--text-l)); top: var(--space-3); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--accent); color: var(--on-action); font: var(--weight-label) var(--card-tiny)/2 var(--font-body); letter-spacing: var(--track-label); text-transform: uppercase; }
+[data-night] .card.now::after { background: color-mix(in srgb, var(--accent), var(--ink-strong) var(--night-accent-lift)); }
+
+/* The day's events: time, whose, what, who. */
+.today-events { --accent: var(--action); }
+.ev { display: flex; align-items: center; gap: var(--space-3); padding: calc(var(--space-1) * 1.6) 0; border-top: var(--border) solid var(--card-rule); }
+.eyebrow + .ev { border-top: 0; margin-top: calc(var(--space-1) * .75); }
+.ev-time { flex: none; width: 4.1em; font: 400 calc(var(--card-row) * 1.3)/1 var(--font-heading); letter-spacing: -.03em; font-variant-numeric: lining-nums; color: var(--ink-strong); white-space: nowrap; }
+.ev-time small { font: var(--weight-strong) .42em/1 var(--font-body); letter-spacing: .04em; color: var(--card-ink-quiet); }
+.ev-dot { flex: none; width: var(--card-who); height: var(--card-who); border-radius: 50%; background: var(--person, var(--ink-strong)); }
+.ev-what { flex: 1; min-width: 0; font-size: var(--card-row); font-weight: var(--weight-strong); color: var(--ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-who { flex: none; max-width: 40%; font-size: var(--card-small); color: var(--card-ink-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev.over { opacity: .5; }
+.ev.on .ev-what::after { content: " · now"; font-weight: 400; color: var(--card-ink-quiet); }
+
+.today-empty .detail { margin-top: var(--space-2); }
+.today-weather { margin: 0; font-size: var(--card-small); color: var(--card-ink-quiet); }
+
+/* Two short cards share a line. */
+.cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-content: start; }
+.cards-grid > * { grid-column: 1 / -1; min-width: 0; }
+.cards-grid > .half { grid-column: span 1; }

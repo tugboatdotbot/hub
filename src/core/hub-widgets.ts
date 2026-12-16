@@ -1,0 +1,84 @@
+import { randomBytes } from "node:crypto";
+import { WALL, type Asker } from "./lock.ts";
+import { Refusal } from "./refusal.ts";
+import { checkIdea, offlinePreview } from "./studio.ts";
+import type { Wall } from "./wall.ts";
+import { forgetWidget, widgetOptions } from "./widget-builder.ts";
+export { widgetOptions };
+
+// Only an explicit send creates an inbox entry. Never use a transcript, a
+// cloud draft, the catalog queue or a household task as the delivery channel.
+type Idea = {id:string; device:string; key:string; text:string; expires:number};
+const pending=new WeakMap<Wall,Idea[]>();
+const lifetime=60*60*1000;
+function inbox(wall:Wall){
+  const items=pending.get(wall);
+  if(!items?.length)return [];
+  const active=wall.phone?.currentIds();
+  const valid=items.filter(i=>i.expires>Date.now() && active?.has(i.device) &&
+    wall.household.view({phone:true,device:i.device,person:null},wall.settings.people).kitchen);
+  if(valid.length!==items.length)pending.set(wall,valid);
+  return valid;
+}
+export function widgetIdeas(wall:Wall,dismiss?:unknown){
+  const items=inbox(wall).filter(i=>i.id!==dismiss);
+  pending.set(wall,items);
+  return items.map(({id,text,device,expires})=>({id,text,screen:device.slice(-5),expires}));
+}
+export function forgetIdeas(wall:Wall,device:unknown){
+  forgetWidget(wall,device);
+  pending.set(wall,(pending.get(wall)??[]).filter(i=>i.device!==device));
+}
+
+function allowIdea(wall:Wall,from:Asker,text:string){
+  if(!from.phone||!wall.household.view(from,wall.settings.people).kitchen)
+    throw new Refusal(403,"Ask the host to allow kitchen controls or open Applets on the home PC.");
+  try{checkIdea(text);}
+  catch(e){throw new Refusal(400,(e as Error).message);}
+}
+export function reviewIdea(wall:Wall,from:Asker,text:string){
+  allowIdea(wall,from,text);
+  let preview;
+  try{
+    const {config,recipe}=offlinePreview(text);
+    preview={title:config.title,items:config.items,tool:recipe.tool,feeds:recipe.feeds};
+  }catch{ /* An unmatched idea can still be edited by the owner. */ }
+  return {kind:"idea",text,preview};
+}
+export function suggestWidget(wall:Wall,from:Asker,text:string,key:unknown){
+  allowIdea(wall,from,text);
+  if(typeof key!=="string"||!/^[a-zA-Z0-9_-]{12,80}$/.test(key))
+    throw new Refusal(400,"Review the idea again.");
+  const items=inbox(wall);
+  const same=items.find(i=>i.device===from.device && i.key===key);
+  if(same&&same.text!==text)throw new Refusal(409,"Review the changed idea again.");
+  if(!same){
+    if(items.length>=12||items.filter(i=>i.device===from.device).length>=4)
+      throw new Refusal(409,"Review the waiting ideas on the home PC first.");
+    pending.set(wall,[{id:randomBytes(12).toString("hex"),device:from.device,key,text,expires:Date.now()+lifetime},...items]);
+  }
+  return {message:"Idea sent. Open More, then Applet ideas on the home PC within an hour."};
+}
+
+export function visibleWidgets(wall:Wall,from:Asker,t:number){
+  if(from===WALL)return wall.library.live(t).cards;
+  const grants=wall.household.widgetGrants(from);
+  if(!grants.length)return [];
+  const allowed=new Set(widgetOptions(wall).filter(x=>x.shareable&&
+    grants.some(g=>g.id===x.id&&g.edit===x.edit)).map(x=>x.id));
+  return wall.library.live(t).cards.filter(card=>allowed.has(card.id));
+}
+export function widgetTap(wall:Wall,from:Asker,p:Record<string,unknown>,t:number){
+  const {id,day,revision,index,op}=p;
+  if(!visibleWidgets(wall,from,t).some(card=>card.id===id))
+    throw new Refusal(403,"This widget is no longer on this screen.");
+  try{
+    const params={id,day,revision,index,op};
+    if(from.phone)wall.callFromPhone(from,"shell","library.tap",params);
+    else wall.call("shell","library.tap",params);
+    return {ok:true};
+  }catch(e){
+    if(e instanceof Refusal)throw e;
+    throw new Refusal(409,"The widget changed. Check the latest version and try again.");
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "note",
+  "version": 1,
+  "name": "Leave a note",
+  "entry": "index.html",
+  "abilities": [
+    "notes.write"
+  ],
+  "reads": [
+    "members"
+  ],
+  "launcher": {
+    "label": "Leave a note",
+    "order": 1,
+    "hint": "Write or draw something for the household"
+  }
+}

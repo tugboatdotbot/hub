@@ -1,0 +1,75 @@
+/* Stars' own parts, from the kit's tokens only. Everything else is the kit's. */
+
+/* One panel per person: their chip, their count very large, then what they can aim for. */
+.panels { display: grid; grid-template-columns: 1fr; gap: var(--space-4); align-items: stretch; } /* side by side, a row of panels is one height */
+[data-layout="wall"] .panels.n2, [data-layout="wall"] .panels.n3 { grid-template-columns: 1fr 1fr; }
+.panels > .panel {
+  display: flex; flex-direction: column; gap: var(--space-3); min-width: 0;
+  padding: var(--space-4); border-radius: var(--radius); background: var(--paper-raised);
+  border: var(--border) solid var(--edge); border-top: var(--space-1) solid var(--person);
+}
+/* The person and their count share one line, as Chores heads each person; a long name puts the count under it. */
+.panel-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
+.panel-top meadow-person { min-width: 0; }
+.panel-top meadow-stars { margin-left: auto; }
+.panel-top meadow-stars .count { justify-content: flex-end; }
+
+/* A reward to aim for: its name and "14 of 20", over a bar in the person's color. */
+.aims { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.aim { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-2); border-top: var(--border) solid var(--rule); }
+.aim-words { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.aim .title { font-weight: var(--weight-strong); color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.aim .of { color: var(--ink-quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.aim .track { display: block; height: var(--bar); border-radius: var(--radius-pill); background: var(--rule); overflow: hidden; }
+.aim .fill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--person, var(--star)); transition: width var(--quick) var(--ease); }
+.aim.ready .of { color: var(--star); }
+.aim.ready .give { width: 100%; }
+
+/* "See what happened": a plain framed button at the foot of the panel, so it reads as something to tap. */
+.panel .history { align-self: flex-start; margin-top: auto; min-height: var(--target); }
+.hint { margin: 0; }
+
+/* The rewards list (phone). */
+.rewards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.reward-row {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); text-align: left;
+  padding: var(--space-3) var(--space-4); background: var(--paper-raised); border-color: var(--edge); height: auto;
+}
+.reward-row .title { font-weight: var(--weight-strong); color: var(--ink); overflow-wrap: anywhere; }
+.reward-row .meta { color: var(--ink-quiet); font-size: var(--text-s); }
+
+/* The price, in the reward sheet. */
+.price { display: flex; align-items: center; gap: var(--target-gap); }
+.price-show { flex: 1; text-align: center; }
+.price-n { font: 400 var(--text-xl)/1 var(--font-heading); color: var(--ink-strong); font-variant-numeric: lining-nums; }
+
+/* Keep one scrolling middle on small screens. Place the recipient
+   picker under the whole reward on a wide tablet. */
+.reward-form { display: grid; gap: var(--space-4); }
+.reward-form > section { min-width: 0; }
+#sheet .error:empty { display: none; }
+@media (min-width: 46em) {
+  [data-layout="phone"] .panels:is(.n2,.n3),
+  .reward-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reward-form > section:last-child { grid-column: 1 / -1; }
+  .reward-form meadow-people { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-height: 22em) {
+  [data-layout="phone"] .screen { gap: var(--space-1); padding-block: var(--space-2); }
+  [data-layout="phone"] .screen > header { display: none; }
+  [data-layout="phone"] meadow-sheet .panel { max-height: 100%; gap: var(--space-2); padding-block: var(--space-2); }
+  [data-layout="phone"] meadow-sheet .panel > .eyebrow { display: none; }
+  [data-layout="phone"] meadow-sheet .panel > h2 { font-size: var(--text-l); }
+}
+
+/* What happened. */
+.history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.history-list li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: var(--border) solid var(--rule); }
+.history-list .words { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.history-list .when { font-size: var(--text-s); }
+.history-list .n { font-variant-numeric: tabular-nums; font-weight: var(--weight-strong); color: var(--star); white-space: nowrap; }
+.history-list .spent .n { color: var(--ink-quiet); }
+
+/* Something wrong: said in the foot, where it is seen, above the one main action. */
+.foot { flex-wrap: wrap; }
+.foot > meadow-notice { flex: 1 1 100%; }

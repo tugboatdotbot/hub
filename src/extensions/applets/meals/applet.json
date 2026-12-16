@@ -1,0 +1,13 @@
+{
+  "id": "meals",
+  "version": 1,
+  "name": "Meals",
+  "entry": "index.html",
+  "phone": true,
+  "records": {
+    "meal": { "name": "text" },
+    "dinner": { "day": "date", "meal": "ref:meal?" }
+  },
+  "cards": ["tonight"],
+  "launcher": { "label": "Meals", "order": 20, "hint": "Dinners this week" }
+}

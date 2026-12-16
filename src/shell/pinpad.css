@@ -1,0 +1,43 @@
+/* The grown-ups' number pad over one of Meadow's own pages (src/shell/pinpad.js). Sizes are the kit's tokens. */
+.pinpad { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; background: var(--shade); pointer-events: auto; }
+#stage > .pinpad { position: absolute; }
+.pinpad-panel {
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-3);
+  padding: var(--space-5) var(--page-side) var(--space-4); background: var(--paper); color: var(--ink);
+  border-radius: calc(var(--radius) * 1.8) calc(var(--radius) * 1.8) 0 0; box-shadow: var(--lift);
+  font: var(--text-m)/var(--line) var(--font-body);
+}
+.pinpad-panel meadow-pin { width: 100%; }
+.pinpad-panel meadow-pin h2 { margin: 0; font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); }
+.pinpad-panel meadow-pin .key { border: var(--border) solid var(--edge); border-radius: var(--radius); color: var(--ink); cursor: pointer; }
+.pinpad-panel meadow-pin .error { min-height: 1.4em; color: var(--warn); font-size: var(--text-s); }
+.pinpad-cancel {
+  min-height: var(--target); width: 100%; max-width: 22em; border: var(--border) solid var(--edge); border-radius: var(--radius);
+  background: transparent; color: var(--ink); font: var(--weight-strong) var(--text-m)/1 var(--font-body); cursor: pointer;
+}
+
+/* The owner settings pad uses the handheld controls at their natural size. */
+dialog.pinpad {
+  width: min(25rem, calc(100% - 2 * var(--space-2))); max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-2)); margin: auto; padding: 0;
+  align-items: flex-start; overflow: auto; overscroll-behavior: contain;
+  border: 0; border-radius: calc(var(--radius) * 1.8); background: var(--paper); box-shadow: var(--lift);
+}
+dialog.pinpad:not([open]) { display: none; }
+dialog.pinpad::backdrop { background: var(--shade); }
+dialog.pinpad .pinpad-panel { box-shadow: none; min-width: 0; outline: none; }
+dialog.pinpad .pinpad-panel > p { text-align: center; margin: 0; color: var(--ink-quiet); }
+dialog.pinpad button:focus-visible { outline: var(--focus-ring) solid var(--focus); }
+dialog.pinpad .keys .key { min-height: calc(var(--target) + var(--space-2)); }
+dialog.pinpad .error:empty { display: none; }
+@media (max-height: 29em) and (min-width: 35em) {
+  dialog.pinpad { width: min(41rem, calc(100% - 2 * var(--space-2))); }
+  dialog.pinpad .pinpad-panel {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr);
+    justify-items: center; padding: var(--space-3); column-gap: var(--space-4);
+  }
+  dialog.pinpad meadow-pin { display: contents; }
+  dialog.pinpad .keys { grid-area: 1 / 2 / 6 / 3; }
+  dialog.pinpad .pinpad-cancel { grid-area: 5 / 1; }
+  dialog.pinpad .keys .key { min-height: var(--target); }
+}

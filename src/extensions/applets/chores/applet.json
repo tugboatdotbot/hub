@@ -1,0 +1,17 @@
+{
+  "id": "chores",
+  "version": 1,
+  "name": "Chores",
+  "entry": "index.html",
+  "phone": true,
+  "reads": ["people"],
+  "records": {
+    "chore": { "title": "text", "who": "person?", "repeat": "repeat?", "day": "date?", "band": "text?", "stars": "number?", "paused": "yesno?" },
+    "done": { "chore": "ref:chore", "on": "recentday", "by": "person?", "at": "moment", "stars": "copy:chore.stars" },
+    "earned": { "who": "person", "stars": "number", "month": "text", "at": "moment" }
+  },
+  "grownUps": ["chore"],
+  "fold": { "from": "done", "into": "earned", "who": "by", "day": "on", "sum": "stars", "once": "chore", "afterDays": 7 },
+  "cards": ["left", "done"],
+  "launcher": { "label": "Chores", "order": 5, "hint": "Who still has chores today" }
+}

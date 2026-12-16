@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en" data-layout="phone">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tugboat Hub</title>
+  <link rel="stylesheet" href="/shell/fonts.css">
+  <link rel="stylesheet" href="/kit/tokens.css">
+  <link rel="stylesheet" href="/kit/widgets.css">
+  <link rel="stylesheet" href="/kit/theme.css">
+  <link rel="stylesheet" href="/shell/pinpad.css">
+  <link rel="stylesheet" href="/shell/hub.css">
+  <script>window.MEADOW_TOKEN = "__MEADOW_TOKEN__";</script>
+  <script src="/shell/hub-link.js"></script>
+  <script type="module" src="/shell/hub.js"></script>
+</head>
+<body>
+  <main>
+    <div id="sky" aria-hidden="true"></div>
+    <button id="painting" hidden aria-label="Open Today"></button>
+    <div id="hero">
+      <h1 id="clock"></h1>
+      <p id="date"></p>
+      <button id="glance" data-open="today" hidden></button>
+      <small id="sample-label" hidden>Sample home</small>
+    </div>
+    <div id="utilities" hidden>
+      <button id="wake-stop" hidden>Stop listening</button>
+      <button id="speak" hidden>Speak</button>
+      <button id="tools-button" aria-label="More" data-open="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1m6.9 0h.1m6.9 0h.1" stroke-width="3.4"/></svg></button>
+    </div>
+    <div id="stage">
+      <div id="messages">
+        <div id="opening" role="status">Opening Hub… <a href="">Try again</a></div>
+        <div id="welcome" hidden>
+          <span>Welcome to Hub</span>
+          <button class="primary" data-open="setup">Set up home</button>
+          <button id="later">Later</button>
+        </div>
+        <div id="offline" role="alert" hidden></div>
+        <div id="new-build" role="status" hidden>
+          <span id="update-note"></span>
+          <button type="button" class="primary" id="keep-drafts" hidden>Reload with drafts</button>
+        </div>
+        <div id="timers" hidden></div>
+        <div id="voice-live" hidden>
+          <span id="voice-label" role="status"></span>
+          <button type="button" id="stop-reply" hidden>Stop reply</button>
+        </div>
+        <p id="reply" role="status"></p>
+        <button id="pinned-list" class="list-pin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M9 3v6l-4 5v1h14v-1l-4-5V3m-3 12v6" transform="rotate(35 12 12)"/></svg><span></span><strong></strong></button>
+        <button id="note-alert" data-open="notes" hidden></button>
+        <button id="moment" data-open="agenda" hidden></button>
+        <div id="grown-ups" hidden>
+          <span id="grown-up-status">Grown-up access is open</span>
+          <button class="soft" id="lock-now" aria-describedby="grown-up-status">Lock now</button>
+        </div>
+      </div>
+      <section id="surface" aria-labelledby="heading" hidden>
+        <div id="sheet-bar">
+          <button id="up" aria-label="Back to Today" data-open="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <h2 id="heading" tabindex="-1"></h2>
+          <button id="dismiss" aria-label="Back to painting" data-open="rest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12m0-12L6 18"/></svg></button>
+        </div>
+        <div id="content">
+          <section id="today" class="panel" hidden>
+            <div id="weather"></div>
+            <div id="features">
+              <button data-open="agenda" id="open-agenda" class="feature" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 15h2m4 0h2"/></svg><span>Calendar<small id="next-event"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <button data-open="shopping" id="open-shopping" class="feature" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15l1.5 14H3L4.5 7ZM8 9V6a4 4 0 0 1 8 0v3"/></svg><span>Shopping<small id="summary-list"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <button data-open="jobs" id="open-jobs" class="feature" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></svg><span>Shared tasks<small id="summary-tasks"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <button data-open="timer" id="open-timer" class="feature" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 4V2m0 12v-4m6-2 2-2"/></svg><span>Timer<small id="summary-timer"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+            <button id="open-pinned" class="list-pin more-link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M9 3v6l-4 5v1h14v-1l-4-5V3m-3 12v6" transform="rotate(35 12 12)"/></svg><span></span><strong></strong></button>
+            <button id="open-notes" data-open="notes" class="more-link" hidden></button>
+            <button id="open-widgets" data-open="widgets" class="more-link" hidden></button>
+            <p id="awaiting" hidden></p>
+            <div id="extras" class="bar" hidden></div>
+            <button data-open="tools" class="more-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg> More &amp; settings</button>
+          </section>
+          <section id="notes" class="panel" aria-live="polite" hidden></section>
+          <section id="widgets" class="panel" aria-live="polite" hidden></section>
+          <section id="starSetup" class="panel" hidden>
+            <p>Give stars for chores and trade them for family rewards. Add someone to your home to start keeping score.</p>
+            <div class="bar">
+              <a href="/settings#people-title" class="primary">Add people</a>
+              <button id="plan-rewards" class="soft">Set up rewards first</button>
+            </div>
+          </section>
+          <section id="setup" class="panel" hidden>
+            <p>Your home stays on this computer. Choose what you want to set up. You can come back through More at any time.</p>
+            <div id="setup-steps"></div>
+            <button id="setup-done" class="primary">Back to the wall</button>
+          </section>
+          <section id="tools" class="panel" hidden>
+            <div class="line"><strong id="identity"></strong><small id="connection"></small></div>
+            <p id="screen-access" hidden></p>
+            <button id="getting-started" class="line" data-open="setup" hidden>Set up home</button>
+            <button id="widget-ideas" class="line soft" hidden></button>
+            <nav class="bar" aria-label="Home tools">
+              <button id="access" hidden>Access</button><a href="/settings">Settings</a>
+              <a href="/catalog">Applets</a><a href="/" id="back">Wall</a>
+            </nav>
+            <h3>Voice</h3>
+            <div id="voice-tools">
+              <div class="bar" id="voice-options">
+                <button type="button" id="wake" aria-pressed="false" class="soft" hidden>Hey Tugboat</button>
+                <label><input type="checkbox" id="read-replies"> Read voice replies aloud</label>
+                <select id="reply-voice" aria-label="Reply voice" hidden></select>
+                <button type="button" id="hear-voice" class="soft" hidden>Hear voice</button>
+              </div>
+              <small id="reply-state" role="status"></small>
+            </div>
+            <details id="calendar-defaults" hidden>
+              <summary>New events <span></span></summary>
+              <label>Default calendar<select aria-label="Default calendar"></select></label>
+              <small role="status"></small>
+            </details>
+            <label id="motion-setting" hidden><input type="checkbox" id="motion"> Moving painting</label>
+            <small id="art-note" role="status"></small>
+            <footer><button type="button" id="history-open">What’s new</button><span id="version"></span></footer>
+          </section>
+          <section id="timer" class="panel" hidden>
+            <div class="bar" id="sound-options">
+              <small id="timer-sound" role="status">Visual alerts only</small>
+              <button id="timer-chime" type="button" aria-pressed="false" aria-describedby="timer-sound">Play &amp; enable chime</button>
+            </div>
+            <form id="duration">
+              <label>Minutes<input id="minutes" type="number" min="0" max="1440" step="1" value="5" inputmode="numeric" required></label>
+              <label>Seconds<input id="seconds" type="number" min="0" max="59" step="1" value="0" inputmode="numeric" required></label>
+              <label class="wide">Name <small>(optional)</small>
+                <input id="timer-name" maxlength="30" placeholder="Pasta, tea, bread…" aria-describedby="timer-audience" autocomplete="off">
+              </label>
+              <small id="timer-audience" class="wide">The wall, approved adult phones and kitchen screens show the name.</small>
+              <small id="timer-problem" role="alert" class="wide"></small>
+              <div class="wide bar">
+                <button id="timer-start" class="primary">Start timer</button>
+                <button id="timer-clear" type="button" class="soft" hidden>Clear</button>
+              </div>
+            </form>
+            <div id="timer-quick">
+              <h3 id="timer-hint">Quick start</h3>
+              <div id="presets" class="bar"></div>
+            </div>
+          </section>
+          <section id="request" class="panel" hidden>
+            <article id="widget-draft" class="widget" aria-live="polite" hidden></article>
+            <p class="review-heading">Check what I heard</p>
+            <form id="ask">
+              <input required id="words" aria-label="Ask Hub" placeholder="Ask Hub or describe an applet…" maxlength="500" autocomplete="off">
+              <button class="primary">Go</button>
+            </form>
+            <small id="voice"></small>
+            <button type="button" id="use-item" class="soft" hidden></button>
+            <small id="voice-tip" hidden></small>
+            <details><summary>Try a request</summary><div id="examples" class="bar"></div></details>
+          </section>
+      <section class="panel" id="agenda" hidden>
+        <div class="line"><button class="soft" id="new-event" hidden>+ Event</button></div>
+        <div class="line calendar-tools"><button class="soft" id="scope" hidden>My events</button><input type="date" aria-label="Jump to date" id="jump-day"></div>
+        <div id="week" aria-label="Choose a day"></div>
+        <h3 id="chosen"></h3><p id="source"></p><div id="events"></div>
+      </section>
+      <section class="panel" id="shopping" tabindex="-1" hidden>
+        <div class="line"><span id="needed"></span></div>
+        <form id="groceries"><input id="grocery" required maxlength="120" aria-label="Shopping item" placeholder="Milk, eggs, bread…" autocomplete="off"><button class="primary" aria-label="Add shopping item">Add</button></form>
+        <div id="basket"></div>
+        <details id="bought" hidden><summary></summary><div id="bought-items"></div></details>
+      </section>
+      <section class="panel" id="jobs" hidden>
+        <div class="line"><span id="count"></span></div>
+        <div id="sample" class="line" hidden><span></span><a></a></div>
+        <p id="how"></p>
+        <form id="add" hidden><input id="task" required maxlength="160" aria-label="New task" placeholder="A job for anyone" autocomplete="off"><button class="primary">Add</button></form>
+        <div id="tasks"></div>
+        <details id="finished" hidden><summary></summary><div id="history"></div></details>
+      </section>
+        </div>
+      </section>
+      <nav id="dock" hidden aria-label="Shortcuts">
+        <button data-open="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17h20M5 21h14M7 17a5 5 0 1 1 10 0M12 3v4M3 8l2 2M21 8l-2 2M2 13l1 .3M22 13l-1 .3"/></svg>Today</button>
+        <button data-open="shopping" id="shop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15l1.5 14H3L4.5 7ZM8 9V6a4 4 0 0 1 8 0v3"/></svg>Shopping<span id="badge" hidden></span></button>
+        <button data-open="request"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a8 8 0 0 1-3-6v-2c0-5 4-8 9-8s9 3 9 8v1c0 5-4 8-9 8H9l-5 2 2-3Z"/><path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.8"/></svg>Ask</button>
+      </nav>
+    </div>
+  </main>
+  <dialog id="workspace" aria-label="Household applet"></dialog>
+  <dialog id="wake-info" aria-labelledby="wake-title">
+    <h2 id="wake-title">Listen for “Hey Tugboat”</h2>
+    <p>Say the phrase and request together. Try “Hey Tugboat, add milk to the shopping list.”</p>
+    <p>For 15 minutes, this tab sends each phrase it hears to Hub on this PC, including nearby conversations. Hub checks the name after transcription and does not save audio. An active conversation can finish after the 15 minutes.</p>
+    <p>Simple timers and shopping additions run immediately. Other requests wait for review. Switch tabs or choose Stop listening to turn the microphone off.</p>
+    <label class="follow-option"><input type="checkbox" id="wake-follow" autocomplete="off"><span><strong>Keep talking</strong><br>Start within six seconds after each reply. Anyone nearby can ask questions, start simple timers or add a single grocery item without the name. Say “Thanks” or pause to go back to “Hey Tugboat”.</span></label>
+    <div class="bar"><button type="button" id="wake-start" class="primary">Start listening</button><button type="button" id="wake-cancel" class="soft">Cancel</button></div>
+  </dialog>
+  <dialog id="share-review" aria-labelledby="share-heading">
+    <h2 id="share-heading" tabindex="-1" autofocus></h2>
+    <p id="share-audience"></p>
+    <label for="share-text" id="share-label"></label>
+    <textarea id="share-text" rows="3" maxlength="500" aria-describedby="share-audience share-count"></textarea>
+    <small id="share-count"></small>
+    <p id="share-error" role="alert"></p>
+    <div class="bar">
+      <button type="button" id="share-save" class="primary"></button>
+      <button type="button" id="share-cancel" class="soft">Cancel</button>
+    </div>
+  </dialog>
+  <dialog id="sheet" aria-labelledby="topic">
+    <div class="line"><h2 id="topic">Household access</h2><button class="soft" id="close" aria-label="Close"><span>Close</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12m0-12L6 18"/></svg></button></div>
+    <div id="inside"></div><p role="alert" id="problem"></p>
+  </dialog>
+</body>
+</html>

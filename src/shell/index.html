@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Meadow</title>
+  <link rel="stylesheet" href="/shell/shell.css">
+  <!-- The kit's tokens, its widgets (the number pad, the code to scan) and the card parts, after the wall's own styles. -->
+  <link rel="stylesheet" href="/kit/tokens.css">
+  <link rel="stylesheet" href="/kit/theme.css">
+  <link rel="stylesheet" href="/shell/library-view.css">
+  <link rel="stylesheet" href="/kit/widgets.css">
+  <link rel="stylesheet" href="/kit/cards.css">
+  <link rel="stylesheet" href="/shell/places.css">
+  <link rel="stylesheet" href="/shell/pinpad.css">
+  <link rel="stylesheet" href="/shell/landscape.css">
+  <script>window.MEADOW_TOKEN = "__MEADOW_TOKEN__";</script>
+</head>
+<body>
+  <!-- The wall: 1080 x 1920, scaled to fit the window. Four places: the painting, Today, an applet, a sheet
+       with one back button, bottom left, drawn here and never by an applet. -->
+  <div id="stage" data-place="meadow">
+    <!-- 1. The painting. The screen sets its frame budget. -->
+    <img id="preview" alt="" src="/scene/meadow/preview.jpg" fetchpriority="high">
+    <iframe id="scene" title="The meadow" allow="autoplay"></iframe>
+    <div id="scene-missing" hidden>
+      <p>The meadow scene isn't built on this device yet.</p>
+      <p class="hint">Run <code>node tools/prepare.mjs</code> from the project folder, then reload.</p>
+    </div>
+
+    <!-- On the painting: the clock, up to three cards, and why they were picked. -->
+    <section id="slide" aria-live="polite">
+      <div id="clock"><div id="clock-time"></div><div id="clock-date"></div><div id="clock-weather"></div></div>
+      <!-- A note waiting for someone stays pinned here while other slides show. -->
+      <button id="pin" type="button" hidden></button>
+      <div id="cards"></div>
+      <div id="why" hidden><span id="why-text"></span><button id="not-now" type="button">Not now</button><button id="all-today" type="button">All of today ›</button></div>
+    </section>
+
+    <!-- 2. Today: the same cards in full over the dimmed painting, and everything that can be opened. -->
+    <section id="today" hidden aria-label="Today">
+      <div id="today-shade"></div>
+      <div id="today-scroll"><div id="today-board"></div></div>
+      <div id="today-low">
+        <div id="dock" aria-label="Open"></div>
+        <div id="today-quiet"></div>
+      </div>
+    </section>
+
+    <!-- 3. An applet: one thing with the whole screen, in a sealed-off frame. The strip of painting above it goes straight home. -->
+    <section id="applet" hidden>
+      <button id="strip" type="button" aria-label="Back to the meadow"></button>
+      <div class="panel">
+        <div id="applet-frames"></div>
+        <div id="applet-bar"><span id="applet-name"></span></div>
+      </div>
+    </section>
+
+    <!-- The one way back, in the same place on Today and on every applet. Its label says where it goes. -->
+    <button id="home" type="button" hidden>‹ Meadow</button>
+
+    <!-- System: alerts, Undo, connecting a phone, the number pad, status. Only the screen draws these. -->
+    <section id="system">
+      <div id="connect" hidden>
+        <div class="panel" role="dialog" aria-label="Connect a device">
+          <div class="eyebrow">Connect a device</div>
+          <h2 id="connect-title">Scan with your camera</h2>
+          <div id="connect-mode" role="group" aria-label="What should open?">
+            <button id="connect-phone" type="button" aria-pressed="true">Phone</button>
+            <button id="connect-wall" type="button" aria-pressed="false">Wall tablet</button>
+          </div>
+          <div id="connect-code"></div>
+          <p id="connect-words"></p>
+          <p id="connect-more"></p>
+          <div id="connect-actions">
+            <button id="connect-address" type="button" hidden>Use computer name</button>
+            <button id="connect-done" type="button">Done</button>
+          </div>
+        </div>
+      </div>
+      <div id="undo" hidden role="status"><span id="undo-text"></span><button id="undo-btn" type="button">Undo</button></div>
+      <div id="alerts"></div>
+      <div id="status" hidden></div>
+    </section>
+  </div>
+  <script type="module" src="/shell/shell.js"></script>
+</body>
+</html>

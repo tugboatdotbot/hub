@@ -1,0 +1,41 @@
+Tugboat Hub | Standalone Android experiment
+
+Use this only when the tablet is the home. If your home already runs on
+a PC, use a linked screen instead. Two running homes cannot sync.
+
+Use Termux on an Android tablet. Keep it powered. In a new Termux
+installation, run these commands in order. Allow file access for the copy.
+
+pkg update
+pkg upgrade
+pkg install nodejs-lts unzip
+termux-setup-storage
+cd ~
+unzip -n ~/storage/downloads/Tugboat-Hub-Tablet-@VERSION@.zip
+sh ~/Hub-@VERSION@/start-home.sh
+
+Open http://127.0.0.1:8840/hub on this tablet. Tap the painting for
+Today, then choose Shared tasks and add a test task. Choose More for
+settings. Leave Termux running. This starts without weather, linked devices, an AI
+connection or a speech model. To allow weather, stop the home and
+append weather to the start command. Ctrl+C stops Hub. Run the last
+command again to restart. If Android stops Termux or you reboot, start
+it again yourself. Check that your task is still there.
+
+To move an existing home, skip the first launch above. Stop the old home.
+Export there. Copy the encrypted file to Downloads. Append import to
+the start command here and enter the full path and separate recovery
+code. Then start normally. Import requires an empty home.
+
+To save a copy here, stop Hub. Append export to the start command.
+Give a new name ending in .tugboat and store the code separately.
+Use a full path such as /storage/emulated/0/Download/Kitchen.tugboat.
+Keep the file and code safe before clearing Termux or uninstalling.
+Your home is stored in Termux, outside the program folder.
+
+To update, stop Hub. Extract the next ZIP into a new folder and run the
+new start-home.sh from the same Termux installation. Reload the browser
+once after upgrading from an earlier preview. Keep the old ZIP.
+
+See LICENSE and NOTICE.md for terms. Experimental tablet build. No automatic startup or updates. No guarantee
+that an alarm will sound while Android is asleep.

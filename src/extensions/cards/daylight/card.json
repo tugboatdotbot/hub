@@ -1,0 +1,12 @@
+{
+  "id": "daylight",
+  "version": 1,
+  "name": "Daylight",
+  "data": "daylight.today",
+  "accent": "#b5763a",
+  "layout": [
+    { "part": "eyebrow", "text": "Daylight" },
+    { "part": "title", "text": "{{title}}" },
+    { "part": "detail", "text": "{{detail}}" }
+  ]
+}

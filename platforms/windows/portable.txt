@@ -1,0 +1,56 @@
+Tugboat Hub for Windows x64 | Local preview
+
+Extract the whole ZIP. Open the Tugboat Hub folder and double-click
+Open Tugboat Hub.cmd. You do not need to install any other software.
+If Windows blocks a file, leave protections on and report which file.
+
+Choose a number and press Enter.
+
+0  Reopen a running background home. The menu shows its address and
+   whether linked screens are on. Stop with 7 then 3 before changing modes.
+   If 0 is missing, use 7 for status or start your saved home below.
+1  Explore a sample. Your changes disappear when you stop it.
+   Try Today > Shared tasks > Try Lee's phone.
+2  Start your saved home on this PC only. Choose More > Set up home.
+3  Start the same home with encrypted Android screens. Use your home Wi-Fi.
+   Choose More > Access > Link a screen. Scan in Hub or type the address, compare
+   the home ID and enter the six digits within 90 seconds. Approve kitchen
+   controls, shopping, calendar, tasks or notes separately. Keep the PC awake.
+   Older HTTP clients need the new app and a new pairing.
+4  Set up local speech. Hub checks for an existing model, then downloads
+   about 488 MB if necessary. The microphone stays off. After setup,
+   choose 2 or 3. You can also skip voice and type instead.
+5  Export your stopped home as an encrypted .tugboat file. Keep the
+   recovery code separate from the file. You need both to import it.
+6  Import on a new device before creating a home. Leave the old host
+   stopped. Pair each screen again after importing.
+7  Manage the background home. Pick a permanent folder on the PC first.
+   Choose Windows sign-in or prepare a task for startup before sign-in.
+   The second option needs an administrator to import the task once.
+   To turn it off, disable the task in Windows Task Scheduler and use
+   option 7 to stop the background home. To change versions, keep the
+   same folder path or register the new folder after removing the old task.
+8  Install natural PC reply voices. Test with Menu > Check voice on Android.
+9  If Hub finds Meadow, stop it first. Import a verified copy and use
+   http://127.0.0.1:8480/hub on this computer. Leave the old program stopped.
+Q  Quit the menu.
+
+Tap the painting for Today. Use Shopping for groceries and Ask to type.
+Open More for Settings, Access and voice replies. Set a grown-up PIN
+before sharing. On the tablet use Menu > More & settings.
+
+Keep the PC awake. For choices 1 to 3 leave this window open. Use Ctrl+C to stop.
+If no tab opens, use the address printed by the launcher on this PC.
+New homes use http://127.0.0.1:8840/hub (8842 for the sample).
+After choice 9 use http://127.0.0.1:8480/hub (8482 for the sample).
+For an update, stop Hub with Ctrl+C or option 7 then 3. Export with 5.
+Close the launcher. Extract the new ZIP in a fresh folder. Keep the old
+programs. If you set up startup, rename the old folder and put the new
+one at exactly the old path. In Task Scheduler choose Run. Otherwise
+start with 2 or 3. Reload older screens once. Check a saved task.
+Before a version change, Hub verifies a copy of the home in Home\backups.
+To go back, stop Hub first. If the older version rejects the data, use
+the current version. Do not delete your home or overwrite the backup.
+Windows stores your home in %LOCALAPPDATA%\Tugboat Hub\Home.
+Removing this folder of programs leaves your home and voice model in place.
+The ZIP does not check for updates. See LICENSE and NOTICE.md for terms.

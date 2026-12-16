@@ -1,0 +1,151 @@
+/* The wall's places above the painting: Today, an applet, and the one back button.
+   Loaded after shell.css and the kit's tokens. Laid out on the 1080 x 1920 stage; every color and size comes from
+   src/kit/tokens.css (its section "The wall's own frame"). */
+@import url("today.css");
+
+/* It answers the finger at once: whatever of the wall's own is touched darkens and settles in a little. */
+#stage button:not(#pin):not(#strip) { transition: transform 80ms ease-out, filter 80ms ease-out; }
+#stage button:not(#pin):not(#strip):active { transform: scale(.97); filter: brightness(.9); }
+
+/* On the painting, an applet's card is one button. Two short ones share a line. */
+#cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--wall-gap); align-content: end; }
+#cards > * { grid-column: 1 / -1; min-width: 0; }
+#cards > .half { grid-column: span 1; }
+#cards .card.opens { padding-right: var(--frame-card-go); }
+#cards .card.half .title { font-size: var(--frame-card-half-title); }
+
+/* The setup card: the code a phone's camera reads, beside the words. */
+.card.with-code { display: grid; grid-template-columns: var(--setup-code) 1fr; column-gap: var(--space-4); align-items: start; }
+.card.with-code > * { grid-column: 2; }
+.card.with-code > meadow-qr { grid-column: 1; grid-row: 1 / span 6; width: var(--setup-code); align-self: center; }
+.card.with-code .title { font-size: var(--setup-title); overflow-wrap: anywhere; }
+.card.with-code .big { font-size: var(--setup-big); }
+.card.with-code .detail { font-size: var(--text-s); }
+
+/* ---- 2. Today: the same cards in full over the dimmed painting; everything that opens along the bottom ---- */
+#stage[data-place="today"] #cards, #stage[data-place="today"] #why, #stage[data-place="today"] #pin,
+#stage[data-place="today"] #undo { visibility: hidden; }
+#today { position: absolute; inset: 0; }
+#today.closing, #today.closing * { pointer-events: none !important; }
+/* The top left corner is deeper, behind the clock: the time, the date and the weather line read on a bright sky too. */
+#today-shade { position: absolute; inset: 0; background: var(--today-shade); }
+/* The clock is drawn over the shade, not under it (under it, it went grey on a grey sky). Meadow's own layers stay on top. */
+#stage[data-place="today"] #clock { z-index: 1; }
+#stage[data-place="today"] #clock-date, #stage[data-place="today"] #clock-weather { opacity: 1; }
+#connect, #undo, #alerts, #status { z-index: 2; }
+#today-scroll {
+  position: absolute; left: 0; right: 0; top: var(--today-top); bottom: var(--low, var(--today-bottom));
+  padding: var(--today-pad) var(--wall-side) var(--today-pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--mask) var(--today-fade), var(--mask) calc(100% - var(--today-fade)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, var(--mask) var(--today-fade), var(--mask) calc(100% - var(--today-fade)), transparent 100%);
+}
+#today-board { display: grid; grid-template-columns: 1fr 1fr; gap: var(--today-gap); align-content: start; }
+#today-board > * { grid-column: 1 / -1; min-width: 0; }
+#today-board > .half { grid-column: span 1; }
+#today .card { animation: none; padding: var(--today-card-pad); border-radius: var(--today-card-radius); box-shadow: var(--today-card-shadow); }
+#today .card .title { font-size: var(--today-card-title); }
+#today .card .row .right { font-size: var(--today-card-right); }
+#today .card.opens { padding-right: var(--frame-card-go); }
+#today .today-weather { color: var(--on-glass); }
+#today-low { position: absolute; left: var(--wall-side); right: var(--wall-side); bottom: var(--wall-bar); display: flex; flex-direction: column; gap: var(--space-2); }
+#dock { display: flex; flex-direction: column; gap: var(--dock-gap); }
+.dock-row, #today-quiet { display: flex; flex-wrap: wrap; gap: var(--dock-gap); align-items: center; }
+.pill {
+  min-height: var(--target); padding: 0 var(--pill-side); border-radius: var(--pill-radius); font-size: var(--text-m); font-weight: var(--weight-strong); white-space: nowrap;
+  background: var(--glass-light); color: var(--on-painting); border: var(--border) solid var(--glass-light-edge);
+}
+.pill.active { background: var(--paper); color: var(--ink-strong); border-color: transparent; }
+#today-quiet .pill { font-size: var(--text-s); font-weight: 500; padding: 0 var(--pill-side-quiet); background: var(--glass-faint); border-color: var(--glass-faint-edge); color: var(--on-painting-soft); }
+#today-quiet .where { font-size: var(--text-s); color: var(--on-painting-soft); padding: 0 var(--space-1); }
+/* Today rises over the painting, once, when it opens. */
+#today.opening #today-shade, #today.opening #today-low { animation: fade .22s ease both; }
+#today.opening .card { animation: today-in .24s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes today-in { from { opacity: 0; transform: translateY(var(--space-4)); } }
+
+/* ---- the one way back: bottom left, the same place on Today and on every applet ---- */
+#home {
+  position: absolute; left: var(--wall-side); bottom: var(--wall-low); height: var(--home); padding: 0 var(--home-side); border-radius: var(--home-radius);
+  background: var(--paper); border: var(--border) solid var(--edge); color: var(--ink); font-size: var(--home-text); font-weight: var(--weight-strong); white-space: nowrap;
+  box-shadow: var(--home-shadow);
+}
+#stage[data-place="applet"] #home { box-shadow: none; }
+
+/* ---- 3. An applet: the whole screen under a strip of painting; its page in a sealed-off frame ---- */
+#applet { position: absolute; inset: 0; background: var(--applet-shade); }
+#stage.covered #slide, #stage.covered #today { visibility: hidden; }
+#strip { position: absolute; left: 0; right: 0; top: 0; height: max(var(--panel-top), var(--alert-room, var(--panel-top))); border: 0; padding: 0; background: transparent; }
+#applet .panel {
+  position: absolute; left: 0; right: 0; top: max(var(--panel-top), var(--alert-room, var(--panel-top))); bottom: 0; display: flex; flex-direction: column;
+  transition: top .45s cubic-bezier(.2, .8, .2, 1);
+  background: var(--paper); border-radius: var(--wall-panel-radius) var(--wall-panel-radius) 0 0; overflow: hidden;
+  box-shadow: var(--applet-shadow);
+}
+#applet-frames { position: relative; flex: 1; min-height: 0; }
+#applet-frames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--paper); }
+#applet-frames iframe[hidden] { display: block !important; visibility: hidden; pointer-events: none; } /* kept warm, or unseen */
+/* The bar under the applet holds the back button (drawn over it) and, beside it, the applet's name or Undo. */
+#applet-bar { flex: none; height: var(--wall-bar); display: flex; align-items: center; justify-content: flex-end; padding: var(--applet-bar-pad); border-top: var(--border) solid var(--applet-bar-line); }
+#applet-name { font: 400 var(--text-l)/1 var(--font-heading); letter-spacing: -.03em; color: var(--ink-quiet); }
+#stage.undoing #applet-name { visibility: hidden; }
+
+/* The wall stage scales to the window. In Hub's editors, give the
+   typing layout the real viewport so its inputs and hit targets stay
+   the same size in both orientations. Leave wall alerts at wall scale. */
+#stage[data-place="applet"][data-hub-editor] {
+  /* Wall targets are specified at twice the editor's natural size. */
+  --home: calc(var(--target) / 2 / var(--fit));
+  --wall-side: calc(var(--space-2) / var(--fit));
+  --wall-low: calc(var(--space-3) / 2 / var(--fit));
+  --wall-bar: calc(var(--home) + 2 * var(--wall-low));
+  --panel-top: calc(2 * var(--wall-side));
+  --wall-panel-radius: calc(var(--radius) / var(--fit));
+  --home-side: var(--wall-side);
+  --home-radius: var(--wall-low);
+  --home-text: calc(var(--text-s) * 2 / 3 / var(--fit));
+}
+#stage[data-hub-editor] #applet-frames iframe {
+  width: calc(100% * var(--fit));
+  height: calc(100% * var(--fit));
+  transform-origin: top left;
+  transform: scale(calc(1 / var(--fit)));
+}
+#stage[data-hub-editor] #applet-bar { padding: 0 var(--wall-side); }
+#stage[data-hub-editor] #applet-name { font-size: calc(var(--wall-small) / var(--fit)); }
+#stage[data-place="applet"][data-hub-editor] #undo {
+  bottom: calc(var(--wall-low) / 2);
+  max-width: calc(100% - 2 * var(--wall-bar) - var(--wall-low));
+  padding: calc(var(--wall-low) / 2) var(--wall-low);
+  gap: var(--wall-low);
+  font-size: var(--home-text);
+}
+#stage[data-hub-editor] #undo-text { overflow: hidden; text-overflow: ellipsis; }
+#stage[data-hub-editor] #undo-btn {
+  --undo-button: var(--home);
+  --undo-button-side: var(--wall-side);
+  font-size: inherit;
+}
+@media (max-height: 31em) {
+  #stage[data-place="applet"][data-hub-editor] { --panel-top: calc(var(--space-1) / var(--fit)); }
+}
+
+/* Undo: one place. On the painting it takes the why line's place; with something open it sits beside the back button. */
+#stage:not([data-place="meadow"]) #undo { left: auto; right: var(--wall-side); bottom: var(--wall-side); transform: none; }
+
+/* ---- connecting a phone ---- */
+#connect { position: absolute; inset: 0; background: var(--connect-shade); animation: fade .2s ease both; }
+#connect .panel {
+  position: absolute; left: var(--wall-edge); right: var(--wall-edge); bottom: var(--wall-bar); padding: var(--connect-pad); text-align: center;
+  background: var(--paper); border-radius: var(--wall-panel-radius); box-shadow: var(--connect-shadow);
+  animation: up .24s cubic-bezier(.2, .7, .3, 1) both;
+}
+#connect .eyebrow { font-size: var(--card-eyebrow); font-weight: var(--weight-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--ink-label); }
+#connect h2 { margin: calc(var(--space-1) * 1.25) 0 var(--space-4); font: 400 var(--text-xl)/var(--line-tight) var(--font-heading); letter-spacing: var(--track-heading); color: var(--ink-strong); }
+#connect-code meadow-qr { margin: 0 auto; width: var(--connect-code); }
+#connect p { margin: var(--connect-gap) 0 0; font-size: var(--text-m); line-height: var(--line); color: var(--card-ink-quiet); }
+#connect p b { color: var(--ink-strong); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+#connect #connect-more { margin-top: calc(var(--space-1) * 1.75); font-size: var(--text-s); color: var(--ink-quiet); }
+#connect-mode, #connect-actions { display: flex; gap: var(--target-gap); }
+#connect-mode { margin-bottom: var(--space-3); }
+#connect-actions { margin-top: var(--space-3); }
+#connect button[aria-pressed="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+#connect button { flex: 1; min-height: var(--target); border: var(--border) solid var(--edge); border-radius: var(--connect-done-radius); background: transparent; font-size: var(--connect-done-text); font-weight: var(--weight-strong); }

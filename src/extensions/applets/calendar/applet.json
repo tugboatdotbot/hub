@@ -1,0 +1,14 @@
+{
+  "id": "calendar",
+  "version": 1,
+  "name": "Calendar",
+  "entry": "index.html",
+  "phone": true,
+  "reads": ["people", "calendar"],
+  "cards": ["today", "soon", "tomorrow"],
+  "launcher": {
+    "label": "Calendar",
+    "order": 3,
+    "hint": "Today, the week and the month"
+  }
+}

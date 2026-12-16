@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Tonight's dinner",
+  "layout": [
+    { "part": "eyebrow", "text": "Dinner" },
+    { "part": "title", "text": "Tonight: {{meal}}" },
+    { "part": "detail", "text": "Tomorrow: {{tomorrow}}", "when": "tomorrow" },
+    { "part": "actions", "items": [{ "label": "Meals", "open": "meals" }] }
+  ]
+}

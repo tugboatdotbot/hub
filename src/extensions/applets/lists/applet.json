@@ -1,0 +1,18 @@
+{
+  "id": "lists",
+  "version": 1,
+  "name": "Lists",
+  "entry": "index.html",
+  "phone": true,
+  "records": {
+    "list": { "name": "text", "order": "number", "opened": "moment?", "pinnedUntil": "moment?" },
+    "item": { "list": "ref:list", "text": "text", "done": "yesno", "doneAt": "moment?" },
+    "usual": { "list": "ref:list", "text": "text", "count": "number", "last": "moment" }
+  },
+  "cards": ["summary", "pinned"],
+  "launcher": {
+    "label": "Lists",
+    "order": 4,
+    "hint": "Shopping, to-dos and more"
+  }
+}

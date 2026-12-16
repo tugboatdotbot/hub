@@ -1,0 +1,2 @@
+{ "id": "aurora", "version": 1, "name": "Northern lights", "scene": "aurora", "cards": [ { "card": "space", "required": true } ],
+  "holdMinutes": 10, "launcher": { "label": "Northern lights", "hint": "{{title}}", "order": 50 } }
