@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,mkdtempSync,renameSync,rmSync} from "node:fs";
 import {dirname,join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {ensureAsset} from "../src/core/vendor/tugboat-shared/speech.ts";
-import {modelFiles,modelName,replyPath,replyEnabled} from "../src/core/replies.ts";
+import {modelFiles,modelName,replyPath,replyEnabled,replyInstalled} from "../src/core/replies.ts";
 
 const packages=[
   ["sherpa-onnx-node",15399,"0e843137db4beaf61519041dbb3e319055e1c5e6f89f89f47fe69f8f3a806c8a"],
@@ -18,7 +18,12 @@ export async function setupReplies(args=[]){
   if(args.some(a=>a!=="--offline"))throw Error("Usage: node tools/setup-replies.mjs [--offline]");
   const dir=replyPath();
   if(!dir||process.platform!=="win32"||process.arch!=="x64")throw Error("This reply pack currently needs Windows x64.");
-  if(replyEnabled({...process.env,HUB_VOICE:"local"}))return;
+  const available=env=>{
+    if(!replyInstalled(env))return false;
+    if(!replyEnabled(env))throw Error("Windows could not load the optional voice pack. Keep Windows protections on. Use a device voice in More instead.");
+    return true;
+  };
+  if(available({...process.env,HUB_VOICE:"local"}))return;
   if(existsSync(dir))throw Error("An incomplete voice folder already exists. Move it aside and try again.");
   const root=dirname(dir);
   mkdirSync(root,{recursive:true});
@@ -36,7 +41,7 @@ export async function setupReplies(args=[]){
       await extract(name+".tgz",{bytes,sha256,url:"https://registry.npmjs.org/"+name+"/-/"+name+"-2.0.4.tgz"},
         join(output,"node_modules",name),["--strip-components=1"]);
     await extract(modelName+".tar.bz2",model,output,modelFiles.map(n=>modelName+"/"+n));
-    if(!replyEnabled({HUB_REPLY_DIR:output}))throw Error("Missing voice files.");
+    if(!available({HUB_REPLY_DIR:output}))throw Error("Missing voice files.");
     renameSync(output,dir);
   }finally{rmSync(temp,{recursive:true,force:true,maxRetries:3});}
 }

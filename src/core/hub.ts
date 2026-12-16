@@ -284,6 +284,11 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
   // conversation option permits the same two quick actions as a wake phrase.
   // Never fall back to the general command path for unrecognized speech.
   if(mode==="follow")return {kind:"ignored"};
+  if(mode==="conversation"&&c.kind==="help"){
+    const {member,kitchen}=wall.household.view(from,wall.settings.people);
+    const example=!from.phone||member||kitchen?"Set a timer for two minutes":"What time is it?";
+    return {kind:"help",message:"Try “"+example+".” Say “Thanks” to go back to the wake word."};
+  }
   if(mode==="conversation"&&c.kind!=="timer"&&c.kind!=="list"&&c.kind!=="applet")return {kind:"ignored"};
   const {member,kitchen,canShop,booking,display,canReadNotes}=wall.household.view(from,wall.settings.people);
   if(c.kind==="add"||c.kind==="note"){

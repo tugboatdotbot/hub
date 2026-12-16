@@ -1,5 +1,5 @@
 import {record} from "./hub-record.js";
-import {endsConversation} from "./hub-context.js";
+import {endsConversation,stopsListening} from "./hub-context.js";
 
 const android=/\bTugboatHubScreen\/[123]\b/.test(navigator.userAgent);
 // Preview 27's native checkbox promised read-only follow-ups. A host
@@ -53,7 +53,8 @@ export function setupReplies(checkbox){
   const test=document.getElementById("hear-voice");
   document.getElementById("stop-reply").onclick=()=>readAloud("");
   let saved="";
-  checkbox.checked=android||neural;
+  const fallback=window.HUB_VOICE_FALLBACK===true&&!neural;
+  checkbox.checked=android||neural||fallback;
   try{
     const setting=localStorage.getItem("hub.spoken");
     if(setting)checkbox.checked=setting==="on";
@@ -64,7 +65,10 @@ export function setupReplies(checkbox){
     menu.hidden=!menu.length||(android&&restricted);
     test.hidden=menu.hidden||menu.value==="tablet"||(restricted&&["heart","michael"].includes(menu.value));
   };
-  if(android&&!neural)return ()=>{};
+  if(android&&!neural){
+    if(fallback)soundStatus("PC voice unavailable. Using the tablet voice.");
+    return ()=>{};
+  }
   function options(){
     const value=menu.value||saved;
     menu.replaceChildren();
@@ -75,6 +79,7 @@ export function setupReplies(checkbox){
     if(android)menu.add(new Option("Tablet voice","tablet"));
     else for(const v of choices())menu.add(new Option(v.name,"device:"+v.voiceURI));
     if(Array.from(menu.options).some(o=>o.value===value))menu.value=value;
+    if(fallback)soundStatus(menu.length?"Voice pack unavailable. Using a local device voice.":"No local English voice available. Replies appear on screen.");
     display();
   }
   options();
@@ -192,15 +197,26 @@ export function readAloud(text,preview=false) {
       lastWarm=-Infinity;
       if(controller.started){soundStatus("Voice interrupted. The answer is on screen.");return false;}
       const native=android&&!preview&&sendToTablet(words);
+      const device=!android&&!preview&&choices()[0];
+      if(device&&speakOnDevice(words,device)){
+        soundStatus("PC voice unavailable. Using a local device voice.");
+        return playback;
+      }
       soundStatus(native?"PC voice unavailable. Using the tablet voice.":"Couldn’t play the PC voice. Check the connection and try Hear voice.");
       return native;
     }).finally(()=>{
-      if(controller===download){download=null;stage("",true);}
+      if(controller===download){download=null;if(!silence)stage("",true);}
     });
     return true;
   }
   const device=choices().find(v=>"device:"+v.voiceURI===voice);
-  if(!device)return false;
+  if(!device){
+    soundStatus("No local English voice available. Replies appear on screen.");
+    return false;
+  }
+  return speakOnDevice(words,device);
+}
+function speakOnDevice(words,device){
   const line=new SpeechSynthesisUtterance(words);
   line.voice=device;
   stage("speaking",true);
@@ -238,7 +254,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   const local=window.HUB_LOCAL_SPEECH===true;
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   const canRecord=window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.AudioWorkletNode;
-  let active,inserting=false,responding,paused=false,handsFree,offer=false;
+  let active,inserting=false,responding,paused=false,handsFree,offer=false,stopRequested=false;
   const help=onWords?"Simple timers and shopping additions run immediately. Review other requests before saving.":"Review the draft before sending.";
   const source=window.HUB_TABLET_HOME?"Speech stays on this tablet.":local?"Speech stays on your home computer.":android?"Android may process audio online.":"Your browser may process audio online.";
   const guide=android?"Menu → Listen for Hey Tugboat":"More → Hey Tugboat";
@@ -303,6 +319,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   function start(wake=false,follow=false){
     if(active){cancel();return 0;}
     if(responding)return 0;
+    stopRequested=false;
     follow=!!(wake&&follow&&offer&&onFollow);
     if(!follow)forget();
     offer=false;
@@ -378,7 +395,19 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     // A nameless turn goes to a narrower route. Keep unrelated room
     // speech out of Ask, including when the request is refused.
     const name=onWords&&/^hey[, ]+tug[ -]?boat(?:[,.!?:\s-]+|$)/i.exec(text||"");
-    if(follow&&endsConversation(text?.slice(name?.[0].length)||"")){
+    const phrase=text?.slice(name?.[0].length)||"";
+    // Only an addressed request or an opted-in turn can end the foreground
+    // session. The native recorder owns the microphone on Android.
+    if(wake&&(follow||name||localWake)&&stopsListening(phrase)){
+      endConversation();
+      if(handsFree)handsFree.end("Listening stopped.");
+      else{
+        stopRequested=true;
+        stop(navigator.userAgent.includes("HubStop/1")?"Listening stopped.":"Tap Stop to end listening.");
+      }
+      return false;
+    }
+    if(follow&&endsConversation(phrase)){
       endConversation();
       stop();
       return true;
@@ -447,6 +476,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   if(android){
     window.hubVoice={
       local,conversation:onFollow?2:0,begin:start,fail,receive,cancel,phase,
+      stopRequested:()=>stopRequested,
       canFollow:()=>offer&&!active&&!responding&&!download&&!paused&&!document.hidden&&!field.value.trim()&&!document.querySelector("dialog[open]"),
       busy:()=>!!active||!!responding||!!download||paused,
       audio:(id,encoded,gated)=>decode(id,Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),gated===true&&navigator.userAgent.includes("TugboatHubScreen/3"))
@@ -533,7 +563,10 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
           talking=active.follow;
           button.textContent="Speak";
           button.setAttribute("aria-pressed","false");
-          const pcm=await record(active.control.signal,()=>{},true,talking?()=>{
+          stage("opening");
+          const pcm=await record(active.control.signal,()=>{
+            if(active?.id===id)stage(talking?"follow":"wake");
+          },true,talking?()=>{
             if(active?.id!==id||!active.follow)return;
             talking=active.follow=false;
             endConversation();

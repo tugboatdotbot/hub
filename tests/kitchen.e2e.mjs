@@ -247,6 +247,15 @@ await runCheck({id:"kitchen",shots:"previews/v0.2/kitchen",brain:{lan:true}},asy
   await trial.evaluate(()=>quiet());
   t.check("the trial finishes a conversation then disarms instead of starting a new wait",
     follows.at(-1)==="Weather tomorrow"&&await wake.getAttribute("aria-pressed")==="false"&&await trial.evaluate(()=>!window.finishClip));
+  const atStop=await trial.evaluate(()=>fakeClips);
+  transcripts.push("Stop listening", "Hey Tugboat, stop listening.");
+  if(!await wake.isVisible())await trial.locator("#tools-button").click();
+  await begin();
+  await clip(atStop+1);
+  await clip(atStop+2);
+  await trial.waitForFunction(()=>document.getElementById("wake").getAttribute("aria-pressed")==="false");
+  t.check("only an addressed stop ends wake capture and releases the PC mic",
+    await trial.evaluate(n=>fakeClips===n&&!window.finishClip,atStop+2));
   await trial.reload();
   await trial.locator("#tools-button").click();
   await wake.waitFor();

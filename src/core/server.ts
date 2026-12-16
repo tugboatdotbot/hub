@@ -11,7 +11,7 @@ import { Refusal, type Asker, type Wall } from "./wall.ts";
 import { getKV, setKV, VERSION, type DB } from "./db.ts";
 import { searchPlaces } from "./places.ts";
 import { MAX_AUDIO, validateAudio, type Transcriber } from "./speech.ts";
-import { prepareReply, replyEnabled, speakReply } from "./replies.ts";
+import { prepareReply, replyEnabled, replyInstalled, speakReply } from "./replies.ts";
 import { paintingFiles } from "./hub-art.ts";
 import { hubRequest } from "./hub.ts";
 import { WALL } from "./lock.ts";
@@ -375,7 +375,7 @@ export function catalogPage(res:ServerResponse,paths:Paths,preview:boolean,token
     (token?"window.MEADOW_TOKEN = "+JSON.stringify(token)+";":"window.MEADOW_PHONE = true;") +
     (hub?"window.HUB_BUILD = "+JSON.stringify(hubBuild(paths))+";":"") +
     (hub && hasMotion(paths) ? "window.HUB_MOTION = true;":"") +
-    (hub && replyEnabled() ? "window.HUB_NEURAL_VOICE = true;":"") +
+    (hub && replyInstalled() ? (replyEnabled()?"window.HUB_NEURAL_VOICE = true;":"window.HUB_VOICE_FALLBACK = true;"):"") +
     (paths.listen && !preview ? "window.HUB_LOCAL_SPEECH = true;" :
       process.env.HUB_VOICE==="local"||process.env.HUB_VOICE==="off"?"window.HUB_VOICE_LOCKED = true;":""));
   res.writeHead(200,{"Content-Type":MIME[".html"],"Cache-Control":"no-store","Referrer-Policy":"no-referrer",

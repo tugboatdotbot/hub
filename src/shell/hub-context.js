@@ -11,6 +11,11 @@ function shorthand(words){
     .replace(/,? please$/,"");
 }
 
+export function stopsListening(words){
+  const text=words.toLowerCase().replace(/[.,!?]/g," ").replace(/\s+/g," ").trim();
+  return /^(?:(?:can|could|would) you )?(?:please )?stop listening(?: please)?$/.test(text);
+}
+
 export function endsConversation(words){
   const text=words.trim().toLowerCase().replace(/’/g,"'").replace(/[.,!?]/g," ").replace(/\s+/g," ").trim();
   return /^(?:(?:ok(?:ay)?|alright) )?(?:thanks(?: a lot)?|thank you(?: very much)?|never ?mind|that's (?:all|it)|that is all|i'm done|we're done|stop(?: listening)?|cancel|goodbye)(?: tug ?boat| please| thanks| thank you| that's all)?$/.test(text);
@@ -50,16 +55,18 @@ export function questionMemory(handsFree=false){
     if(last.kind==="date"&&(date==="today"||date==="tomorrow"))return "What day is it "+date+"?";
     // Carry only the subject. Never infer a write from a bare item,
     // duration, "yes" or a question. The server still checks the full intent.
+    const request=words.trim().replace(/[.!?]+$/,"").replace(/,? please$/i,"")
+      .replace(/^(?:and[ ,]+)?(?:(?:can|could|would) you )?(?:please[ ,]+)?(?:also )?/i,"");
     if(handsFree&&last.kind==="list"){
-      const addition=/^(?:and[ ,]+)?(?:please )?add ([\p{L}\p{N}][\p{L}\p{N} ’'-]{0,47}?)(?:,? (?:too|as well))?[.!]?$/iu.exec(words);
-      if(addition&&!/\b(?:to|on|for|into|from|my|our|instead|then|that|this|it|more|another|also|please|plus|minus|times|equals|together|list|calendar|reminder|event|note|widget|applet|app|counter|checklist|appointment|tasks?|timers?)\b/i.test(addition[1]))
+      const addition=/^add ([\p{L}\p{N}][\p{L}\p{N} ’'-]{0,47}?)(?:,? (?:too|as well))?$/iu.exec(request);
+      if(addition&&!/\b(?:to|on|for|into|from|my|our|instead|then|that|this|it|more|another|also|please|plus|minus|times|equals|together|list|calendar|reminder|event|note|widget|applet|app|counter|checklist|appointment|tasks?|timers?|no|never|not|don['’]t|unless|maybe|if|except|without|but)\b/i.test(addition[1]))
         return "Add "+addition[1]+" to the shopping list";
     }
     if(handsFree&&(last.kind==="timer"||last.kind==="timers")){
-      const another=/^(?:and[ ,]+)?(?:please )?(?:set|start) another(?: one)? for (.+?)[.!]?$/i.exec(words);
+      const another=/^(?:set|start) another(?: one| timer)? for (.+)$/i.exec(request);
       if(another)return "Set a timer for "+another[1];
     }
-    if((last.kind==="timer"||last.kind==="timers")&&/^(?:now|how long|how much longer|how much (?:is )?left|how long now|are they done|is it done)$/.test(text))
+    if((last.kind==="timer"||last.kind==="timers")&&/^(?:now|how long|how much longer|how much (?:is )?left|how long now|are they done|is it done|how (?:much time|long)(?: is)? (?:left|remaining) on (?:it|that one)|how's (?:that|the) timer doing)$/.test(text))
       return "Show timers";
     if(last.kind!=="weather")return words;
 

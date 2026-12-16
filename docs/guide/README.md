@@ -78,13 +78,17 @@ Type a request first. To try local recognition on Windows x64, stop Hub and run 
 
 Tap **Speak** and ask a question. If a transcript opens, check the words and choose **Go** to send. Closing an untouched transcript discards it. A typed or edited draft stays in Ask.
 
+If Windows cannot load the optional voice pack, Hub can use an English voice installed on the device. Open **More → Voice** to check the selection or turn off spoken replies. If no local voice is available, replies stay on screen.
+
 ### Hands-free conversation
 
 Tell everyone nearby before listening. On the computer, open **More → Hey Tugboat**. On Android, choose **Menu → Listen for Hey Tugboat**. Say the name and request together. Try “Hey Tugboat, will it rain tomorrow?”
 
 By default, say the name for each request. For follow-ups, select **Keep talking** before starting. When **No name needed** appears, start the next request within six seconds. You can finish the sentence after that. Each supported reply opens another window.
 
-**Anyone nearby can start a simple timer or add one grocery item immediately.** During a follow-up, neither action needs the wake phrase. Uncertain items and named timers need review. Say “Thanks” or let the window expire to require the name again. This keeps listening active. Choose **Stop** on Android or **Stop listening** on the computer to turn it off. Keep talking resets each session.
+**Anyone nearby can start a simple timer or add one grocery item immediately.** During a follow-up, neither action needs the wake phrase. Uncertain items and named timers need review. Say “Thanks” or let the window expire to require the name again. Hub is still listening for the name. To end foreground listening, say “Hey Tugboat, stop listening” or, during a follow-up, “Stop listening.” Check that the listening indicator disappears. You can always tap **Stop** on Android or **Stop listening** on the computer. Older tablets may require the button. Keep talking resets each session.
+
+Try “Set a timer for two minutes,” then “How much time is left on it?” Switch topics with “Add tea to my shopping list,” then “Could you also add green beans?” Saying just an item or a duration does not make a change.
 
 ### Make a widget by voice
 

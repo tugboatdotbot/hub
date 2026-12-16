@@ -423,7 +423,7 @@ public final class HubActivity extends Activity {
         layer.addView(toolbar,position);
         screen.setBackgroundColor(PAPER);
         WebSettings config=screen.getSettings();
-        config.setUserAgentString(config.getUserAgentString()+" TugboatHubScreen/3 HubPainting/1 HubVoice/1 HubConversation/2 HubWidget/1");
+        config.setUserAgentString(config.getUserAgentString()+" TugboatHubScreen/3 HubPainting/1 HubVoice/1 HubConversation/2 HubWidget/1 HubStop/1");
         config.setMediaPlaybackRequiresUserGesture(false);
         final HomeLink transport=link;
         config.setJavaScriptEnabled(true);config.setDomStorageEnabled(true);
@@ -825,8 +825,9 @@ public final class HubActivity extends Activity {
     private void awaitWords(int id){
         if(id!=turn)return;
         if(!samePage()){stopMic();return;}
-        browser.evaluateJavascript("window.hubVoice?.busy() ? (window.hubVoice.phase?.() || 'busy') : (window.hubVoice?.canFollow?.() ? 'follow' : 'idle')",state->{
+        browser.evaluateJavascript("window.hubVoice?.stopRequested?.() ? 'stop' : window.hubVoice?.busy() ? (window.hubVoice.phase?.() || 'busy') : (window.hubVoice?.canFollow?.() ? 'follow' : 'idle')",state->{
             if(id!=turn)return;
+            if("\"stop\"".equals(state)){cancelMic();notice("Listening stopped.");return;}
             boolean speaking=speaker!=null&&speaker.busy();
             if(!speaking&&("\"idle\"".equals(state)||"\"follow\"".equals(state))){
                 nextFollow=allowFollow&&"\"follow\"".equals(state);

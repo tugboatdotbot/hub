@@ -1,6 +1,43 @@
 import {runCheck} from "./harness.mjs";
 
 await runCheck({id:"hub-conversation",shots:"previews/v0.2/hub-conversation",brain:{lan:true}},async t=>{
+  // Device fallback must not use a network voice, replay an action or
+  // continue listening over the replacement speaker.
+  const pc=await (await t.newContext()).newPage();
+  pc.setDefaultTimeout(7000);
+  pc.on("pageerror",e=>t.errors.push(e.message));
+  await pc.addInitScript(()=>{
+    Object.defineProperty(window,"speechSynthesis",{value:{
+      getVoices:()=>[{name:"Cloud",lang:"en",localService:false,voiceURI:"cloud"},
+        {name:"Offline",lang:"en-US",localService:true,voiceURI:"local"}],
+      cancel(){},addEventListener(){},speak(line){window.spokenLines++;window.line=line;}
+    }});
+    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+    const fail=location.search.includes("fail-first");
+    Object.defineProperty(window,"HUB_NEURAL_VOICE",{get:()=>fail,set(){}});
+    window.HUB_VOICE_FALLBACK=true;
+    window.AudioContext=class {state="running";async resume(){}};
+    window.spokenLines=0;
+  });
+  await pc.goto(t.brain.url+"hub");
+  await pc.locator("#clock").waitFor();
+  await pc.evaluate(async()=>{(await import("/shell/hub-voice.js")).readAloud("One timer.");});
+  await pc.waitForFunction(()=>window.line);
+  t.check("only an offline English device voice can take over a failed pack",await pc.evaluate(()=>
+    line.voice.voiceURI==="local"&&line.text==="One timer."&&document.body.dataset.voicePhase==="speaking"));
+  await pc.evaluate(()=>line.onend({type:"end"}));
+  await pc.waitForFunction(()=>document.body.dataset.voicePhase==="idle");
+  await pc.route("**/api/hub",r=>r.request().postDataJSON()?.action==="speakReply"?r.fulfill({status:503}):r.continue());
+  await pc.goto(t.brain.url+"hub?fail-first");
+  await pc.locator("#clock").waitFor();
+  await pc.evaluate(async()=>{(await import("/shell/hub-voice.js")).readAloud("Two timers.");});
+  await pc.waitForFunction(()=>window.line);
+  t.check("a failed first clip falls back once and remains stoppable",await pc.evaluate(()=>
+    spokenLines===1&&line.voice.voiceURI==="local"&&document.body.dataset.voicePhase==="speaking"));
+  await pc.locator("#stop-reply").click();
+  await pc.waitForFunction(()=>document.body.dataset.voicePhase==="idle");
+  await pc.close();
+
   const page=await (await t.newContext({userAgent:"Android TugboatHubScreen/3 HubConversation/1",viewport:{width:686,height:1097}})).newPage();
   page.setDefaultTimeout(7000);
   page.on("pageerror",e=>t.errors.push(e.message));
@@ -188,7 +225,7 @@ await runCheck({id:"hub-conversation",shots:"previews/v0.2/hub-conversation",bra
   t.check("listening, transcription and thinking end in idle",await page.evaluate(()=>
     /listening.*transcribing.*thinking.*idle/.test(states.join())&&hubVoice.phase()==="idle"));
 
-  const current=await (await t.newContext({userAgent:"Android TugboatHubScreen/3 HubConversation/2",viewport:{width:686,height:1097}})).newPage();
+  const current=await (await t.newContext({userAgent:"Android TugboatHubScreen/3 HubConversation/2 HubStop/1",viewport:{width:686,height:1097}})).newPage();
   current.setDefaultTimeout(7000);
   current.on("pageerror",e=>t.errors.push(e.message));
   await current.addInitScript(()=>{window.HUB_LOCAL_SPEECH=true;});
@@ -238,7 +275,26 @@ await runCheck({id:"hub-conversation",shots:"previews/v0.2/hub-conversation",bra
   await speak("Did you get that private letter?");
   t.check("unsupported speech ends without visible text, a draft or pending receipt",!await waiting()&&
     !await current.evaluate(()=>sessionStorage.getItem("hub.pending")||document.body.innerText.includes("private letter")));
+  await speak("Hey Tugboat, set a timer for two minutes",false);
+  await speak("Could you start another one for a minute, please?");
+  t.check("polite follow-up starts another timer on an explicit request",await waiting()&&requests.at(-1).text==="Set a timer for a minute");
+  await speak("How much time is left on it?");
+  t.check("it refers to the timers",await waiting()&&requests.at(-1).text==="Show timers");
+  await speak("What can I say?");
+  t.check("asking for help keeps the exchange open",await waiting()&&/Try/.test(await current.locator("#reply").innerText()));
+  await speak("Add tea to my shopping list");
+  await speak("Could you also add green beans, please?");
+  t.check("polite grocery additions use context",await waiting()&&/Added green beans/.test(await current.locator("#reply").innerText()));
+  await speak("Maybe don't add milk.");
+  t.check("a tentative negative never adds anything",!await waiting()&&!/Added milk/.test(await current.locator("#reply").innerText()));
+  await speak("Hey Tugboat, what time is it?",false);
+  await speak("Thanks");
+  t.check("thanks closes the conversation and leaves wake mode alone",!await waiting()&&!await current.evaluate(()=>hubVoice.stopRequested()));
+  await speak("Hey Tugboat, what time is it?",false);
+  await speak("Please stop listening.");
+  t.check("a spoken stop tells the native recorder to shut down",!await waiting()&&await current.evaluate(()=>hubVoice.stopRequested()&&!hubVoice.busy()));
   await speak("Hey Tugboat, what day is it?",false);
+  t.check("restarting deliberately clears the stop request",await waiting()&&!await current.evaluate(()=>hubVoice.stopRequested()));
   await speak("Add piers to the shopping list.");
   t.check("a homophone pauses the new tablet for review",await current.evaluate(()=>hubVoice.busy()&&!hubVoice.canFollow())&&
     await current.locator("#use-item").isVisible());

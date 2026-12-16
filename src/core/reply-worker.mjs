@@ -4,6 +4,7 @@ import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 const [base,model]=process.argv.slice(2);
 const {OfflineTts}=createRequire(join(base,"voice.cjs"))("./node_modules/sherpa-onnx-node");
+if(process.argv[4]==="--probe")process.exit(typeof OfflineTts==="function"?0:1);
 const file=name=>join(base,model,name);
 // Supplement missing English plurals without editing the installed pack.
 const extra=fileURLToPath(new URL("./reply-words.txt",import.meta.url));

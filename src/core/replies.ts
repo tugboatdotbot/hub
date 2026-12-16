@@ -1,7 +1,8 @@
 // The optional voice pack lives outside the home database. Only this PC
 // chooses the code and model paths. No text is passed on a command line.
 import {existsSync} from "node:fs";
-import {fork,type ChildProcess} from "node:child_process";
+import {fork,spawnSync,type ChildProcess} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {join,resolve} from "node:path";
 import {Refusal} from "./refusal.ts";
 import {wave} from "./speech.ts";
@@ -43,11 +44,28 @@ export function replyPath(env=process.env) {
   if(env.HUB_REPLY_DIR)return resolve(env.HUB_REPLY_DIR);
   if(env.LOCALAPPDATA)return join(env.LOCALAPPDATA,"Tugboat Hub","Voices","kokoro-v1.0-sherpa-2.0.4");
 }
-export function replyEnabled(env=process.env) {
+export function replyInstalled(env=process.env) {
   const dir=replyPath(env);
   return !!dir&&process.platform==="win32"&&process.arch==="x64"&&env.HUB_VOICE!=="off"
     &&modelFiles.every(f=>existsSync(join(dir,modelName,f)))
     &&["sherpa-onnx-node","sherpa-onnx-win-x64"].every(id=>existsSync(join(dir,"node_modules",id,"package.json")));
+}
+
+// Windows can allow installation but reject the native module. Check it
+// once per pack and process, outside the home and without loading the model.
+const workerFile=fileURLToPath(new URL("./reply-worker.mjs",import.meta.url));
+const workerEnv=()=>({SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,TMP:process.env.TMP});
+const verified=new Map<string,boolean>();
+export function replyEnabled(env=process.env){
+  if(!replyInstalled(env))return false;
+  const dir=replyPath(env)!;
+  if(!verified.has(dir)){
+    const check=spawnSync(process.execPath,[workerFile,dir,modelName,"--probe"],{
+      cwd:dir,env:workerEnv(),windowsHide:true,timeout:3000,stdio:"ignore"
+    });
+    verified.set(dir,check.status===0);
+  }
+  return verified.get(dir)!;
 }
 
 let worker:ChildProcess|undefined;
@@ -61,9 +79,9 @@ function engine(){
   if(worker?.connected)return worker;
   const dir=replyPath()!;
   // Isolate native code. A failed model load cannot take down the home.
-  const child=worker=fork(new URL("./reply-worker.mjs",import.meta.url),[dir,modelName],{
+  const child=worker=fork(workerFile,[dir,modelName],{
     cwd:dir,execArgv:[],windowsHide:true,serialization:"advanced",stdio:["ignore","ignore","ignore","ipc"],
-    env:{SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,TMP:process.env.TMP}
+    env:workerEnv()
   });
   child.on("error",()=>{if(child===worker)worker=undefined;});
   child.on("exit",()=>{if(child===worker)worker=undefined;});
