@@ -3,6 +3,10 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.35 · Android hands-free listening
+
+- Choose **Resume when Hub opens** to remember hands-free listening and **Keep talking** on this tablet. Returning to this home starts with “Hey Tugboat” again. Tap **Stop** or say “Hey Tugboat, stop listening” to turn off automatic listening.
+
 ## v0.2.0-preview.34 · Local replies on Windows
 
 - Heart and Michael now use Microsoft’s signed ONNX Runtime on Windows x64. Run voice setup once to update an older pack. Linked Android screens with kitchen controls can use the same voices over home Wi-Fi.

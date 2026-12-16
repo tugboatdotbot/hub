@@ -99,19 +99,24 @@ public final class HubActivity extends Activity {
         }
         if(state.equals("Timer warning")){notice("Keep Hub visible and check Timer alerts in Menu.");return;}
         if(state.equals("Revoked")){
+            forgetListening();
             prefs.edit().remove("credential").apply();
             connect(saved());
             notice("Access removed. Pair again in More → Access on the home computer.");
         }else if(state.equals("Changed")){
-            cancelMic();
+            homeReady=false;forgetListening();cancelMic();
             status.setText("Home ID changed. No request sent. Check More → Access on the PC or use Menu to change address.");
             status.setVisibility(View.VISIBLE);
         }else if(state.equals("Reconnecting")){
-            cancelMic();
+            homeReady=false;resumeListening=remembered();cancelMic();
             status.setText(tabletHome()?"Reopening your tablet home…":"Reconnecting… Check Wi-Fi and that your home computer is awake.");
             status.setVisibility(View.VISIBLE);
         }else if(state.equals("Found")&&disconnected)main.post(retry);
-        else if(state.equals("Connected")&&!usingMic&&!disconnected)status.setVisibility(View.GONE);
+        else if(state.equals("Connected")&&!disconnected){
+            homeReady=true;
+            if(!usingMic)status.setVisibility(View.GONE);
+            restoreListening();
+        }
     }
     private TextView instructions;
     private void identify(String address){
@@ -165,6 +170,7 @@ public final class HubActivity extends Activity {
                     if(!key.matches("[a-zA-Z0-9_-]{32}")){
                         instructions.setText(data.optString("error","Open a new invitation on the PC."));return;
                     }
+                    forgetListening();
                     prefs.edit().remove("origin").remove("tabletHome").putString("pin",pin).putString("address",address)
                         .putString("local",local).putString("credential",key).apply();
                     reconnect();
@@ -326,7 +332,7 @@ public final class HubActivity extends Activity {
         controls.addView(checkResult);
         ScrollView scroll=new ScrollView(this);scroll.addView(controls);
         diagnostics=new AlertDialog.Builder(this).setTitle("Check voice").setView(scroll).setPositiveButton("Done",null).create();
-        diagnostics.setOnDismissListener(d->{stopCheck();diagnostics=null;});
+        diagnostics.setOnDismissListener(d->{stopCheck();diagnostics=null;resumeListening=remembered();restoreListening();});
         diagnostics.show();
     }
     private void pollSpeaker(int id){
@@ -447,6 +453,7 @@ public final class HubActivity extends Activity {
             }
             @Override public void onPageStarted(WebView v,String url,Bitmap icon){
                 if(v!=browser)return;
+                pageReady=false;homeReady=false;resumeListening=false;
                 stopMic();readUntil=0;startAfterPermission=false;resumeTrial=false;waitingPermission=false;ScreenOffTrial.end();
                 if(speaker!=null)speaker.stop();
                 document++;disconnected=false;main.removeCallbacks(retry);
@@ -461,9 +468,11 @@ public final class HubActivity extends Activity {
                 attachReplies(v);
                 CookieManager.getInstance().flush();
                 status.setText(tabletHome()?"On this tablet":"Connected · Encrypted Wi-Fi");
+                pageReady=true;resumeListening=remembered();restoreListening();
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
                 if(v!=browser||!r.isForMainFrame())return;
+                pageReady=false;homeReady=false;cancelMic();
                 disconnected=true;
                 v.setAlpha(0f);
                 status.setText(tabletHome()?"Couldn’t open this home. Check free storage. Tap to retry.":"Home unavailable. Check Wi-Fi and the home computer.\nRetrying automatically. Tap here to retry now or use Menu to change address.");
@@ -521,7 +530,11 @@ public final class HubActivity extends Activity {
             else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             return true;
         });
-        popup.getMenu().add(wake?"Stop listening":"Listen for Hey Tugboat").setOnMenuItemClickListener(v->{beginSpeech(true);return true;});
+        boolean stop=wake||remembered();
+        popup.getMenu().add(stop?"Stop listening":"Listen for Hey Tugboat").setOnMenuItemClickListener(v->{
+            if(stop)endListening();else beginSpeech(true);
+            return true;
+        });
         if(!tabletHome())popup.getMenu().add(ScreenOffTrial.armed()?"Stop screen-off trial":"Screen-off trial (15 min)").setOnMenuItemClickListener(v->{offerTrial();return true;});
         String alerts=!TimerAlerts.enabled(this)?"Off":TimerAlerts.exact(this)?"On":"May be delayed";
         popup.getMenu().add("Timer alerts · "+alerts).setOnMenuItemClickListener(v->{
@@ -546,7 +559,7 @@ public final class HubActivity extends Activity {
                 new AlertDialog.Builder(this).setTitle("Leave this tablet home?")
                     .setMessage("Your installed widgets and data will stay here. Unfinished changes and timer alerts will close. A linked home is separate.")
                     .setNegativeButton("Stay",null).setPositiveButton("Choose home",(d,w)->{
-                        prefs.edit().remove("tabletHome").apply();
+                        forgetListening();prefs.edit().remove("tabletHome").apply();
                         TimerAlerts.clear(this);connect(saved());
                     }).show();
                 return true;
@@ -644,6 +657,45 @@ public final class HubActivity extends Activity {
         ScreenOffTrial.end();
         super.onUserLeaveHint();
     }
+    // A remembered choice belongs to one native pairing or one tablet home.
+    // Never restore a recording, a conversation, or a turn without the wake word.
+    private boolean pageReady, homeReady, resumeListening, pendingRemember;
+    private boolean remembered(){
+        return link!=null&&link.pin.equals(prefs.getString("handsFreeHome",""));
+    }
+    private void forgetListening(){
+        resumeListening=false;
+        prefs.edit().remove("handsFreeHome").remove("handsFreeFollow").apply();
+    }
+    private void endListening(){
+        if(wake||remembered())forgetListening();
+        cancelMic();
+    }
+    private boolean canRestore(){
+        return resumeListening&&pageReady&&homeReady&&remembered()&&voicePage()&&
+            (base+"/hub").equals(browser.getUrl())&&hasWindowFocus()&&
+            !getSystemService(KeyguardManager.class).isKeyguardLocked()&&
+            !usingMic&&!waitingPermission&&!startAfterPermission&&!resumeTrial&&diagnostics==null&&
+            !ScreenOffTrial.armed()&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private void restoreListening(){
+        if(!canRestore())return;
+        int ticket=turn;
+        // HomeLink may announce the first response before the page applies it.
+        // A later successful home poll can retry after loading or a draft.
+        browser.evaluateJavascript("!!(window.hubVoice?.local && hubVoice.conversation===2 && "+
+            "typeof window.hubKitchen==='boolean' && !document.hidden && document.getElementById('offline')?.hidden && "+
+            "!hubVoice.busy() && !document.querySelector('dialog[open]') && !document.getElementById('words')?.value.trim())",ok->{
+            if(ticket!=turn||!"true".equals(ok)||!canRestore())return;
+            speechPage=browser.getUrl();speechDocument=document;
+            WakeDetector.warm(this);
+            requestMic(true,prefs.getBoolean("handsFreeFollow",false),true);
+        });
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused)restoreListening();
+    }
     private void stopMic(){
         turn++;
         wake=false;usingMic=false;afterName=false;allowFollow=false;nextFollow=false;
@@ -658,7 +710,7 @@ public final class HubActivity extends Activity {
     }
     private void beginSpeech(boolean handsFree){
         if(ScreenOffTrial.armed()){notice("Stop the screen-off trial in Menu first.");return;}
-        if(usingMic){cancelMic();return;}
+        if(usingMic){endListening();return;}
         if(!voicePage() || (handsFree&&!browser.getUrl().startsWith(base+"/hub"))){
             notice(handsFree?"Open Hub first.":"Open Hub or the applet editor first.");return;
         }
@@ -676,6 +728,8 @@ public final class HubActivity extends Activity {
                         "While Hub is visible, the tablet listens locally for “Hey Tugboat”. Say your request together with the name, or wait for “Yes?”. Commands go to the paired PC over encrypted Wi-Fi. Tap Stop to end.":
                         "Tap Speak to send one short recording to the paired PC over encrypted Wi-Fi. Hub does not save recordings.";
                     CheckBox follow=new CheckBox(this);
+                    CheckBox remember=new CheckBox(this);
+                    remember.setText("Resume when Hub opens\nRemember both choices on this tablet after restarts and updates. Stop turns this off.");
                     if(tabletHome())description=handsFree?
                         "While Hub is visible, listen for “Hey Tugboat”. Speech is recognized on this tablet. Tap Stop to end.":
                         "Tap Speak for one request. Speech stays on this tablet. Hub does not save recordings.";
@@ -696,14 +750,15 @@ public final class HubActivity extends Activity {
                         text.setText(description);text.setTextSize(16);
                         text.setPadding(0,0,0,dp(12));
                         box.addView(text);box.addView(follow);
+                        if(kitchen)box.addView(remember);
                         scroll.addView(box);dialog.setView(scroll);
                     }else dialog.setMessage(description);
                     dialog.setNegativeButton("Cancel",null).setPositiveButton(handsFree?"Listen":"Speak",(d,w)->{
                             if(request!=turn||!samePage())return;
                             if(!handsFree)prefs.edit().putBoolean(consent,true).apply();
-                            requestMic(handsFree,handsFree&&follow.isChecked());
+                            requestMic(handsFree,handsFree&&follow.isChecked(),handsFree&&kitchen&&remember.isChecked());
                         }).show();
-                }else requestMic(false,false);
+                }else requestMic(false,false,false);
             }else if("\"off\"".equals(mode))notice("Set up local voice on the home computer first.");
             // An incomplete page has not told us which speech provider is allowed.
             else if(!"\"android\"".equals(mode))notice("Hub is still opening. Wait for the clock, then tap Speak again.");
@@ -725,13 +780,18 @@ public final class HubActivity extends Activity {
                 catch(ActivityNotFoundException|SecurityException e){notice("Open Hub’s app permissions in Android settings.");}
             }).show();
     }
-    private void requestMic(boolean handsFree,boolean follow){
+    private void requestMic(boolean handsFree,boolean follow,boolean remember){
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-            waitingPermission=true;pendingWake=handsFree;pendingFollow=follow;
+            waitingPermission=true;pendingWake=handsFree;pendingFollow=follow;pendingRemember=remember;
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},MIC);
             return;
         }
         if(!samePage())return;
+        if(handsFree){
+            resumeListening=false;
+            if(remember)prefs.edit().putString("handsFreeHome",link.pin).putBoolean("handsFreeFollow",follow).apply();
+            else forgetListening();
+        }
         wake=handsFree;usingMic=true;allowFollow=handsFree&&follow;
         if(speaker!=null)speaker.stop();
         speak.setText("Stop");
@@ -776,7 +836,7 @@ public final class HubActivity extends Activity {
         if(resumeTrial){resumeTrial=false;armTrial();return;}
         if(!startAfterPermission)return;
         startAfterPermission=false;
-        if(samePage())requestMic(pendingWake,pendingFollow);
+        if(samePage())requestMic(pendingWake,pendingFollow,pendingRemember);
     }
     private void recordNext(int id){
         if(id!=turn)return;
@@ -793,7 +853,7 @@ public final class HubActivity extends Activity {
             final boolean gate=wake&&!afterName&&!follow;
             final String listening=follow?"Listening… No name needed · Tap Stop to end":
                 afterName?"Listening for one command…":
-                wake?"Listening for Hey Tugboat · Tap Stop to end":"Listening… Pause when done, or tap Stop.";
+                wake?(allowFollow?"Listening for Hey Tugboat · Keep talking on · Tap Stop to end":"Listening for Hey Tugboat · Tap Stop to end"):"Listening… Pause when done, or tap Stop.";
             status.setText(gate&&!WakeDetector.ready()?"Preparing voice…":"Opening microphone…");
             status.setVisibility(View.VISIBLE);
             recorder=new VoiceCapture(this,gate,null);
@@ -832,7 +892,7 @@ public final class HubActivity extends Activity {
         if(!samePage()){stopMic();return;}
         browser.evaluateJavascript("window.hubVoice?.stopRequested?.() ? 'stop' : window.hubVoice?.busy() ? (window.hubVoice.phase?.() || 'busy') : (window.hubVoice?.canFollow?.() ? 'follow' : 'idle')",state->{
             if(id!=turn)return;
-            if("\"stop\"".equals(state)){cancelMic();notice("Listening stopped.");return;}
+            if("\"stop\"".equals(state)){endListening();notice("Listening stopped.");return;}
             boolean speaking=speaker!=null&&speaker.busy();
             if(!speaking&&("\"idle\"".equals(state)||"\"follow\"".equals(state))){
                 nextFollow=allowFollow&&"\"follow\"".equals(state);
@@ -882,6 +942,7 @@ public final class HubActivity extends Activity {
         browser.evaluateJavascript(code,null);
     }
     private void discardBrowser(){
+        pageReady=false;homeReady=false;resumeListening=false;
         stopMic();ScreenOffTrial.end();resumeTrial=false;recognized=null;waitingPermission=false;startAfterPermission=false;
         if(replies!=null){replies.close();replies=null;}
         main.removeCallbacks(retry);disconnected=false;speechPage=null;
@@ -892,7 +953,7 @@ public final class HubActivity extends Activity {
     }
     @Override public void onBackPressed(){
         if(browser==null){super.onBackPressed();return;}
-        if(usingMic){cancelMic();return;}
+        if(usingMic){endListening();return;}
         final WebView page=browser;
         page.evaluateJavascript("window.hubScreen?.back()",closed->{
             if(page!=browser||"true".equals(closed))return;
@@ -900,11 +961,11 @@ public final class HubActivity extends Activity {
         });
     }
     @Override protected void onResume(){
-        super.onResume();foreground=true;
+        super.onResume();foreground=true;resumeListening=remembered();
         if(direct!=null){direct.resume();updateBadge();}
         main.post(this::resumeMic);
         main.post(this::finishAndroid);
-        if(browser!=null){browser.onResume();if(disconnected)main.post(retry);}
+        if(browser!=null){browser.onResume();if(disconnected)main.post(retry);else main.post(this::restoreListening);}
     }
     @Override protected void onPause(){
         if(direct!=null)direct.pause();

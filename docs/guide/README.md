@@ -90,9 +90,11 @@ If Windows cannot load the optional voice pack, Hub can use an English voice ins
 
 Tell everyone nearby before listening. On the computer, open **More → Hey Tugboat**. On Android, choose **Menu → Listen for Hey Tugboat**. Say the name and request together. Try “Hey Tugboat, will it rain tomorrow?”
 
+On Android, check **Resume when Hub opens** to save your hands-free and **Keep talking** choices for this home. Tap **Listen**. After an update or restart, open Hub on the unlocked tablet. Wait for **Listening for Hey Tugboat**. You’ll start a new conversation with the name. Leaving Hub pauses the microphone. **Stop** also turns off automatic listening. The separate screen-off trial stays manual.
+
 By default, say the name for each request. For follow-ups, select **Keep talking** before starting. When **No name needed** appears, start the next request within six seconds. You can finish the sentence after that. Each supported reply opens another window.
 
-**Anyone nearby can start a simple timer or add one grocery item immediately.** During a follow-up, neither action needs the wake phrase. Uncertain items and named timers need review. Say “Thanks” or let the window expire to require the name again. Hub is still listening for the name. To end foreground listening, say “Hey Tugboat, stop listening” or, during a follow-up, “Stop listening.” Check that the listening indicator disappears. You can always tap **Stop** on Android or **Stop listening** on the computer. Older tablets may require the button. Keep talking resets each session.
+**Anyone nearby can start a simple timer or add one grocery item immediately.** During a follow-up, neither action needs the wake phrase. Uncertain items and named timers need review. Say “Thanks” or let the window expire to require the name again. Hub is still listening for the name. To end foreground listening, say “Hey Tugboat, stop listening” or, during a follow-up, “Stop listening.” Check that the listening indicator disappears. You can always tap **Stop** on Android or **Stop listening** on the computer. Older tablets may require the button. The PC browser asks each session.
 
 Try “Set a timer for two minutes,” then “How much time is left on it?” Switch topics with “Add tea to my shopping list,” then “Could you also add green beans?” Saying just an item or a duration does not make a change.
 

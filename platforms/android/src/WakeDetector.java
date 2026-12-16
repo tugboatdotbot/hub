@@ -13,7 +13,7 @@ final class WakeDetector {
     private static volatile Model model;
     private static final java.util.concurrent.atomic.AtomicBoolean warming=new java.util.concurrent.atomic.AtomicBoolean();
     static boolean ready(){return model!=null;}
-    // Only an explicit Speak or Listen tap starts this work. Loading the
+    // A voice tap or an opted-in foreground resume can start this work. Loading the
     // bundled model does not ask for permission or open an audio device.
     static void warm(Context owner){
         if(ready()||!warming.compareAndSet(false,true))return;
