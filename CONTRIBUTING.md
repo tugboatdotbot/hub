@@ -64,7 +64,7 @@ Follow the [direct release guide](platforms/github/README.md) for offline signin
 
 ### Distribution settings
 
-Only use publisher identities for an approved release. Keep keys outside the checkout.
+Only use publisher identities for an approved release. Keep keys outside the checkout. Follow the [Google Play checklist](platforms/android/README.md) before the first upload.
 
 - **Windows.** `platforms/windows/store.ps1` accepts `-MakeAppx`, `-Identity`, `-Publisher` and `-PublisherName` from Partner Center. Its default identity is local. The Store handles signing and updates. The separate direct installer uses `platforms/windows/build.ps1 -SigningThumbprint` and optional `-Channel` for a verified HTTPS feed. The channel contains only a public key. Use `platforms/windows/release.mjs` with the matching private key path in `HUB_RELEASE_KEY_FILE` for offline update metadata. Check the signed installer and plan to refresh the metadata before its 30-day expiry.
 - **Android.** `platforms/android/build.ps1 -BundleTool $bundleTool` uses the local preview identity. For a separate upload bundle, also supply a permanent `-ApplicationId`, `-UploadStore`, `-UploadAlias` and the keystore password via `HUB_UPLOAD_PASSWORD`. This path emits only the signed AAB. A store build with a different ID installs separately from the development app.

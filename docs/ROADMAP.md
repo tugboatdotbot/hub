@@ -11,4 +11,6 @@ The [offline tablet trial](guide/README.md#start-on-the-tablet-alone) uses a sep
 - Does voice input make it clear when the microphone is active and where speech goes?
 - Can a household export, restore and verify its data before switching computers?
 
-Local Windows and Android [package checks](../CONTRIBUTING.md#hub-packaging) and a [direct GitHub release workflow](../platforms/github/README.md) are available. The first public downloads still need permanent signing identities, clean-device testing and a verified live update. Store delivery and unattended tablet use remain separate trials.
+The [GitHub release workflow](../platforms/github/README.md) has a pinned Android certificate fingerprint and update verification key. Before opening downloads for each platform, run the [package checks](../CONTRIBUTING.md#hub-packaging), verify off-computer key recovery and test a clean install and a live update. Windows also needs installer signing.
+
+**Stores** · Start the [Android household trial](../platforms/android/README.md) now. Personal Play registration can wait. For Windows, [Store MSIX distribution](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/choose-distribution-path) includes signing and updates. Defer [publisher registration](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account?tabs=individual) until the publisher is decided. An individual account cannot switch to a company account in place.
