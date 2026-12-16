@@ -58,6 +58,42 @@ public final class WidgetCheck extends Instrumentation {
         report(name+" heard "+js("window.heard")+" in "+(SystemClock.elapsedRealtime()-start)+" ms");
     }
     @Override public void onCreate(Bundle args){super.onCreate(args);step=args.getString("step","check");start();}
+    // No speech or live credentials in this check. Seed before the upgrade,
+    // then verify the same item in both the running and restored home.
+    private static String query(TabletHome home,String action)throws Exception{
+        byte[] input=("{\"action\":\""+action+"\",\"params\":{\"text\":\"Water the test basil\",\"requestId\":\"sample-upgrade-basil\"}}").getBytes("UTF-8");
+        HomeLink.Result answer=home.request("/api/hub",input);
+        if(answer.code!=200)throw new IOException("Check failed: "+action+" ("+answer.code+")");
+        return new String(answer.data,"UTF-8");
+    }
+    private static void installCheck(Context c,boolean seed)throws Exception{
+        TabletHome source=new TabletHome(c);
+        try{
+            if(seed)query(source,"add");
+            if(!query(source,"home").contains("Water the test basil"))throw new IOException("Missing upgrade task");
+            if(seed)return;
+            File folder=java.nio.file.Files.createTempDirectory(c.getCacheDir().toPath(),"restore-").toFile();
+            Context sandbox=new ContextWrapper(c){
+                @Override public File getNoBackupFilesDir(){return folder;}
+            };
+            File encrypted=new File(folder,"test.tugboat");
+            TabletHome copy=new TabletHome(sandbox);
+            try{
+                String code=source.backup(encrypted,null);
+                try{
+                    copy.backup(encrypted,"00000000000000000000000000000000");
+                    throw new AssertionError("Accepted wrong code");
+                }catch(IOException expected){}
+                if(TabletHome.saved(sandbox))throw new IOException("Partial restore");
+                copy.backup(encrypted,code);
+                if(!query(copy,"home").contains("Water the test basil"))throw new IOException("Missing backup task");
+                try{
+                    copy.backup(encrypted,code);
+                    throw new AssertionError("Replaced existing home");
+                }catch(IOException expected){}
+            }finally{copy.close();encrypted.delete();}
+        }finally{source.close();}
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();
         try{
@@ -65,7 +101,9 @@ public final class WidgetCheck extends Instrumentation {
             if(!Build.HARDWARE.matches("ranchu|goldfish")||
                 !app.getSharedPreferences("screen",0).getBoolean("tabletHome",false))
                 throw new IOException("Use a disposable emulator running a tablet home");
-            if(step.equals("decode")){
+            if(step.equals("seed")||step.equals("restore")){
+                installCheck(app,step.equals("seed"));
+            }else if(step.equals("decode")){
                 for(String name:new String[]{"create","name","add","negative","install","garden","count","packing","beach"})
                     report(name+" heard "+WakeDetector.transcribe(app,sample(name)));
             }else{

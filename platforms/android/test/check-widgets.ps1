@@ -1,7 +1,7 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
 # Build the app with build.ps1's default development key, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen")][string]$Step='check',[string]$Voice='heart')
+      [ValidateSet("decode","check","reopen","seed","restore")][string]$Step='check',[string]$Voice='heart')
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
 if($Emulator -notmatch '^emulator-[0-9]+$' -or
@@ -23,7 +23,9 @@ Push-Location $work
 try{
   $xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.tugboathub.widgetcheck"><application android:hasCode="true"/><instrumentation android:name="org.tugboathub.preview.WidgetCheck" android:targetPackage="org.tugboathub.preview"/></manifest>'
   [IO.File]::WriteAllText("$work\AndroidManifest.xml",$xml)
-  Invoke-WidgetTool 'node.exe' @("$PSScriptRoot\widget-audio.mjs","$work\assets",$Voice)
+  if($Step -in 'seed','restore'){
+    New-Item -ItemType Directory -Path "$work\assets" | Out-Null
+  }else{Invoke-WidgetTool 'node.exe' @("$PSScriptRoot\widget-audio.mjs","$work\assets",$Voice)}
   Invoke-WidgetTool "$bin\javac.exe" @('-encoding','UTF-8','-source','8','-target','8','-bootclasspath',"$tools\core-lambda-stubs.jar;$platform",'-cp',"$dir\app.jar;$dir\vosk.jar;$dir\jna.jar",'-d','classes',"$PSScriptRoot\WidgetCheck.java")
   Invoke-WidgetTool "$bin\jar.exe" @('cf','test.jar','-C','classes','.')
   Invoke-WidgetTool "$tools\d8.bat" @('--min-api','26','--lib',$platform,'--classpath',"$dir\app.jar",'--output','dex','test.jar')

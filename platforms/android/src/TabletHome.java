@@ -52,16 +52,40 @@ final class TabletHome {
             Files.write(marker.toPath(),version.getBytes(StandardCharsets.UTF_8));
         }
     }
-    private void start()throws Exception{
+    private Process launch(String... args)throws Exception{
         File data=context.getNoBackupFilesDir();
         File node=new File(context.getApplicationInfo().nativeLibraryDir,"libnode.so");
-        ProcessBuilder builder=new ProcessBuilder(node.getAbsolutePath(),"tools/tablet-engine.mjs",
-            new File(data,"tablet-home.sqlite").getAbsolutePath()).directory(app);
+        java.util.List<String> command=new java.util.ArrayList<>();
+        command.add(node.getAbsolutePath());
+        java.util.Collections.addAll(command,args);
+        ProcessBuilder builder=new ProcessBuilder(command).directory(app);
         builder.redirectError(new File("/dev/null"));
         builder.environment().put("HOME",data.getAbsolutePath());
         builder.environment().put("TMPDIR",context.getCacheDir().getAbsolutePath());
         builder.environment().put("TZ",java.util.TimeZone.getDefault().getID());
-        child=builder.start();
+        return builder.start();
+    }
+    static boolean saved(Context c){
+        return new File(c.getNoBackupFilesDir(),"tablet-home.sqlite").isFile();
+    }
+    String backup(File file,String code)throws Exception{
+        prepare();
+        if(code!=null&&saved(context))throw new IOException();
+        Process job=launch("tools/transfer.mjs","tablet",code==null?"save":"restore");
+        try{
+            try(OutputStream out=job.getOutputStream()){
+                out.write((file.getAbsolutePath()+"\n"+(code==null?"":code)+"\n").getBytes(StandardCharsets.UTF_8));
+            }
+            if(!job.waitFor(90,TimeUnit.SECONDS)||job.exitValue()!=0)throw new IOException();
+            try(BufferedReader in=new BufferedReader(new InputStreamReader(job.getInputStream(),StandardCharsets.UTF_8))){
+                String line=in.readLine();
+                if(line==null||!(code==null?line.matches("[a-f0-9]{4}(-[a-f0-9]{4}){7}"):"RESTORED".equals(line)))throw new IOException();
+                return line;
+            }
+        }finally{if(job.isAlive())job.destroyForcibly();}
+    }
+    private void start()throws Exception{
+        child=launch("tools/tablet-engine.mjs",new File(context.getNoBackupFilesDir(),"tablet-home.sqlite").getAbsolutePath());
         if(closed){child.destroy();throw new IOException();}
         replies=new BufferedReader(new InputStreamReader(child.getInputStream(),StandardCharsets.UTF_8));
     }

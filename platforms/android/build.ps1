@@ -1,12 +1,27 @@
 # Requires JDK 21, Android SDK platform 36 and build tools 36.0.0.
 # The local preview key must stay outside version control.
-param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME,[string]$SigningDirectory)
+param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME,[string]$SigningDirectory,
+      [string]$BundleTool,[string]$ApplicationId='org.tugboathub.preview',
+      [string]$UploadStore,[string]$UploadAlias)
 $ErrorActionPreference="Stop"
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $version=(Get-Content -LiteralPath (Join-Path $root 'src\version.json') -Raw | ConvertFrom-Json).version
 if($version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$'){throw 'Unexpected version'}
 $code=[int]$Matches[1]*10000000+[int]$Matches[2]*10000+[int]$Matches[3]*100
 if($Matches[4]){$code+=[int]$Matches[4]}else{$code+=99}
+if([int]$Matches[3] -gt 99 -or [int]$Matches[4] -gt 98 -or $code -lt 1 -or $code -gt 2100000000){throw 'Choose a unique Android version code.'}
+if($ApplicationId -cnotmatch '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'){throw 'Check the Android application ID.'}
+if($UploadStore -or $UploadAlias -or $ApplicationId -cne 'org.tugboathub.preview'){
+  if(!$UploadStore -or !$UploadAlias -or !$env:HUB_UPLOAD_PASSWORD -or !$BundleTool -or $SigningDirectory -or $ApplicationId -ceq 'org.tugboathub.preview'){
+    throw 'For a distribution bundle use a separate application ID, bundletool, upload keystore, alias and HUB_UPLOAD_PASSWORD.'
+  }
+  $UploadStore=(Resolve-Path -LiteralPath $UploadStore).Path
+  if($UploadStore.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Keep upload keys outside the checkout.'}
+}
+if($BundleTool){
+  $BundleTool=(Resolve-Path -LiteralPath $BundleTool).Path
+  if((Get-FileHash -LiteralPath $BundleTool).Hash -ne 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29'){throw 'Use the official bundletool-all-1.18.3.jar.'}
+}
 $base=Join-Path $root 'build\android'
 $work=Join-Path $base ([Guid]::NewGuid().ToString('N').Substring(0,10))
 $tools=Join-Path $Sdk 'build-tools\36.0.0'
@@ -87,11 +102,32 @@ try{
   Invoke-AndroidBuildTool "$bin\java.exe" @('-cp','tests','AddressCheck')
   Invoke-AndroidBuildTool "$bin\java.exe" @('-cp','tests','UtteranceCheck')
   Invoke-AndroidBuildTool "$tools\aapt2.exe" @('compile','--dir','res','-o','res.zip')
-  Invoke-AndroidBuildTool "$tools\aapt2.exe" @('link','-I',$platform,'--manifest',"$PSScriptRoot\AndroidManifest.xml",'--min-sdk-version','26','--target-sdk-version','36','--version-code',"$code",'--version-name',$version,'-o','unsigned.apk','res.zip')
+  $link=@('link','-I',$platform,'--manifest',"$PSScriptRoot\AndroidManifest.xml",'--min-sdk-version','26','--target-sdk-version','36','--version-code',"$code",'--version-name',$version)
+  if($UploadStore){$link+=@('--rename-manifest-package',$ApplicationId)}
+  else{Invoke-AndroidBuildTool "$tools\aapt2.exe" ($link+@('-o','unsigned.apk','res.zip'))}
   $sources=@(Get-ChildItem -LiteralPath "$PSScriptRoot\src" -Filter '*.java' | ForEach-Object {$_.FullName})
   Invoke-AndroidBuildTool "$bin\javac.exe" (@('-encoding','UTF-8','-source','8','-target','8','-bootclasspath',"$tools\core-lambda-stubs.jar;$platform",'-cp','jna.jar;vosk.jar;zxing.jar','-d','classes')+$sources)
   Invoke-AndroidBuildTool "$bin\jar.exe" @('cf','app.jar','-C','classes','.')
   Invoke-AndroidBuildTool "$tools\d8.bat" @('--release','--min-api','26','--lib',$platform,'--output','dex','app.jar','jna.jar','vosk.jar','zxing.jar')
+  if($BundleTool){
+    # Preserve install-time extraction. TabletHome executes the packaged
+    # runtime from nativeLibraryDir, never from writable application data.
+    Invoke-AndroidBuildTool "$tools\aapt2.exe" ($link+@('--proto-format','-o','resources.zip','res.zip'))
+    Expand-Archive -LiteralPath 'resources.zip' -DestinationPath 'module'
+    New-Item -ItemType Directory -Path 'module\manifest' | Out-Null
+    Move-Item -LiteralPath 'module\AndroidManifest.xml' -Destination 'module\manifest\AndroidManifest.xml'
+    Invoke-AndroidBuildTool "$bin\jar.exe" @('cMf','base.zip','-C','module','.','dex','lib','assets')
+    [IO.File]::WriteAllText("$work\BundleConfig.json",'{"optimizations":{"uncompressNativeLibraries":{"enabled":false}}}')
+    $aab=Join-Path $work "Tugboat-Hub-$version-Android.aab"
+    Invoke-AndroidBuildTool "$bin\java.exe" @('-jar',$BundleTool,'build-bundle','--modules=base.zip','--config=BundleConfig.json',"--output=$aab")
+    Invoke-AndroidBuildTool "$bin\java.exe" @('-jar',$BundleTool,'validate',"--bundle=$aab")
+    if($UploadStore){
+      Invoke-AndroidBuildTool "$bin\jarsigner.exe" @('-keystore',$UploadStore,'-storepass:env','HUB_UPLOAD_PASSWORD',$aab,$UploadAlias)
+      Invoke-AndroidBuildTool "$bin\jarsigner.exe" @('-verify',$aab)
+      Write-Output $aab
+      return
+    }
+  }
   Invoke-AndroidBuildTool "$bin\jar.exe" @('uf','unsigned.apk','-C','dex','classes.dex','lib','assets')
   Invoke-AndroidBuildTool "$tools\zipalign.exe" @('-P','16','4','unsigned.apk','aligned.apk')
   if(!(Test-Path -LiteralPath $store)){
@@ -103,6 +139,11 @@ try{
   $env:HUB_BUILD_PASS=[IO.File]::ReadAllText($key)
   Invoke-AndroidBuildTool "$tools\apksigner.bat" @('sign','--ks',$store,'--ks-pass','env:HUB_BUILD_PASS','--out',$apk,'aligned.apk')
   Invoke-AndroidBuildTool "$tools\apksigner.bat" @('verify','--verbose',$apk)
+  if($BundleTool){
+    Invoke-AndroidBuildTool "$bin\jarsigner.exe" @('-keystore',$store,'-storepass:env','HUB_BUILD_PASS',$aab,'preview')
+    Invoke-AndroidBuildTool "$bin\jarsigner.exe" @('-verify',$aab)
+    Write-Output $aab
+  }
   Write-Output $apk
 }finally{
   $env:HUB_BUILD_PASS=$null

@@ -3,6 +3,10 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.31 · Local installation preview
+
+- **Tablet backups.** Save an encrypted copy with Menu → Back up tablet home. Restore on another tablet before creating a home. Keep your file and recovery code separately.
+
 ## v0.2.0-preview.30 · Source preview
 
 - **Today.** Check the day, set a timer or open the shopping list from the household screen.

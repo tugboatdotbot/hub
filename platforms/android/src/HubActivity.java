@@ -48,17 +48,20 @@ public final class HubActivity extends Activity {
         reconnect();
     }
     private HomeLink link;
+    private final TabletBackup backup=new TabletBackup(this,this::openTablet);
+    private void openTablet(){
+        joining++;
+        String id=prefs.getString("tabletId",UUID.randomUUID().toString().replace("-",""));
+        prefs.edit().putString("tabletId",id).putBoolean("tabletHome",true).apply();
+        reconnect();
+    }
+    private boolean hasTablet(){return prefs.contains("tabletId")||TabletHome.saved(this);}
     private boolean tabletHome(){return prefs.getBoolean("tabletHome",false);}
     private void chooseTablet(){
-        boolean resume=prefs.contains("tabletId");
+        boolean resume=hasTablet();
         new AlertDialog.Builder(this).setTitle(resume?"Open your tablet home?":"Create a home on this tablet?")
-            .setMessage("Widgets, shopping and calendar entries stay inside this app. No computer or account needed. Speech works offline in English. This home is separate from a linked PC. Clearing app data or uninstalling deletes it.")
-            .setNegativeButton("Cancel",null).setPositiveButton(resume?"Open home":"Create home",(d,w)->{
-                joining++;
-                String id=prefs.getString("tabletId",UUID.randomUUID().toString().replace("-",""));
-                prefs.edit().putString("tabletId",id).putBoolean("tabletHome",true).apply();
-                reconnect();
-            }).show();
+            .setMessage("Widgets, shopping and calendar entries stay inside this app. No computer or account needed. Speech works offline in English. This home is separate from a linked PC. Use Menu → Back up tablet home before clearing storage or uninstalling. Both erase this home.")
+            .setNegativeButton("Cancel",null).setPositiveButton(resume?"Open home":"Create home",(d,w)->openTablet()).show();
     }
     private int joining;
     private String saved(){return prefs.getString("address",prefs.getString("origin","").replace("http://",""));}
@@ -231,7 +234,8 @@ public final class HubActivity extends Activity {
         if(TabletHome.supported(this)&&prefs.getString("credential","").isEmpty()){
             box.addView(label("Use this tablet on its own",22,INK));
             box.addView(label("Keep your home and voice requests on this tablet. No PC needed.",17,INK));
-            box.addView(button(prefs.contains("tabletId")?"Open tablet home":"Create a home on this tablet",INK,PAPER,v->chooseTablet()),new LinearLayout.LayoutParams(-1,dp(54)));
+            box.addView(button(hasTablet()?"Open tablet home":"Create a home on this tablet",INK,PAPER,v->chooseTablet()),new LinearLayout.LayoutParams(-1,dp(54)));
+            if(!hasTablet())box.addView(button("Restore a tablet backup",LIGHT,INK,v->backup.pick(false)),new LinearLayout.LayoutParams(-1,dp(50)));
         }
         box.addView(label("Link this screen",22,INK));
         box.addView(label("On your home computer, allow linked screens. Open the saved home and choose More → Access → Link a screen.",17,INK));
@@ -500,6 +504,12 @@ public final class HubActivity extends Activity {
         });
         popup.getMenu().add("Reload").setOnMenuItemClickListener(v->{browser.reload();return true;});
         if(tabletHome()){
+            popup.getMenu().add("Back up tablet home").setOnMenuItemClickListener(v->{
+                new AlertDialog.Builder(this).setTitle("Back up this tablet home?")
+                    .setMessage("Choose where to save the encrypted file. Keep the recovery code separately. You can restore it on a tablet before creating a home.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Choose location",(d,i)->backup.pick(true)).show();
+                return true;
+            });
             popup.getMenu().add("Link a different home").setOnMenuItemClickListener(v->{
                 new AlertDialog.Builder(this).setTitle("Leave this tablet home?")
                     .setMessage("Your installed widgets and data will stay here. Unfinished changes and timer alerts will close. A linked home is separate.")
@@ -816,6 +826,7 @@ public final class HubActivity extends Activity {
     private String recognized;
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(backup.result(request,result,data))return;
         if(request!=DICTATE||result!=RESULT_OK||data==null)return;
         ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if(words==null||words.isEmpty()||words.get(0)==null)return;
