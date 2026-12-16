@@ -42,6 +42,11 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   t.check("a newly paired screen explains approval without offering restricted shortcuts",
     await tablet.locator("#try-shop").isHidden()&&await tablet.locator("#try-timer").isHidden()&&
     /Access/.test(await tablet.locator("#home-location").innerText())&&!await tablet.locator("#setup a").count());
+  await tablet.locator("#setup-done").click();
+  await today(tablet);
+  t.check("a fresh screen cannot create a widget before approval",await tablet.locator("#open-widgets").isHidden());
+  await tablet.evaluate(()=>hubScreen.more());
+  await tablet.locator("#getting-started").click();
   await access();
   await button(host,"Allow kitchen controls").click();
   await button(host,"Stop kitchen controls").waitFor();
@@ -162,6 +167,14 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   await tablet.reload();
   await tablet.waitForFunction(()=>window.hubKitchen&&window.hubVoice?.conversation===2);
   const preview=tablet.locator("#widget-draft");
+  await today(tablet);
+  await tablet.locator("#open-widgets").click();
+  await button(tablet,"New counter").click();
+  await preview.getByText("0 today").waitFor();
+  await button(tablet,"Discard").click();
+  await preview.waitFor({state:"hidden"});
+  await tablet.locator("#dismiss").click();
+  t.check("a current linked tablet can preview its first widget without a PC editor",(await t.state()).library.cards.length===2);
   await say("Hey Tugboat, "+prompt,false);
   await preview.waitFor();
   t.check("the first spoken request previews immediately and keeps listening",await tablet.evaluate(()=>hubVoice.canFollow())&&

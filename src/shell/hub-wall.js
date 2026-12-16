@@ -41,7 +41,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     touch();
     if(target!=="rest"&&!Object.hasOwn(names,target))return;
     if(target==="notes"&&!model?.notes)return;
-    if(target==="widgets"&&!model?.widgets?.length)return;
+    if(target==="widgets"&&(!model||$("open-widgets").hidden))return;
     if(target==="setup"&&!guide(model))return;
     if(target==="starSetup"&&(!host||model?.setup?.people!==0))return;
     if(target==="shopping"&&!model?.shopping)return;
@@ -306,7 +306,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     if((page==="shopping"&&!d.shopping)||(page==="timer"&&$("open-timer").hidden)||
       (page==="jobs"&&$("open-jobs").hidden)||(page==="agenda"&&$("open-agenda").hidden))open("today",false);
     if(page==="notes"&&!d.notes)open("today",false);
-    if(page==="widgets"&&!d.widgets?.length)open("today",false);
+    if(page==="widgets"&&$("open-widgets").hidden)open("today",false);
     if(page==="starSetup"&&(d.setup?.people!==0||!d.applets?.some(a=>a.id==="stars")))open("today",false);
     showNotices();
     brief(d,next);

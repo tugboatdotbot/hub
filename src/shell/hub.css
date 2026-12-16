@@ -132,6 +132,19 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 .widget .tally button { font-size:1.3rem; min-width:54px }
 .widget .bar { flex-wrap:wrap }
 #widget-draft .bar { margin:14px 0 8px }
+.widget-start { margin:4px 0 18px }
+.widget-start .bar { margin-bottom:10px }
+.widget-start .resume-widget { display:none; margin-bottom:10px }
+#content:has(#widget-draft:not([hidden])) .resume-widget { display:block }
+#content:has(#widget-draft:not([hidden])) .widget-start :is(.bar,p) { display:none }
+.widget-start button { flex:auto }
+.widget-start p { margin:10px 0 }
+#widget-editor { display:grid; gap:12px; min-width:0 }
+#widget-editor label { display:grid; gap:5px; min-width:0 }
+#widget-editor textarea { color:var(--ink); font:inherit; min-width:0; padding:10px 14px; border:1px solid var(--edge); border-radius:14px; resize:vertical }
+#widget-editor .bar { margin:0 }
+#widget-draft:has(#widget-editor)>:not(#widget-editor),#widget-draft:has(#widget-editor)~* { display:none }
+#widget-draft:not([hidden])~#voice { display:none }
 #widget-draft ul { margin:8px 0 14px; padding-left:1.3em; list-style-type:circle }
 #widget-draft:not([hidden]) ~ :is(details,#voice-tip) { display:none }
 #starSetup .bar { margin-top:16px }

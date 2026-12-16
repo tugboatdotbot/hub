@@ -51,6 +51,41 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await $("try-timer").click();
     t.check("revisiting setup opens the timer with no timer running",await $("timer").isVisible()&&await $("timers").isHidden());
     await $("dismiss").click();
+    const today=()=>page.locator('#dock [data-open="today"]').click();
+    const button=name=>page.getByRole("button",{name,exact:true});
+    await today();
+    await $("open-widgets").click();
+    await t.shot("first-widget",page);
+    await button("New checklist").click();
+    await button("Edit details").click();
+    await page.getByLabel("Widget name").fill("School morning");
+    const items=page.getByLabel(/Items · One per line/);
+    await items.fill("Lunch box\nWater bottle\nLibrary book");
+    await $("dismiss").click();
+    await today();
+    await $("open-widgets").click();
+    await button("Resume widget preview").click();
+    t.check("returning to Widgets resumes the edited checklist without a silent install",
+      (await items.inputValue()).includes("Library book")&&!actions.includes("installWidget"));
+    await page.setViewportSize({width:360,height:720});
+    await t.shot("editing",page);
+    await button("Update preview").click();
+    await $("widget-draft").getByText("School morning").waitFor();
+    t.check("the reviewed preview fits a narrow touch screen",await $("content").evaluate(el=>el.scrollWidth<=el.clientWidth+1)&&
+      await $("widget-draft").locator("li").count()===3&&!actions.includes("installWidget"));
+    await button("Install widget").click();
+    const item=page.getByRole("checkbox",{name:"Library book"});
+    await item.click();
+    await page.getByRole("checkbox",{name:"Library book",checked:true}).waitFor();
+    await page.reload();
+    await today();
+    await $("open-widgets").click();
+    t.check("the installed checklist and its progress survive a return to Today",await item.isChecked());
+    await button("New counter").click();
+    await $("widget-draft").getByText("0 today").waitFor();
+    await button("Discard").click();
+    await $("widget-draft").waitFor({state:"hidden"});
+    t.check("discarding a second preview leaves one installation",actions.filter(a=>a==="installWidget").length===1);
   }finally{
     engine.stdin.end();
     await exited;

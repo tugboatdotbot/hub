@@ -92,6 +92,8 @@ Try “Set a timer for two minutes,” then “How much time is left on it?” S
 
 ### Make a widget by voice
 
+Open **Today → Widgets** even if you have none yet. Choose **New checklist** or **New counter** to preview an example. **Edit details** lets you rename it and change checklist items, one per line. Choose **Update preview**, then **Install widget** when it looks right. If you leave during an edit, return through **Today → Widgets → Resume widget preview**. You can also start by speaking.
+
 On a linked tablet, turn on **Allow kitchen controls** under **More → Access** on the home computer. A standalone tablet is ready to use.
 
 1. Open **Menu → Listen for Hey Tugboat**, check **Keep talking** and choose **Listen**. Wait for each reply, then start the next request within six seconds. You can also tap **Speak** for each turn and skip the name.

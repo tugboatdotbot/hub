@@ -334,7 +334,7 @@ async function refresh(){
       $("connection").textContent=localHome?"On this tablet · Offline":"Connected · Encrypted";
     }
     const {t,light,applets,tasks:jobs,shopping:items,widgets,ideaCount,...rest}=data;
-    renderWidgets(widgets);
+    renderWidgets(widgets,host||!!(buildsWidgets&&data.kitchen&&!data.member));
     $("widget-ideas").hidden=!host||!ideaCount;
     $("widget-ideas").textContent=ideaCount?"Applet ideas · "+ideaCount:"";
     const groceries=JSON.stringify(items);
@@ -685,7 +685,7 @@ function submit(id,field,action) {
         if(quick)clear();
         try{
           const out=await builder.run(words);
-          if(!quick&&key===requestId)clear();
+          if(!quick&&key===requestId&&!out.keep)clear();
           if(out.message){
             reply(out.message);
             if(canSpeak())readAloud(out.message);
@@ -699,8 +699,11 @@ function submit(id,field,action) {
       if(!follow)input.dataset.pending=requestId;
       if(quick||field==="grocery")track(requestId);
       let result;
+      // Spoken widgets use the same preview on the PC and the tablet.
+      // Keep the full Applets editor for general PC ideas.
+      const inline=buildsWidgets||host&&(builder.has()||quick&&/\b(?:widget|check ?list|counter)\b/i.test(text));
       try{result=await api(follow?"conversation":quick?"voiceShortcut":action,{text,requestId,
-        ...(field==="words"?{reviewShared:true,widgetBuilder:!!buildsWidgets&&(builder.has()?"resume":true)}:{})});}
+        ...(field==="words"?{reviewShared:true,widgetBuilder:!!inline&&(builder.has()?"resume":true)}:{})});}
       catch(e){
         if(!(e instanceof TypeError||e.name==="TimeoutError")&&uncertain===requestId)track(null);
         // A refusal is final. A request with no reply still needs its
@@ -851,8 +854,22 @@ const wall=wallScreen({
   resetDate:()=>{offset=0;mine=false;refresh();}
 });
 const timerForm=mountTimer({api,act,busy:()=>busy,track,reply,wall});
-const builder=widgetBuilder({api,act,wall,refresh,reply,el,button});
-const renderWidgets=mountWidgets({el,button,api,act,host});
+const builder=widgetBuilder({api,act,wall,refresh,reply,el,button,busy:()=>busy});
+const renderWidgets=mountWidgets({el,button,api,act,host,create(text){
+  if(busy)return;
+  if(builder.has()){builder.reopen();return;}
+  if(!text)return;
+  if($("words").value.trim()){
+    wall.open("request");
+    reply("Finish or clear your request before starting a widget.");
+    return;
+  }
+  act(async()=>{
+    const result=await api("command",{text,widgetBuilder:true});
+    if(result.kind!=="widgetDraft")throw Error("Could not start a widget. Try Ask.");
+    builder.show(result,wall.current()==="widgets"&&!document.hidden);
+  });
+}});
 // Fetch drawings only while the panel is open. A late response must not
 // restore a closed, offline or revoked screen.
 let noteKey=null,noteGeneration=0;

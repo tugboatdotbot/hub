@@ -275,6 +275,14 @@ await runCheck({id:"hub-conversation",shots:"previews/v0.2/hub-conversation",bra
   await speak("Did you get that private letter?");
   t.check("unsupported speech ends without visible text, a draft or pending receipt",!await waiting()&&
     !await current.evaluate(()=>sessionStorage.getItem("hub.pending")||document.body.innerText.includes("private letter")));
+  await speak("Hey Tugboat, make a packing checklist with keys and wallet",false);
+  t.check("the PC home can build a spoken widget without leaving the conversation",
+    await waiting()&&await current.locator("#widget-draft li").count()===2);
+  await speak("Add milk to the shopping list.");
+  t.check("a grocery request during preview changes neither list",await current.locator("#widget-draft li").count()===2&&
+    !/Added milk/.test(await current.locator("#reply").innerText()));
+  await speak("Discard this widget");
+  await current.locator("#widget-draft").waitFor({state:"hidden"});
   await speak("Hey Tugboat, set a timer for two minutes",false);
   await speak("Could you start another one for a minute, please?");
   t.check("polite follow-up starts another timer on an explicit request",await waiting()&&requests.at(-1).text==="Set a timer for a minute");

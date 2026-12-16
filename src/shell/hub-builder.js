@@ -6,7 +6,7 @@ function edit(d,line){
   const s=line.trim().replace(/^please[, ]+/i,"").replace(/[.!?]+$/,"").trim();
   if(/^install (?:this |the )?widget(?: please)?$/i.test(s))return "install";
   if(/^(?:cancel|discard)(?: (?:this |the )?(?:widget|preview))?$/i.test(s))return "discard";
-  if(/\b(?:install|save)\b/i.test(s))return;
+  if(/\b(?:install|save)\b/i.test(s)||/\b(?:shopping|grocery|groceries) list\b/i.test(s))return;
   const label=/^(?:call (?:it|this)|(?:rename|name)(?: it| this widget)?(?: to)?|change (?:the )?title to) (.+)$/i.exec(s);
   if(label)return {title:label[1],items:d.items};
   if(!d.items)return;
@@ -24,22 +24,82 @@ function edit(d,line){
   return {title:d.title,items};
 }
 
-export function widgetBuilder({api,act,wall,refresh,reply,el,button}){
+export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
   const $=id=>document.getElementById(id);
   const box=$("widget-draft"),input=$("words");
   let draft,placeholder,untouched=false;
+  function reopen(){
+    if(!draft)return;
+    wall.open("request",false);
+    input.blur();
+  }
   const visible=()=>!!draft&&wall.current()==="request"&&!document.hidden;
   function close(){
     draft=null;
     delete box.dataset.token;
     box.hidden=true;
     box.replaceChildren();
+    input.readOnly=false;
     input.placeholder=placeholder;
   }
   const help=()=>draft.items?
     "Say “Call it Weekend”, “Add sunscreen”, “Remove sunscreen” or “Install this widget”.":
     "Say “Call it Weekend” or “Install this widget”.";
+  function editDetails(){
+    if(busy())return;
+    if(input.value.trim()){reply("Finish or clear the change you typed first.",true);return;}
+    if(window.hubVoice?.busy()||window.hubVoice?.canFollow())window.hubVoice.cancel();
+    untouched=false;
+    input.readOnly=true;
+    const token=draft.token;
+    const form=el("form");
+    form.id="widget-editor";
+    const title=el("input"),items=el("textarea");
+    title.value=draft.title;
+    title.maxLength=60;
+    title.required=true;
+    const name=el("label","Widget name");
+    name.append(title);
+    form.append(name);
+    if(draft.items){
+      const rows=el("label","Items · One per line, up to 10");
+      items.value=draft.items.join("\n");
+      items.rows=Math.min(10,Math.max(4,draft.items.length+1));
+      items.required=true;
+      rows.append(items);
+      form.append(rows);
+    }
+    const actions=el("div","","bar"),save=button("Update preview",null,"primary");
+    save.type="submit";
+    const cancel=button("Cancel edits",()=>{
+      input.readOnly=false;
+      form.remove();
+      box.querySelector(".edit-details").focus();
+    });
+    actions.append(save,cancel);
+    form.append(actions);
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(!visible()||save.disabled||draft.token!==token)return;
+      const change={token,title:title.value.trim()};
+      if(draft.items)change.items=items.value.split("\n").map(item=>item.trim()).filter(Boolean);
+      act(async()=>{
+        save.disabled=cancel.disabled=title.readOnly=items.readOnly=true;
+        try{
+          const next=await api("changeWidget",change);
+          if(draft?.token!==token)return;
+          const active=visible();
+          show(next,false);
+          if(active)box.querySelector(".edit-details").focus();
+        }finally{save.disabled=cancel.disabled=title.readOnly=items.readOnly=false;}
+      });
+    };
+    box.append(form);
+    title.focus();
+    title.select();
+  }
   function show(next,open=true,spoken=false){
+    input.readOnly=false;
     untouched=spoken;
     if(!draft)placeholder=input.placeholder;
     draft=next;
@@ -64,15 +124,17 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button}){
       if(window.hubVoice?.busy()||window.hubVoice?.canFollow())window.hubVoice.cancel();
       act(async()=>reply((await run(s)).message));
     };
-    actions.append(button("Install widget",touch("Install this widget"),"primary"),button("Discard",touch("Discard")));
-    box.append(el("small",help()),actions,el("small",window.HUB_TABLET_HOME?"Saved on this tablet after installation.":"Once installed, visible here and on the home PC."));
+    actions.append(button("Install widget",touch("Install this widget"),"primary"),
+      button("Edit details",editDetails,"soft edit-details"),button("Discard",touch("Discard")));
+    box.append(el("small",help()),actions,el("small",window.HUB_TABLET_HOME?"Saved on this tablet after installation.":window.MEADOW_PHONE?"Once installed, visible here and on the home PC.":"Saved on this computer. Share with other screens in More → Access."));
     const items=draft.items?.length?" with "+draft.items.slice(0,4).join(", ")+(draft.items.length>4?" and more":""):"";
     return draft.title+items+". Say a change, or say, install this widget.";
   }
   async function run(words){
     if(!visible())return {message:"Open Ask to review the widget."};
     const op=edit(draft,words),token=draft.token;
-    if(!op)return {kind:"widgetDraft",message:help()};
+    if(!op)return {kind:"widgetDraft",keep:true,message:/\b(?:shopping|grocery|groceries) list\b/i.test(words)?
+      "Nothing added. Finish this preview before changing Shopping.":help()};
     if(op==="discard"){
       close();
       api("changeWidget",{token,discard:true}).catch(()=>{});
@@ -118,8 +180,8 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button}){
   });
   function resume(words){
     if(!draft||visible()||edit(draft,words)!=="install")return false;
-    show(draft);
+    reopen();
     return true;
   }
-  return {show,run,visible,resume,reopen:()=>{if(draft)show(draft);},has:()=>!!draft};
+  return {show,run,visible,resume,reopen,has:()=>!!draft};
 }

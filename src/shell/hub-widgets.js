@@ -1,18 +1,28 @@
 // Reuse the same daily progress as the catalog and full wall. The server
 // returns just the widgets shared with this particular screen.
 const $=id=>document.getElementById(id);
-export function mountWidgets({el,button,api,act,host}) {
+export function mountWidgets({el,button,api,act,host,create}) {
   const panel=$("widgets"),open=$("open-widgets");
   let last;
-  return (cards=[])=>{
-    const version=JSON.stringify(cards);
+  return (cards=[],canCreate=false)=>{
+    const version=JSON.stringify([canCreate,cards]);
     if(last===version)return;
     last=version;
-    open.hidden=!cards.length;
-    open.textContent=cards.length===1?"Widgets · "+cards[0].title:"Widgets · "+cards.length;
+    open.hidden=!cards.length&&!canCreate;
+    open.textContent=!cards.length?"Widgets · Create your first":cards.length===1?"Widgets · "+cards[0].title:"Widgets · "+cards.length;
     const focused=document.activeElement?.dataset.widget;
     const top=$("content").scrollTop;
     panel.replaceChildren();
+    if(canCreate){
+      const start=el("section","","widget-start");
+      const choices=el("div","","bar");
+      choices.append(button("New checklist",()=>create("Make a packing checklist with keys and wallet")),
+        button("New counter",()=>create("Build a widget that counts cups of coffee")));
+      start.append(button("Resume widget preview",()=>create(),"primary resume-widget"),choices);
+      if(!cards.length)start.append(el("p","Start with an example and edit it before installing. Or say “Make a packing checklist with keys and wallet.”"));
+      start.append(el("small","Checkmarks and counts reset each day."));
+      panel.append(start);
+    }
     if(!cards.length)return;
     for(const {id,title,tool,detail,rows,tasks,day,revision,count} of cards){
       const card=el("article","","widget");
