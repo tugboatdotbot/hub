@@ -10,7 +10,10 @@ import {DatabaseSync} from "node:sqlite";
 import {SCHEMA} from "../src/core/db.ts";
 import {acquire,homeDir} from "./home-data.mjs";
 
+// Bind the source type to the encrypted bytes. A linked computer's private
+// settings must never be imported into a less privileged tablet interface.
 const format=Buffer.from("TUGBOAT-HOME\x01");
+const tabletFormat=Buffer.from("TUGBOAT-HOME\x02");
 const nonceBytes=12,tagBytes=16,headerSize=format.length+nonceBytes;
 const algorithm="aes-128-gcm";
 const invalid="Use a complete Hub transfer file and its matching recovery code.";
@@ -30,23 +33,23 @@ function verify(file){
   }finally{probe.close();}
 }
 
-async function transfer(dir,operation){
+async function transfer(dir,tablet,operation){
   const lease=acquire(dir);
   let scratch;
   try{
     scratch=mkdtempSync(join(dir,".transfer-"));
-    return await operation(join(dir,"household.sqlite3"),join(scratch,"snapshot.sqlite3"));
+    return await operation(join(dir,tablet?"tablet-home.sqlite":"household.sqlite3"),join(scratch,"snapshot.sqlite3"));
   }finally{
     try{if(scratch)rmSync(scratch,{recursive:true,force:true,maxRetries:3});}
     finally{lease.close();}
   }
 }
 
-export async function exportHome(destination,dir=homeDir){
+export async function exportHome(destination,dir=homeDir,tablet=false){
   const out=resolve(destination);
   if(!out.toLowerCase().endsWith(".tugboat"))throw Error("Use a new file ending in .tugboat.");
   if(existsSync(out))throw Error("That file exists. Choose a different name.");
-  return transfer(dir,async(file,snapshot)=>{
+  return transfer(dir,tablet,async(file,snapshot)=>{
     if(!existsSync(file))throw Error("There is no saved home on this device.");
     const source=new DatabaseSync(file,{readOnly:true});
     try{
@@ -54,7 +57,7 @@ export async function exportHome(destination,dir=homeDir){
     }finally{source.close();}
     verify(snapshot);
     const key=randomBytes(16),nonce=randomBytes(nonceBytes);
-    const header=Buffer.concat([format,nonce]);
+    const header=Buffer.concat([tablet?tabletFormat:format,nonce]);
     const cipher=createCipheriv(algorithm,key,nonce,{authTagLength:tagBytes});
     cipher.setAAD(header);
     const packed=snapshot+".sealed";
@@ -66,7 +69,7 @@ export async function exportHome(destination,dir=homeDir){
   });
 }
 
-async function decrypt(source,code,snapshot){
+async function decrypt(source,code,snapshot,tablet){
   const key=code.replace(/[\s-]/g,"");
   if(!/^[\da-f]{32}$/i.test(key))throw Error(invalid);
   const info=lstatSync(source);
@@ -74,7 +77,7 @@ async function decrypt(source,code,snapshot){
   const header=Buffer.alloc(headerSize),tag=Buffer.alloc(tagBytes);
   const fd=openSync(source,"r");
   try{
-    if(readSync(fd,header,0,headerSize,0)!==headerSize||!header.subarray(0,format.length).equals(format)||
+    if(readSync(fd,header,0,headerSize,0)!==headerSize||!header.subarray(0,format.length).equals(tablet?tabletFormat:format)||
         readSync(fd,tag,0,tagBytes,info.size-tagBytes)!==tagBytes)throw Error(invalid);
     const cipher=createDecipheriv(algorithm,Buffer.from(key,"hex"),header.subarray(format.length),{authTagLength:tagBytes});
     cipher.setAAD(header);
@@ -88,11 +91,11 @@ async function decrypt(source,code,snapshot){
   }finally{closeSync(fd);}
 }
 
-export async function importHome(source,code,dir=homeDir){
-  return transfer(dir,async(file,snapshot)=>{
+export async function importHome(source,code,dir=homeDir,tablet=false){
+  return transfer(dir,tablet,async(file,snapshot)=>{
     if(["","-wal","-shm","-journal"].some(suffix=>existsSync(file+suffix)))
       throw Error("This device already has a home. Import into an empty profile.");
-    await decrypt(resolve(source),code,snapshot);
+    await decrypt(resolve(source),code,snapshot,tablet);
     verify(snapshot);
     // Forget paths and the old local browser token. Retain paired screen
     // permissions. A different host address may still need a fresh pairing.
@@ -106,7 +109,7 @@ export async function importHome(source,code,dir=homeDir){
     // The home lease excludes other launchers. Reserve the final name
     // exclusively and replace only our empty placeholder with the verified
     // SQLite file. Both paths are on the same filesystem.
-    if(process.platform==="android"){
+    if(tablet||process.platform==="android"){
       writeFileSync(file,"",{flag:"wx",mode:0o600});
       try{renameSync(snapshot,file);}
       catch(error){rmSync(file,{force:true});throw error;}
@@ -130,5 +133,38 @@ export async function moveMenu(choice,ask){
     if(!key?.trim())return;
     await importHome(path,key);
     console.log("Home imported. Keep the old host stopped. Start this one and check your data before linking screens.");
+  }
+}
+
+// Private native launcher pipe. Keep both file names and recovery codes out
+// of command lines, browser requests and logs. Read just one bounded message.
+async function nativeTransfer(){
+  const [, ,device,operation]=process.argv;
+  if(!["desktop","tablet"].includes(device)||!["save","restore"].includes(operation))throw Error(invalid);
+  process.stdin.setEncoding("utf8");
+  let input="";
+  for await(const chunk of process.stdin){
+    input+=chunk;
+    if(input.length>8192)throw Error(invalid);
+  }
+  const [file,code="",...extra]=input.replaceAll("\r\n","\n").trimEnd().split("\n");
+  if(!file||extra.length||!file.toLowerCase().endsWith(".tugboat"))throw Error(invalid);
+  const tablet=device==="tablet";
+  const dir=tablet?process.env.HOME:homeDir;
+  if(!dir)throw Error(invalid);
+  if(operation==="save")return exportHome(file,dir,tablet);
+  await importHome(file,code,dir,tablet);
+  return "RESTORED";
+}
+if(import.meta.main){
+  try{process.stdout.write(await nativeTransfer()+"\n");}
+  catch(e){
+    const message=e.code==="HUB_IN_USE"?"Stop your home before backing it up.":
+      e.code==="ENOSPC"?"Free up space and try again.":
+      e.message?.includes("already has a home")?"There is already a saved home here.":
+      e.message?.includes("requires a newer")?"Update Hub before restoring this backup.":
+      process.argv[3]==="save"?"Choose a new file and check free space.":"Check the backup, device type and recovery code.";
+    process.stderr.write(message+"\n");
+    process.exitCode=1;
   }
 }

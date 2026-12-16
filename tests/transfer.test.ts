@@ -121,3 +121,41 @@ test("packaged menu moves a home offline and returns to the menu without startin
   assert(!second.stdout.includes(code));
   assert(!second.stderr.includes(code));
 });
+
+test("native backup and restore use separate encrypted formats and leave existing homes alone", t=>{
+  const {root,save,source,target}=fixture(t);
+  const tablet=join(root,"tablet"), fresh=join(root,"fresh");
+  mkdirSync(tablet);
+  const db=openDatabase(join(tablet,"tablet-home.sqlite"));
+  setKV(db,"packing-list","Sunscreen");
+  const run=(mode:string,device:string,folder:string,path:string,key="")=>{
+    const result=spawnSync(process.execPath,[join(import.meta.dirname,"../tools/transfer.mjs"),device,mode],{
+      encoding:"utf8",env:{...process.env,HOME:folder,LOCALAPPDATA:folder},input:path+"\n"+key+"\n"
+    });
+    if(key)assert(!result.stderr.includes(key));
+    return result;
+  };
+  const backup=join(root,"My café tablet.tugboat");
+  let key:string;
+  try{key=run("save","tablet",tablet,backup).stdout.trim();}finally{db.close();}
+  assert.match(key,/^[a-f0-9]{4}(-[a-f0-9]{4}){7}$/);
+  assert(!readFileSync(backup).includes("Sunscreen"));
+  assert.equal(run("restore","desktop",join(root,"new"),backup,key).status,1);
+  assert(!existsSync(target));
+  const copy=join(fresh,"tablet-home.sqlite");
+  assert.equal(run("restore","tablet",fresh,backup,"0".repeat(32)).status,1);
+  assert(!existsSync(copy));
+  const damaged=join(root,"partial.tugboat");
+  writeFileSync(damaged,readFileSync(backup).subarray(0,-1));
+  assert.equal(run("restore","tablet",fresh,damaged,key).status,1);
+  assert(!existsSync(copy));
+  assert.equal(run("restore","tablet",fresh,backup,key.toUpperCase()).stdout.trim(),"RESTORED");
+  const restored=openDatabase(copy);
+  assert.equal(getKV(restored,"packing-list",""),"Sunscreen");
+  restored.close();
+  assert.equal(run("restore","tablet",fresh,backup,key).status,1);
+  const computerKey=run("save","desktop",join(root,"old"),save).stdout.trim();
+  assert.equal(run("restore","tablet",join(root,"empty"),save,computerKey).status,1);
+  assert.equal(run("restore","desktop",join(root,"new"),save,computerKey).status,0);
+  assert(existsSync(source)&&existsSync(target));
+});
