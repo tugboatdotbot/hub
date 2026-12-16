@@ -3,6 +3,10 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.36 · Away from home
+
+- An already linked Android screen can use **Menu → Away from home** to verify the same PC over Tailscale. Home Wi-Fi pairing stays in place.
+
 ## v0.2.0-preview.35 · Android hands-free listening
 
 - Choose **Resume when Hub opens** to remember hands-free listening and **Keep talking** on this tablet. Returning to this home starts with “Hey Tugboat” again. Tap **Stop** or say “Hey Tugboat, stop listening” to turn off automatic listening.

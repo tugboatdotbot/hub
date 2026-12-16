@@ -14,6 +14,13 @@ public class AddressCheck {
             if(HomeAddress.allowed(hub,url))throw new AssertionError(url);
         for(String url:new String[]{hub+"/",hub+"/hub",hub+"/api/hub",hub+"/wall?picture=photo",hub+"/catalog#create"})
             if(!HomeAddress.allowed(hub,url))throw new AssertionError(url);
+        for(String ip:new String[]{"100.64.0.1","100.85.13.12","100.127.255.254"}){
+            if(!(ip+":8481").equals(HomeAddress.tailAddress(ip,8481)))throw new AssertionError(ip);
+            if(HomeAddress.parse(ip)!=null)throw new AssertionError("VPN admitted for initial pairing");
+        }
+        for(String ip:new String[]{"100.63.1.1","100.128.0.1","100.100.100.100","100.100.0.5","100.66.256.4",
+            "100.65.02.1","100.65.0.1:80","100.65.0.1/x","8.8.8.8","example.org",""})
+            if(HomeAddress.tailAddress(ip,8481)!=null)throw new AssertionError(ip);
         System.out.println("Home address checks passed.");
     }
 }

@@ -171,7 +171,7 @@ public final class HubActivity extends Activity {
                         instructions.setText(data.optString("error","Open a new invitation on the PC."));return;
                     }
                     forgetListening();
-                    prefs.edit().remove("origin").remove("tabletHome").putString("pin",pin).putString("address",address)
+                    prefs.edit().remove("awayHome").remove("awayIp").remove("origin").remove("tabletHome").putString("pin",pin).putString("address",address)
                         .putString("local",local).putString("credential",key).apply();
                     reconnect();
                 });
@@ -515,6 +515,28 @@ public final class HubActivity extends Activity {
         });
         dialog.show();
     }
+    private void awaySettings(){
+        final HomeLink home=link;
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22),dp(10),dp(22),dp(10));
+        box.addView(label("Connect this tablet and your home PC to Tailscale. Enter the PC’s Tailscale IP. Hub will check the same paired home and use this route now and when home Wi-Fi is unavailable.",16,INK));
+        EditText ip=new EditText(this);
+        ip.setSingleLine(true);ip.setHint("100.x.x.x");
+        ip.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        ip.setText(home.awayIp());
+        box.addView(ip);
+        TextView result=label(home.usingAway()?"Using Tailscale":home.awayIp().isEmpty()?"Off":"Saved · Using home Wi-Fi",16,INK);
+        box.addView(result);
+        Button test=button("Test and save",INK,PAPER,v->{
+            v.setEnabled(false);result.setText("Checking this home…");
+            home.tryAway(ip.getText().toString(),message->{result.setText(message);v.setEnabled(true);});
+        });
+        box.addView(test);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Away from home").setView(box).setPositiveButton("Done",null);
+        dialog.setNeutralButton("Turn off",(d,w)->{if(link==home)home.disableAway();});
+        dialog.show();
+    }
     private void menu(View anchor){
         PopupMenu popup=new PopupMenu(this,anchor);
         boolean awake=prefs.getBoolean("awake",false);
@@ -565,6 +587,7 @@ public final class HubActivity extends Activity {
                 return true;
             });
         }else{
+            popup.getMenu().add("Away from home").setOnMenuItemClickListener(v->{awaySettings();return true;});
             popup.getMenu().add("Change home address").setOnMenuItemClickListener(v->{connect(saved());return true;});
             popup.getMenu().add("Forget this home").setOnMenuItemClickListener(v->{forget();return true;});
         }

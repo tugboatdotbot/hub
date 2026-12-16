@@ -97,11 +97,61 @@ final class HomeLink {
         prefs=p;pin=fingerprint;token=credential;status=callback;
         endpoint=address(addr);
         if(endpoint==null||!pin.matches("[0-9a-f]{64}"))throw new IOException();
-        local=address(name+":"+new URL("https://"+endpoint).getPort());
+        lan=endpoint;homePort=new URL("https://"+endpoint).getPort();
+        local=address(name+":"+homePort);
+        if(pin.equals(prefs.getString("awayHome","")))away=HomeAddress.tailAddress(prefs.getString("awayIp",""),homePort);
         origin="https://hub-"+pin.substring(0,32)+".invalid";
         sockets=new Trust(pin).factory();
     }
 
+    private volatile String away,lan;
+    private int homePort;
+    private int routeCheck;
+    boolean usingAway(){return endpoint!=null&&endpoint.equals(away);}
+    String awayIp(){return away==null?"":away.split(":")[0];}
+    void disableAway(){
+        routeCheck++;
+        away=null;
+        endpoint=lan;
+        prefs.edit().remove("awayIp").remove("awayHome").apply();
+    }
+    void tryAway(String ip,Status answer){
+        String target=HomeAddress.tailAddress(ip,homePort);
+        if(target==null){answer.change("Enter just the PC’s Tailscale IPv4 address, starting with 100.");return;}
+        int check=++routeCheck;
+        pool.execute(()->{
+            boolean ok=false;
+            try{ok=send(target,"/hub",null).code==200;}catch(Exception ignored){}
+            final boolean confirmed=ok;
+            main.post(()->{
+                if(closed||routeCheck!=check)return;
+                if(confirmed){
+                    away=target;
+                    endpoint=target;
+                    prefs.edit().putString("awayIp",ip.trim()).putString("awayHome",pin).apply();
+                    signal("Found");
+                }
+                answer.change(confirmed?"Connected to this home over Tailscale. Saved.":
+                    "Couldn’t verify your home. Check Tailscale on both devices and the PC address.");
+            });
+        });
+    }
+    // Probe a pinned, read-only resource on the other route. Never replay
+    // a command or speech upload after an uncertain network result.
+    private void fallback(String previous){
+        String target=previous.equals(away)?lan:away;
+        if(target==null||target.equals(previous))return;
+        try{pool.execute(()->{
+            try{
+                Result check=send(target,"/hub",null);
+                main.post(()->{
+                    if(closed||!previous.equals(endpoint)||!(target.equals(away)||target.equals(lan)))return;
+                    if(check.code==200){endpoint=target;signal("Found");}
+                    else if(check.code==401)signal("Revoked");
+                });
+            }catch(Exception ignored){}
+        });}catch(RejectedExecutionException ignored){}
+    }
     // Never update the saved address on the strength of an advertisement.
     void discover(Context context){
         if(tablet!=null)return;
@@ -134,7 +184,7 @@ final class HomeLink {
             try{
                 Result out=send(addr,"/hub",null);
                 if(out.code==200&&!closed){
-                    endpoint=addr;
+                    lan=addr;endpoint=addr;
                     prefs.edit().putString("address",addr).apply();
                     signal("Found");
                 }else if(out.code==401)signal("Revoked");
@@ -197,9 +247,10 @@ final class HomeLink {
         }finally{c.disconnect();}
     }
     Result request(String path,byte[] body)throws Exception{
+        String current=endpoint;
         try{
             if(closed)throw new IOException();
-            Result result=tablet==null?send(endpoint,path,body):tablet.request(path,body);
+            Result result=tablet==null?send(current,path,body):tablet.request(path,body);
             if(!closed&&context!=null&&path.equals("/api/hub")&&result.code==200&&result.type.startsWith("application/json")){
                 try{
                     JSONObject data=result.json().optJSONObject("result");
@@ -212,11 +263,12 @@ final class HomeLink {
             else if(path.equals("/api/hub")&&result.code==200)signal("Connected");
             return result;
         }catch(Exception e){
-            if(!closed && local!=null && SystemClock.elapsedRealtime()>nextLookup){
+            if(!closed && tablet==null && SystemClock.elapsedRealtime()>nextLookup){
                 nextLookup=SystemClock.elapsedRealtime()+6000;
-                verify(local);
+                if(away!=null)fallback(current);
+                if(local!=null)verify(local);
             }
-            signal(e instanceof SSLException?"Changed":"Reconnecting");
+            signal(e instanceof SSLException&&away==null?"Changed":"Reconnecting");
             throw e;
         }
     }
