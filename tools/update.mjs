@@ -24,12 +24,18 @@ export function newer(candidate,running){
   return false;
 }
 
+// P-256 also works on older Android tablets. Keep existing Ed25519 feeds valid.
+export function releaseKey(pem){
+  if(typeof pem!=="string"||!/^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+-----END PUBLIC KEY-----\n?$/.test(pem))return;
+  const key=createPublicKey(pem);
+  if(key.asymmetricKeyType==="ed25519"||key.asymmetricKeyType==="ec"&&key.asymmetricKeyDetails?.namedCurve==="prime256v1")return key;
+}
+
 export function validateChannel(config){
   if(!["preview","stable"].includes(config.channel)||config.product!==product)throw Error("Wrong product or channel.");
   secure(config.url);
-  if(typeof config.publicKey!=="string"||!config.publicKey.startsWith("-----BEGIN PUBLIC KEY-----")||
-     config.publicKey.includes("PRIVATE")||createPublicKey(config.publicKey).asymmetricKeyType!=="ed25519")
-    throw Error("An Ed25519 public key is required.");
+  const key=releaseKey(config.publicKey);
+  if(!key)throw Error("Use an Ed25519 or P-256 public key.");
   if(Object.keys(config).sort().join(",")!=="channel,product,publicKey,url")throw Error("Unexpected channel fields.");
   return config;
 }
@@ -37,7 +43,7 @@ export function validateChannel(config){
 export function checkRelease(config,envelope,running,now=Date.now()){
   validateChannel(config);
   if(typeof envelope.payload!=="string"||typeof envelope.signature!=="string"||
-    !verify(null,Buffer.from(envelope.payload),config.publicKey,Buffer.from(envelope.signature,"base64")))
+    !verify(releaseKey(config.publicKey).asymmetricKeyType==="ec"?"sha256":null,Buffer.from(envelope.payload),config.publicKey,Buffer.from(envelope.signature,"base64")))
     throw Error("Invalid release signature.");
   const entry=JSON.parse(envelope.payload);
   if(entry.product!==product||entry.channel!==config.channel||entry.channel==="stable"&&String(entry.version).includes("-"))

@@ -1,5 +1,5 @@
 // Create metadata offline for an already signed Windows Setup. No upload.
-import { createHash, sign } from "node:crypto";
+import { createHash, createPublicKey, sign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { checkRelease, validateChannel } from "../../tools/update.mjs";
@@ -15,7 +15,7 @@ const payload=JSON.stringify({
   product:config.product,channel:config.channel,version,url:address,bytes:bytes.length,
   sha256:createHash("sha256").update(bytes).digest("hex"),expires:Date.now()+30*86400000,
 });
-const signature=sign(null,Buffer.from(payload),readFileSync(process.env.HUB_RELEASE_KEY_FILE)).toString("base64");
+const signature=sign(createPublicKey(config.publicKey).asymmetricKeyType==="ec"?"sha256":null,Buffer.from(payload),readFileSync(process.env.HUB_RELEASE_KEY_FILE)).toString("base64");
 const envelope={payload,signature};
 checkRelease(config,envelope,"0.0.0");
 writeFileSync(out,JSON.stringify(envelope)+"\n",{flag:"wx"});
