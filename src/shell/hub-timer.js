@@ -9,6 +9,7 @@ export function mountTimer({api,act,busy,track,reply,wall}){
   const save=$("timer-start"),clear=$("timer-clear"),problem=$("timer-problem");
   let attempt=null,sending=false,dirty=false;
   const fields=[minutes,seconds,name],presets=[];
+  if(window.HUB_TABLET_HOME)$("timer-audience").textContent="This timer stays on this tablet.";
   const edited=()=>dirty||fields.some(f=>f.value!==f.defaultValue||f.validity.badInput);
   function show(){
     const draft=edited()||!!attempt;
@@ -34,7 +35,7 @@ export function mountTimer({api,act,busy,track,reply,wall}){
   function confirmed(id){
     if(attempt?.requestId!==id)return;
     reset();
-    if(wall.current()==="timer")wall.open("rest");
+    wall.timerStarted();
   }
   function error(text){
     problem.textContent=text;
@@ -62,7 +63,7 @@ export function mountTimer({api,act,busy,track,reply,wall}){
         if(current!==attempt)return;
         track(null);
         confirmed(current.requestId);
-        reply(result.message);
+        reply(result.message,false,result.timer);
       }catch(e){
         if(current!==attempt)return;
         sending=false;
@@ -104,6 +105,31 @@ export function mountTimer({api,act,busy,track,reply,wall}){
     show();
   }
   return {confirmed,reset,restore};
+}
+
+// Require a second tap on this same running timer. A different control,
+// a timeout or a rebuilt row (including expiry) clears the confirmation.
+export function timerControl({button,timer,due,act,api}){
+  let timeout;
+  const reset=()=>{
+    clearTimeout(timeout);
+    control.textContent="Cancel timer";
+    control.classList.remove("confirm");
+  };
+  const control=button(due?"Got it":"Cancel timer",()=>{
+    if(!due&&!control.classList.contains("confirm")){
+      control.focus({preventScroll:true});
+      control.classList.add("confirm");
+      control.textContent="Confirm cancel";
+      timeout=setTimeout(reset,5000);
+      return;
+    }
+    if(!due)reset();
+    act(()=>api(due?"dismissTimer":"cancelTimer",{id:timer.id}));
+  },due?"primary":"quiet");
+  if(!due)control.onblur=reset;
+  control.setAttribute("aria-description",timer.label);
+  return control;
 }
 
 // Only an explicit tap plays a sample and enables this tab. Android sends its

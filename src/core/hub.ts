@@ -117,7 +117,8 @@ function checkItem(wall:Wall,from:Asker,p:Record<string,unknown>){
   const item=shoppingAccess(wall,from).items.find(x=>x.id===p.id);
   if(!item||item.rev!==p.rev||typeof p.done!=="boolean")fail("This item changed. Check the list and try again.");
   listCall(wall,from,"records.change",{kind:"item",id:item.id,ifRev:item.rev,data:{done:p.done,doneAt:p.done?now():null}});
-  return {ok:true};
+  // Return only the revision just written so Undo cannot undo a later edit.
+  return {ok:true,rev:shoppingAccess(wall,from).items.find(x=>x.id===item.id)?.rev};
 }
 
 function overview(wall:Wall,from:Asker,offset:unknown,mine:unknown) {

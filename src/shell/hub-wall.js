@@ -37,6 +37,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
   function touch(){lastTouch=Date.now();}
   for(const event of ["pointerdown","keydown","input","wheel","touchmove"])
     document.addEventListener(event,touch,{passive:true});
+  let timerFromShopping=false;
   function open(target,focus=true){
     touch();
     if(target!=="rest"&&!Object.hasOwn(names,target))return;
@@ -50,6 +51,8 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     if(target==="today"&&(model?.offset||model?.mine))resetDate();
     resume=null;
     const from=page;
+    timerFromShopping=target==="timer"&&from==="shopping";
+    $("up").setAttribute("aria-label",timerFromShopping?"Back to Shopping":"Back to Today");
     if(from==="request"&&target!=="request")$("words").dispatchEvent(new Event("hub:leave"));
     page=target;
     const rest=target==="rest";
@@ -100,7 +103,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
   $("painting").onclick=()=>open(page==="rest"?"today":"rest");
   for(const b of document.querySelectorAll("button[data-open]"))b.onclick=()=>{
     const toggle=b.closest("#dock,#utilities")&&page===b.dataset.open;
-    open(toggle?"rest":b.dataset.open);
+    open(b===$("up")&&timerFromShopping&&model?.shopping?"shopping":toggle?"rest":b.dataset.open);
   };
   document.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&!event.defaultPrevented&&!event.isComposing&&back())event.preventDefault();
@@ -265,7 +268,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     $("open-agenda").hidden=!d.canBook&&!!d.calendar;
     $("open-jobs").hidden=nativeVoice&&!d.member&&!d.display;
     $("open-timer").hidden=!window.hubKitchen||!!d.applets&&!d.applets.some(a=>a.id==="timer");
-    $("summary-timer").textContent=d.timers.length?d.timers.length+" running":"Start a timer";
+    $("shopping-timer").hidden=$("open-timer").hidden;
     const jobs=d.tasks.filter(t=>t.status!=="done").length;
     $("summary-tasks").textContent=jobs?jobs+" remaining":!host&&!d.member&&!d.display?"Needs approval":"All clear";
     const next=!d.offset&&!d.mine&&!d.calendar&&(d.events.find(e=>e.timed&&!e.over)||d.events.find(e=>!e.over));
@@ -326,5 +329,6 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
       resume=previous;
     }
   }
-  return {open,update,disconnect,current:()=>page};
+  return {open,update,disconnect,current:()=>page,
+    timerStarted:()=>{if(page==="timer")open(timerFromShopping&&model?.shopping?"shopping":"rest");}};
 }

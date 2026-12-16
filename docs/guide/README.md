@@ -45,7 +45,9 @@ These controls appear in signed direct builds. The PC and Android app update sep
 
 ## Around the screen
 
-Tap the painting for **Today**. Check **Calendar** for the day, start a **Timer**, or open **Shared tasks** to claim a job. **Shopping** and the full Lists applet share groceries. Close a panel with **×** or tap the uncovered painting. Treat timers and alerts as experimental, especially if a screen can sleep.
+Tap the painting for **Today**. Check **Calendar** for the day, start a **Timer**, or open **Shared tasks** to claim a job. **Shopping** and the full Lists applet share groceries. Close a panel with **×** or tap the uncovered painting. From **Shopping**, choose **Set a timer**. Starting it brings you back to your list with your draft intact. Tap **Cancel timer → Confirm cancel** within five seconds to stop a running timer, or **Got it** when it finishes. An accidental checkmark has an **Undo pickup** button for 15 seconds. Later, reopen **Picked up** and uncheck the item.
+
+Treat timers and alerts as experimental, especially if a screen can sleep.
 
 ## Link an Android screen
 

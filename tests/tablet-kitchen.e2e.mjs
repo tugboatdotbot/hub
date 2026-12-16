@@ -45,6 +45,19 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await $("shop").click();
     t.check("a returning tablet skips setup and keeps shopping",await $("welcome").isHidden()&&
       await $("basket").getByText("Basil").isVisible());
+    await $("basket").getByRole("checkbox",{name:"Basil"}).click();
+    await $("undo-pickup").click();
+    await $("basket").getByText("Basil").waitFor();
+    t.check("Undo brings back exactly the picked item",await $("basket").locator("label").count()===1&&await $("undo-pickup").isHidden());
+    await $("grocery").fill("Rosemary");
+    await $("shopping-timer").click();
+    await page.getByRole("button",{name:"3 min",exact:true}).click();
+    await $("shopping").waitFor();
+    t.check("starting a timer from Shopping brings back the draft",
+      await $("grocery").inputValue()==="Rosemary"&&await $("timers").isVisible());
+    await $("timers").getByText("Cancel timer").click();
+    await $("timers").getByText("Confirm cancel").click();
+    await $("timers").waitFor({state:"hidden"});
     await page.setViewportSize({width:1097,height:686});
     await page.evaluate(()=>hubScreen.more());
     await $("getting-started").click();

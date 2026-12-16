@@ -3,6 +3,13 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.33 · Kitchen trial
+
+- **Getting started.** Try Shopping, Timer or Ask from the setup guide. Each screen shows the actions available to it.
+- **Voice.** Ask “How much time is left on it?” after starting a timer. Say “Thanks” to return to the wake word or “Hey Tugboat, stop listening” to end foreground listening. The PC checks the optional voice pack before offering it and can use an installed local English voice.
+- **Widgets.** Choose Today → Widgets to create a checklist or counter. Edit by touch or voice, return to unfinished edits and review before installing.
+- **Shopping.** Start a timer without losing a grocery draft. Undo an accidental pickup for 15 seconds. Running timers ask for a second tap before cancellation.
+
 ## v0.2.0-preview.32 · Direct update preview
 
 - **Windows.** In a signed direct build you can let Hub check and download at startup and daily. A separate option installs the verified update when you fully exit. Closing to the tray keeps your home running.

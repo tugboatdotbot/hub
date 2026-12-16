@@ -69,6 +69,7 @@ await runCheck({id:"wall-home",shots:"previews/v0.2/wall-home",brain:{lan:true,w
   await $("timers").waitFor();
   t.check("a touch timer returns to the painting",await $("surface").isHidden());
   await p.getByRole("button",{name:"Cancel timer"}).click();
+  await p.getByRole("button",{name:"Confirm cancel"}).click();
   await $("timers").waitFor({state:"hidden"});
   await today();
   await p.getByRole("button",{name:"All lists"}).click();

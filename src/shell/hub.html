@@ -171,8 +171,9 @@
         <h3 id="chosen"></h3><p id="source"></p><div id="events"></div>
       </section>
       <section class="panel" id="shopping" tabindex="-1" hidden>
-        <div class="line"><span id="needed"></span></div>
-        <form id="groceries"><input id="grocery" required maxlength="120" aria-label="Shopping item" placeholder="Milk, eggs, bread…" autocomplete="off"><button class="primary" aria-label="Add shopping item">Add</button></form>
+        <div class="line"><button id="shopping-timer" class="soft" data-open="timer" hidden>Set a timer</button><span id="needed"></span></div>
+        <button id="undo-pickup" class="soft" hidden></button>
+        <form id="groceries"><input id="grocery" required maxlength="120" aria-label="Shopping item" placeholder="Add one item…" autocomplete="off"><button class="primary" aria-label="Add shopping item">Add</button></form>
         <div id="basket"></div>
         <details id="bought" hidden><summary></summary><div id="bought-items"></div></details>
       </section>

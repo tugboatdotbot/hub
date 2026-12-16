@@ -3,7 +3,7 @@ import { wallScreen } from "/shell/hub-wall.js";
 import { senderSettings, showSenderKey } from "/shell/hub-assistants.js";
 import { mountAppointment, setupCalendarDefaults } from "/shell/hub-event.js";
 import { dashboardUpdate } from "/shell/hub-update.js";
-import { mountTimer, timerAlerts } from "/shell/hub-timer.js";
+import { mountTimer, timerAlerts, timerControl } from "/shell/hub-timer.js";
 import { reviewShare, updateShareAccess } from "/shell/hub-share.js";
 import { callWithPin } from "/shell/pinpad.js";
 import { dictation, sendIdea, readAloud, setupReplies } from "/shell/hub-voice.js";
@@ -29,7 +29,9 @@ const button=(label,fn,cls="soft")=>{
   b.onclick=fn;
   return b;
 };
-function reply(message,error=false) {
+let timerNotice;
+function reply(message,error=false,timer) {
+  timerNotice=timer?.id;
   $("reply").textContent=message;
   $("reply").classList.toggle("error",error);
 }
@@ -113,23 +115,26 @@ function clock() {
     timers.replaceChildren(...data.timers.map(timer=>{
       const due=time>=timer.dueAt;
       const line=el("div","","line");
-      line.append(el("span"));
+      const label=el("span");
+      label.append(el("small",timer.label),el("strong"));
+      line.append(label);
       if(due)line.setAttribute("role","alert");
-      if(host||timer.id){
-        const control=button(due?"Got it":"Cancel timer",()=>act(()=>api(due?"dismissTimer":"cancelTimer",{id:timer.id})),due?"primary":"quiet");
-        control.setAttribute("aria-description",timer.label);
-        line.append(control);
-      }
+      if(host||timer.id)line.append(timerControl({button,timer,due,act,api}));
       return line;
     }));
+    if(data.timers.some(t=>time>=t.dueAt))$("messages").scrollTop=0;
   }
+  const done=data.timers.filter(timer=>time>=timer.dueAt).length;
+  if(timerNotice&&!data.timers.some(t=>t.id===timerNotice&&time<t.dueAt))reply("");
+  const summary=done?done+" finished":data.timers.length?data.timers.length+" running":"Start a timer";
+  if($("summary-timer").textContent!==summary)$("summary-timer").textContent=summary;
   data.timers.forEach((timer,i)=>{
     const secs=Math.max(0,Math.ceil((timer.dueAt-time)/1000));
     const pad=n=>String(n).padStart(2,"0");
     const mins=Math.floor(secs/60);
     const left=(mins>=60?Math.floor(mins/60)+":"+pad(mins%60):mins)+":"+pad(secs%60);
-    const label=timer.label+" · "+(secs?left+" left":"Time’s up");
-    const target=timers.children[i].firstChild;
+    const label=secs?left+" left":"Time’s up";
+    const target=timers.children[i].querySelector("strong");
     if(target.textContent!==label)target.textContent=label;
   });
 }
@@ -224,8 +229,28 @@ function calendar() {
   }));
   if(!data.events.length&&!data.calendar)$("events").append(el("div","Nothing on the shared calendar.","empty"));
 }
+let pickup,undoTimer;
+function clearPickup(){
+  pickup=null;
+  clearTimeout(undoTimer);
+  const undo=$("undo-pickup");
+  undo.hidden=true;
+  undo.textContent="";
+  undo.onclick=null;
+}
 function shopping(disconnected=false){
   const shop=data.shopping;
+  const picked=pickup&&shop?.items.find(i=>i.id===pickup.id&&i.rev===pickup.rev&&i.done);
+  if(!picked)clearPickup();
+  else{
+    const undo=$("undo-pickup");
+    undo.textContent="Undo pickup · "+picked.text;
+    undo.hidden=false;
+    undo.onclick=()=>act(async()=>{
+      await api("checkItem",{id:picked.id,rev:picked.rev,done:false});
+      clearPickup();
+    });
+  }
   const basket=$("basket"),bought=$("bought-items");
   basket.replaceChildren();bought.replaceChildren();
   $("needed").textContent="";
@@ -247,12 +272,19 @@ function shopping(disconnected=false){
     check.checked=item.done;
     check.onchange=()=>{
       check.checked=item.done;
-      act(()=>api("checkItem",{id:item.id,rev:item.rev,done:!item.done}));
+      act(async()=>{
+        const result=await api("checkItem",{id:item.id,rev:item.rev,done:!item.done});
+        clearPickup();
+        if(!item.done&&result.rev!=null){
+          pickup={id:item.id,rev:result.rev};
+          undoTimer=setTimeout(clearPickup,15000);
+        }
+      });
     };
     row.append(check,el("span",item.text));
     (item.done?bought:basket).append(row);
   }
-  $("needed").textContent=basket.childElementCount+" left";
+  $("needed").textContent=basket.childElementCount?basket.childElementCount+" left":"";
   if(!basket.childElementCount)basket.append(el("div",bought.childElementCount?"All picked up.":"Your list is empty.","empty"));
   $("bought").hidden=!bought.childElementCount;
   $("bought").querySelector("summary").textContent="Picked up · "+bought.childElementCount;
@@ -764,10 +796,10 @@ function submit(id,field,action) {
           }
           if(quick)input.dataset.voiceReview="true";
           if(result.draft){
-            reviewShare({draft:result.draft,requestId,api,refresh,wall,done:message=>{
+            reviewShare({draft:result.draft,requestId,api,refresh,wall,done:(message,timer)=>{
               if(key===requestId)clear();
               $("voice").textContent="Request complete.";
-              reply(message);
+              reply(message,false,timer);
               if(canSpeak())readAloud(message);
             }});
             if(phone)updateShareAccess(data);
@@ -815,7 +847,7 @@ function submit(id,field,action) {
       }
       if(requestId===key)clear();
       const message=result.message||"Added to shared tasks.";
-      reply(message);
+      reply(message,false,result.timer);
       if(result.kind==="list"&&result.undo){
         const undo=button("Undo addition",()=>act(async()=>{
           reply((await api("undoShopping",{requestId})).message);

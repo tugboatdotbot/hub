@@ -163,6 +163,7 @@ await runCheck({id:"hub",shots:"previews/v0.2/hub",brain:{lan:true,weather:"rain
   await ask("Set a five minute timer");
   await page.locator("#timers").filter({hasText:"left"}).waitFor();
   await click(page,"Cancel timer");
+  await click(page,"Confirm cancel");
   await page.locator("#timers").waitFor({state:"hidden"});
   await ask("Set a 1 second timer");
   await click(page,"Got it");
@@ -180,6 +181,7 @@ await runCheck({id:"hub",shots:"previews/v0.2/hub",brain:{lan:true,weather:"rain
   await page.locator("#timers").filter({hasText:"left"}).waitFor();
   t.check("dictated timer starts without Go",await page.locator("#words").inputValue()==="");
   await click(page,"Cancel timer");
+  await click(page,"Confirm cancel");
   await page.locator("#timers").waitFor({state:"hidden"});
   await dictate("Add apples to our shopping list");
   await page.locator("#reply").filter({hasText:"Added apples"}).waitFor();

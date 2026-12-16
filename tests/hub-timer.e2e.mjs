@@ -47,7 +47,13 @@ await runCheck({id:"hub-timer",shots:"previews/v0.2/hub-timer",brain:{lan:true}}
   const timers=$("timers"),rows=timers.locator(".line"),modal=$("share-review");
   const start=$("timer-start"),name=$("timer-name"),minutes=$("minutes"),seconds=$("seconds");
   const touch=async()=>{await click(p,"Today");await $("open-timer").click();};
-  const finish=async()=>{await click(p,"Cancel timer");await timers.waitFor({state:"hidden"});};
+  const finish=async()=>{
+    await click(p,"Cancel timer");
+    t.check("one accidental tap cannot cancel a running timer",await timers.isVisible()&&
+      await timers.getByText("Confirm cancel").isVisible());
+    await click(p,"Confirm cancel");
+    await timers.waitFor({state:"hidden"});
+  };
   const sent=[];
   p.on("request",r=>{
     if(!r.url().endsWith("/api/hub"))return;
@@ -137,14 +143,31 @@ await runCheck({id:"hub-timer",shots:"previews/v0.2/hub-timer",brain:{lan:true}}
   t.check("retry cannot duplicate a timer",sent.length===3&&sent[1].requestId===sent[2].requestId&&
     sent[2].seconds===210&&await rows.count()===2&&await name.inputValue()==="");
   await t.shot("pair",p);
+  await $("shop").click();
+  await $("grocery").fill("Farm bread");
+  await rows.filter({hasText:"Tea"}).getByText("Cancel timer").click();
+  await $("grocery").focus();
+  t.check("a tap away disarms cancellation",await timers.getByText("Confirm cancel").count()===0);
   await t.advance(212000);
   await poll(p);
   const tea=rows.filter({hasText:"Tea"});
   await tea.getByText("Got it").waitFor();
+  t.check("the start notice leaves when the timer finishes",!await $("reply").textContent());
   await poll(p);
   t.check("one chime at expiry across repeated polls",await p.evaluate(async()=>await chimeContext.measure()&&
     samples.length===2&&samples.every(s=>s.starts===6)));
+  for(const [width,height] of [[686,1097],[360,720],[650,320],[1097,686]]){
+    await p.setViewportSize({width,height});
+    t.check("an alarm stays reachable over Shopping at "+width,await tea.getByText("Got it").evaluate(b=>{
+      const r=b.getBoundingClientRect(),m=document.getElementById("messages");
+      return m.scrollWidth<=m.clientWidth+1&&r.height>=44&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
+    if(width===686||width===1097)await t.shot("shopping-"+width,p);
+  }
   await tea.getByText("Got it").click();
+  t.check("acknowledging a timer preserves unsent groceries",await $("grocery").inputValue()==="Farm bread"&&await $("shopping").isVisible());
+  await $("grocery").fill("");
+  await $("dismiss").click();
   await tea.waitFor({state:"hidden"});
   t.check("acknowledgment leaves the other timer running",await rows.count()===1&&
     await rows.getByRole("button").getAttribute("aria-description")==="Lasagna");
@@ -175,7 +198,7 @@ await runCheck({id:"hub-timer",shots:"previews/v0.2/hub-timer",brain:{lan:true}}
   await on("timer-name").fill("Bread");
   await on("minutes").fill("90");
   await on("timer-start").click();
-  await on("timers").filter({hasText:/Bread · 1:/}).waitFor();
+  await on("timers").locator(".line").filter({hasText:"Bread"}).locator("strong").filter({hasText:/^1:/}).waitFor();
   t.check("an approved screen can cancel only its own timers",await on("timers").locator("button").count()===1);
   const dropHome=route=>route.request().postDataJSON()?.action==="home"?route.abort():route.continue();
   await linked.route("**/api/hub",dropHome);
@@ -187,6 +210,7 @@ await runCheck({id:"hub-timer",shots:"previews/v0.2/hub-timer",brain:{lan:true}}
   await on("timers").filter({hasText:"Bread"}).waitFor();
   t.check("unchanged timers return after a connection break",/Lasagna/.test(await on("timers").innerText()));
   await click(linked,"Cancel timer");
+  await click(linked,"Confirm cancel");
   await on("timers").filter({hasText:"Bread"}).waitFor({state:"hidden"});
   await click(linked,"Today");
   await on("open-timer").click();

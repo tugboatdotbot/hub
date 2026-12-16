@@ -61,9 +61,9 @@ export function reviewShare({draft,requestId,done,api,refresh,wall}){
     field.value="";
     field.oninput=save.onclick=cancel.onclick=box.oncancel=null;
   };
-  const close=(message,target)=>{
+  const close=(message,target,timer)=>{
     dismiss();
-    done(message);
+    done(message,timer);
     wall.open(target);
   };
   checkAccess=view=>{
@@ -105,7 +105,7 @@ export function reviewShare({draft,requestId,done,api,refresh,wall}){
     try{
       const result=await api(cfg.action,{...cfg.payload(field.value.trim()),requestId});
       await refresh();
-      if(active)close(cfg.confirmation||result.message,cfg.panel);
+      if(active)close(cfg.confirmation||result.message,cfg.panel,result.timer);
     }catch(e){
       if(!active)return;
       if(e instanceof TypeError||e instanceof SyntaxError||e.name==="TimeoutError"||e.status>=500){

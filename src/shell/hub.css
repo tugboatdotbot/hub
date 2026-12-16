@@ -94,8 +94,18 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 #messages #offline,#messages #reply.error,#problem { color:var(--warn) }
 #timers { font-weight:600; font-variant-numeric:tabular-nums; text-align:left }
 #timers .line+.line { padding-top:8px; margin-top:8px; border-top:1px solid var(--rule) }
-#timers .line span { flex:1 }
-#timers .line button { padding-inline:10px }
+#messages #timers { text-align:left; min-width:0 }
+#timers .line span { flex:1; min-width:0 }
+#timers .line small { display:block; font-size:.94rem; line-height:1.25 }
+#timers .line strong { display:block; font-size:clamp(1.3rem,3.8vmin,2rem); line-height:1.2; letter-spacing:-.025em }
+#timers .line button { flex:none; width:7.75rem; padding-inline:6px; font-size:.94rem }
+#timers .confirm { color:var(--warn); background:var(--soft) }
+#messages #timers:has([role=alert]) { order:-1; box-shadow:inset 0 0 0 3px var(--action) }
+#timers [role=alert] strong { color:var(--action) }
+@media(max-height:560px){
+  #timers .line strong { font-size:1.18rem }
+  #messages:has(#timers:not([hidden])) { max-height:max(23dvh,72px) }
+}
 
 /* One focused activity, with a stable route back to the wall. */
 #surface { width:min(592px,100%); min-height:0; flex:0 1 auto; max-height:72dvh; display:flex; flex-direction:column; background:var(--paper-raised); border-radius:28px; box-shadow:var(--lift); overflow:hidden; animation:arrive .22s ease-out }
@@ -333,6 +343,8 @@ dialog .line button { flex-shrink:0 }
 #agenda>.line:first-child { float:right; margin-left:5px }
 #agenda .calendar-tools { min-height:46px }
 #shopping>.line,#jobs>.line { justify-content:flex-end }
+#shopping-timer { margin-right:auto }
+#undo-pickup { width:100%; text-align:left; overflow-wrap:anywhere; margin-top:10px }
 body.native #utilities { display:none }
 body.native #stage,body.open #stage { padding-top:max(78px,calc(var(--inset) + 55px)) }
 body.open #hero { opacity:.36 }
