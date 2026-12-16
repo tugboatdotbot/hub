@@ -24,6 +24,8 @@ Use `-Platform android` without a thumbprint to release Android independently. U
 node platforms/github/release.mjs verify $work
 ```
 
+For an offline Android rehearsal, start an empty, disposable `HubLocal*` emulator. Run `./platforms/android/test/check-direct.ps1 -Emulator $serial`. It builds a lower-version fixture and a current APK with a disposable key. A separate instrumentation app supplies the signed notice and download inside its test process. Follow the prompts within eight minutes. Confirm Android opens its own installer, then check the new version under **About & updates**. Discard the test emulator afterward.
+
 Test a fresh install, opt-in checks, cancellation, upgrade, restart and recovery on clean devices. Include a running linked screen, Wi-Fi reconnection and a standalone tablet with a saved shopping item. Check the Windows publisher, the previous-version switch, a locked shortcut, install on full exit and manual installation. Use a real signed candidate for this final gate.
 
 ## Release in two steps
