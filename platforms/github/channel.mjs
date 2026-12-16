@@ -56,7 +56,8 @@ export function verifyEntry(config,envelope,platform,version,bytes,now=Date.now(
   if(entry.version!==version||entry.channel!==config.channel||entry.product!==config.product||
      config.channel==="stable"&&channelOf(version)!=="stable"||entry.url!==assetURL(version,platform)||
      !Number.isSafeInteger(entry.expires)||entry.expires<=now||entry.expires>now+60*86400000||
-     entry.bytes!==bytes.length||entry.bytes<1||entry.bytes>250000000||entry.sha256!==sha256(bytes))throw Error("Release does not match the signed download.");
+     !Number.isSafeInteger(entry.bytes)||entry.bytes<1||entry.bytes>250000000||!/^[a-f0-9]{64}$/.test(entry.sha256)||
+     bytes!==undefined&&(entry.bytes!==bytes.length||entry.sha256!==sha256(bytes)))throw Error("Release does not match the signed download.");
   if(platform==="windows")checkRelease(config,envelope,"0.0.0",now);
   else if(entry.applicationId!==applicationId||entry.versionCode!==versionCode(version))throw Error("Wrong Android identity.");
   return entry;

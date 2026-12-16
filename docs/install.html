@@ -32,7 +32,9 @@ button:hover{background:#d4e0d1}
 :focus-visible{outline:3px solid #9a5705;outline-offset:3px}
 .stores{flex-wrap:wrap;margin:16px 0}
 .stores:empty{display:none}
-.stores a{text-decoration:none}
+.stores a{text-decoration:none;display:block}.stores a:hover{background:#286654}
+.stores small{display:block;font-size:13px;font-weight:400;margin-top:4px;color:#d6e8de}
+.stores a:focus-visible{outline-offset:3px}
 ol{padding:0;list-style:none;counter-reset:step;margin-top:16px}
 li{position:relative;padding-left:42px;margin-bottom:14px}
 li:before{position:absolute;left:0;top:0;content:counter(step);counter-increment:step;width:28px;height:28px;color:#285343;background:#e1eadb;border-radius:50%;font-weight:600;text-align:center;line-height:28px}
@@ -73,27 +75,27 @@ header{padding:14px 0}.brand{font-size:18px}footer{justify-content:center}
 <h2>One tablet, no computer</h2>
 <p>Use a 64-bit tablet with Android 9 or later. Speech works offline in English. Live weather and extra screens need a computer.</p>
 <ol>
-<li>Install Tugboat Hub on your tablet.</li>
+<li>Open the downloaded APK. If Android asks, allow installation from your browser for this app, then tap <b>Install</b>. You can turn that permission off again.</li>
 <li>Choose <b>Create a home on this tablet</b>, then <b>Create home</b>. Moving from another tablet? Choose <b>Restore a tablet backup</b> first.</li>
 <li>Open <b>Shopping</b> and add an item. To try voice, tap <b>Speak</b> and say “Add apples to my shopping list.”</li>
 </ol>
-<details><summary>Updates and backups</summary><p>Check <b>Menu → About &amp; updates</b>. Before switching apps, use <b>Back up tablet home</b>. Keep the file off the tablet and save the code separately. Uninstalling erases the home.</p></details>
+<details><summary>Updates and backups</summary><p>In a GitHub build, open <b>Menu → About &amp; updates</b>. Tap <b>Check now</b> or enable daily checks while Hub is open. To install, tap <b>Update</b> and confirm in Android. If asked, allow Hub to open the installer. Before switching apps, use <b>Back up tablet home</b>. Keep the file off the tablet and save the code separately. Uninstalling erases the home.</p></details>
 </section>
 <section id="pc" hidden>
 <h2>Start on your computer</h2>
 <p>Use a Windows x64 PC. The desktop app includes its own software. You can set up speech later.</p>
 <ol>
-<li>Install and open Tugboat Hub. If Windows blocks a preview, leave protections on and stop.</li>
+<li>Open the downloaded Setup file. Choose <b>Install and open</b>. If Windows blocks a preview, leave protections on and stop.</li>
 <li>Choose <b>Try a temporary sample home</b> to explore. To keep changes, choose <b>Create a home on this PC</b>.</li>
 <li>Open <b>Today</b> in the browser. Closing the launcher keeps a saved home running. Open Hub from Start to manage it.</li>
 </ol>
-<details><summary>Updates and backups</summary><p>Store installs update through Microsoft Store. Direct builds with a signed update service have <b>Check updates</b>. Choose <b>Back up my home</b> and keep the recovery code separate. On an empty PC use <b>Restore a PC backup</b>.</p></details>
+<details><summary>Updates and backups</summary><p>In a GitHub build, choose <b>Check updates</b> or turn on daily downloads. Choose <b>Install update</b> or opt in to install on exit. Use <b>Stop Hub and exit</b> in the tray when ready to disconnect screens. Choose <b>Back up my home</b> and keep the recovery code separate. On an empty PC use <b>Restore a PC backup</b>.</p></details>
 </section>
 <section id="both" hidden>
 <h2>Share your PC’s home</h2>
 <p>Keep the computer awake and signed in. The tablet connects over your home Wi-Fi. No USB cable is needed.</p>
 <ol>
-<li>Install Hub on both devices. On the PC, allow Android screens and open the saved home.</li>
+<li>Open Setup on your PC and the APK on your tablet. On the PC, allow Android screens and open the saved home.</li>
 <li>On the PC choose <b>More → Access → Link a screen</b>. On Android choose <b>Scan QR code</b>.</li>
 <li>Check that the tablet says <b>Connected · Encrypted</b>. Approve <b>Allow kitchen controls</b> on the PC only if everyone at that screen may start timers and add groceries.</li>
 </ol>
@@ -112,6 +114,8 @@ header{padding:14px 0}.brand{font-size:18px}footer{justify-content:center}
 </main>
 <footer><span>Artwork by Tugboat Hub contributors · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><a href="https://github.com/tugboatdotbot/hub/blob/main/docs/guide/README.md">Setup and privacy guide</a></footer>
 <script>
+// The Pages build fills this only from verified, published GitHub packages.
+const downloads={};
 // Fill these only after the corresponding store listing has been approved.
 const listing={windows:"",android:""};
 const channels={
@@ -128,15 +132,28 @@ function choose(mode){
   links.replaceChildren();
   let available=true;
   for(const name of mode==="both"?["pc","tablet"]:[mode]){
+    const direct=downloads[name==="pc"?"windows":"android"];
+    if(direct){
+      const a=document.createElement("a"),size=document.createElement("small");
+      a.href=direct.url;
+      a.textContent=name==="pc"?"Download for Windows":"Download for Android";
+      size.textContent=(name==="pc"?"Setup EXE":"APK")+" · "+Math.ceil(direct.bytes/1000000)+" MB · "+direct.version;
+      a.append(size);links.append(a);continue;
+    }
     const {url,label}=channels[name];
     if(!url){available=false;continue}
     const link=document.createElement("a");
     link.textContent=label;link.href=url;links.append(link);
   }
-  document.getElementById("availability").hidden=available;
+  const note=document.getElementById("availability");
+  note.hidden=available;
+  if(!available&&Object.keys(downloads).length){
+    const missing=mode==="pc"||mode==="both"&&!downloads.windows?"Windows":"Android";
+    note.textContent="The "+missing+" download is still being tested. You can use the other device on its own.";
+  }
 }
 for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>choose(b.dataset.mode);
-choose("tablet");
+choose(downloads.windows&&!downloads.android?"pc":"tablet");
 const shots={wall:"Sample home with the time and weather above a meadow",today:"Today in the sample household",guide:"Hub setup guide"};
 const screens=document.querySelectorAll("[data-shot]");
 for(const b of screens)b.onclick=()=>{

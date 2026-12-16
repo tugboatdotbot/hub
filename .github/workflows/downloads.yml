@@ -1,0 +1,59 @@
+name: Verified Hub downloads
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 12 * * *'
+  push:
+    branches: [main]
+    paths: ['platforms/github/live/*.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hub-downloads-${{ github.event_name == 'schedule' && 'expiry' || 'site' }}
+  cancel-in-progress: false
+
+jobs:
+  expiry:
+    if: github.event_name == 'schedule' && github.repository == 'tugboatdotbot/hub'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.21'
+      - run: node platforms/github/release.mjs expiry
+  check:
+    if: github.event_name != 'schedule' && github.repository == 'tugboatdotbot/hub' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.21'
+      - name: Match the signed indexes to the published files
+        run: node platforms/github/release.mjs site
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: build/github/site
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the verified download page
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
