@@ -83,7 +83,6 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'portable.txt') -Destination (Jo
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip=Join-Path $build ("Tugboat-Hub-"+$version+"-Windows-x64.zip")
 [IO.Compression.ZipFile]::CreateFromDirectory($portable,$zip,[IO.Compression.CompressionLevel]::Optimal,$true)
-Write-Output $zip
 if($Channel){
   Copy-Item -LiteralPath $Channel -Destination (Join-Path $runtime 'hub-channel.json')
   & $NodeExe (Join-Path $bundle 'tools\update.mjs') validate
@@ -91,6 +90,7 @@ if($Channel){
 }
 & (Join-Path $runtime 'node.exe') (Join-Path $bundle 'tools\check-build.mjs')
 if($LASTEXITCODE){throw 'Staged home did not start.'}
+Write-Output $zip
 if($PortableOnly){return}
 $png=[IO.File]::ReadAllBytes((Join-Path $bundle 'src\shell\icons\icon-192.png'))
 $ico=Join-Path $build 'hub.ico'

@@ -59,6 +59,12 @@ export async function checkSpeech(origin,folder){
           const bytes=Uint8Array.from(atob(clip),c=>c.charCodeAt(0));
           source.buffer=await ctx.decodeAudioData(bytes.buffer);
           source.connect(out);
+          // Estimate the end of speech on the page's clock. Synthesized
+          // WAV files include a variable quiet tail. Leave the audio intact.
+          const pcm=source.buffer.getChannelData(0);
+          const last=pcm.findLastIndex(sample=>Math.abs(sample)>.01);
+          if(last<0)throw Error("Silent test clip");
+          window.lastSound=performance.timeOrigin+performance.now()+420+(last+1)*1000/source.buffer.sampleRate;
           source.start(ctx.currentTime+.42);
         }
         window.track=out.stream.getTracks()[0];
@@ -78,6 +84,7 @@ export async function checkSpeech(origin,folder){
     await ask.click();
     await page.getByText(/Speech stays on your home computer/).first().waitFor({timeout:5000});
     const field=page.locator("#words");
+    const answersMs=[];
     for(const [request,kind,keyword] of cases){
       if(!await field.isVisible())await ask.click();
       assert.equal(await field.inputValue(),"","A new request inherited old words");
@@ -108,8 +115,18 @@ export async function checkSpeech(origin,folder){
       await page.evaluate(()=>window.audio.close());
       assert.deepEqual(sent.splice(0),["voiceShortcut"]);
       const timing=audio.request().timing();
-      console.log("Speak:",transcript,"→",kind,"(recognition request",Math.round(timing.responseEnd),"ms)");
+      const answer=action.request().timing();
+      const end=await page.evaluate(()=>window.lastSound);
+      const elapsed=Math.round(answer.startTime+answer.responseEnd-end);
+      assert(answer.responseEnd>=0&&elapsed>=0,"Missing or premature command response");
+      answersMs.push(elapsed);
+      console.log("Generated:",request,"Heard:",transcript,"→",kind,
+        "(recognition request",Math.round(timing.responseEnd),"ms, last sound to answer",elapsed,"ms)");
     }
+    answersMs.sort((a,b)=>a-b);
+    const mid=answersMs.length/2;
+    console.log("Last sound to command response, excluding spoken playback. Median",
+      Math.round((answersMs[Math.floor(mid)]+answersMs[Math.ceil(mid)-1])/2),"ms, slowest",answersMs.at(-1),"ms.");
     // Real worklet and Whisper, with synthetic room speech and no hardware.
     await page.reload();
     await page.locator("#tools-button").click();

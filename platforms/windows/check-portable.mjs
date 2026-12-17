@@ -92,6 +92,7 @@ async function start(dir,mode){
       assert(page.includes("HUB_LOCAL_SPEECH = true"));
       if(speak){
         const {checkSpeech}=await import("./check-speech.mjs");
+        console.log(run(exe(cwd),["tools/voice.mjs","status"]).trim());
         await checkSpeech(origin,root);
       }
       if(wav){
