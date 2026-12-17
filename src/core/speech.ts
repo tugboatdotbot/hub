@@ -46,8 +46,8 @@ export function commandWindow(bytes:number){
   return bytes<=6*16000*2?["-ac","512"]:[];
 }
 
-// A scheduled Windows home can run below normal. Its interactive decoder
-// inherits that setting. Leave the home and all other priorities alone.
+// A scheduled Windows home can run below normal. The decoder and reply
+// worker inherit that setting. Leave the home and all other priorities alone.
 export function interactiveSpeech(pid:number|undefined,read:(id:number)=>number=getPriority,write:(id:number,value:number)=>void=setPriority){
   if(!pid)return;
   try{

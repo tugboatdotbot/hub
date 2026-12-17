@@ -5,7 +5,7 @@ import {fork,spawnSync,type ChildProcess} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {join,resolve} from "node:path";
 import {Refusal} from "./refusal.ts";
-import {wave} from "./speech.ts";
+import {interactiveSpeech,wave} from "./speech.ts";
 
 // This voice pack reads lexicon entries. Bare digits and degree symbols
 // can disappear entirely. Keep display text and other speech engines intact.
@@ -94,6 +94,7 @@ function engine(){
   });
   child.on("error",()=>{if(child===worker)worker=undefined;});
   child.on("exit",()=>{if(child===worker)worker=undefined;});
+  if(process.platform==="win32")interactiveSpeech(child.pid);
   child.unref();
   child.channel?.unref();
   return child;

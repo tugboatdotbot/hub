@@ -6,7 +6,7 @@ Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/R
 ## v0.2.0-preview.40 · Installation and voice checks
 
 - Choose Fast English on a home PC to try a smaller local speech model. Switch back to Standard at any time. Linked tablets use the PC’s choice.
-- On Windows, speech recognition can run at normal priority even when the home runs in the background.
+- On Windows, recognition and spoken replies can run at normal priority even when the home runs in the background.
 - Maintainers can build Windows and Android test packages with one command and review the checks and file hashes together. Public downloads still require separate approval.
 
 ## v0.2.0-preview.39 · Voice pauses and response time
