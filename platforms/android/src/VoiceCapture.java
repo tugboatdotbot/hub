@@ -17,7 +17,11 @@ final class VoiceCapture {
     VoiceCapture(android.content.Context owner,boolean gate,Level meter){
         context=owner.getApplicationContext();wake=gate;level=meter;
     }
-    private volatile boolean canceled;
+    interface Preview { void send(String pcm,long elapsed); }
+    private Preview preview;
+    void onPreview(Preview callback){preview=callback;}
+    long endOfSpeech;
+    private volatile boolean canceled, finished;
     void cancel(){ canceled=true; }
     void start(Listener listener){start(null,listener);}
     void start(Runnable ready,Listener listener){
@@ -46,7 +50,28 @@ final class VoiceCapture {
                         level.update(peak);
                     }
                     Utterance.Result state=phrase.accept(frame,length);
-                    if(state==Utterance.Result.MORE)continue;
+                    if(state==Utterance.Result.MORE){
+                        if(preview!=null&&phrase.canPreview()){
+                            Preview callback=preview;preview=null;
+                            byte[] partial=phrase.preview();
+                            long end=android.os.SystemClock.elapsedRealtime()-480;
+                            // Never block the microphone on a wake check. A wake
+                            // candidate cannot leave the tablet without a match.
+                            new Thread(()->{
+                                try{
+                                    byte[] data=wake?WakeDetector.command(partial):partial;
+                                    if(data==null||data.length==0||canceled||finished)return;
+                                    String encoded=Base64.encodeToString(data,Base64.NO_WRAP);
+                                    new Handler(Looper.getMainLooper()).post(()->{
+                                        if(!canceled&&!finished)callback.send(encoded,android.os.SystemClock.elapsedRealtime()-end);
+                                    });
+                                }catch(Exception|LinkageError ignored){/* Wait for the complete clip. */}
+                            },"hub-early-recognition").start();
+                        }
+                        continue;
+                    }
+                    finished=true;
+                    endOfSpeech=android.os.SystemClock.elapsedRealtime()-1400;
                     if(state==Utterance.Result.READY){
                         input.stop(); input.release(); input=null;
                         byte[] pcm=phrase.audio();
@@ -60,6 +85,7 @@ final class VoiceCapture {
                 }
             }catch(Exception|LinkageError e){error=wake?"Wake listening unavailable. Use Speak or Check voice.":"Microphone unavailable. Check permission or type.";}
             finally{
+                finished=true;
                 if(input!=null){
                     try{input.stop();}catch(RuntimeException ignored){}
                     input.release();

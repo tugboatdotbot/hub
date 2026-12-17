@@ -218,7 +218,8 @@ function simpleItem(text:string) {
     && !/\b(and|or|then|if|instead|don't|not|add|remove|set|cancel|task|list|timer)\b/i.test(text);
 }
 // A short set of shopping homophones, never an automatic substitution.
-const shoppingSounds=new Map([["peers","pears"],["piers","pears"],["pairs","pears"],["pair","pear"],["flower","flour"]]);
+const shoppingSounds=new Map([["peers","pears"],["piers","pears"],["pairs","pears"],["pair","pear"],["flower","flour"],
+  ["paris","pears"],["t","tea"],["owed milk","oat milk"]]);
 
 // The only facts available without an addressed request. This accepts a
 // parsed question, never a client-selected tool name, grant or screen ID.
@@ -311,6 +312,10 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
     return c;
   }
   if(c.kind==="timer"){
+    // The small offline tablet recognizer has confused fifty with fifteen.
+    // Never guess which duration was meant. Typed or reviewed input can run.
+    if(p.quick===true&&p.tabletSpeech===true&&!c.named&&(c.seconds===900||c.seconds===3000))
+      return {kind:"review",message:"I heard "+durationWords(c.seconds)+". Check the minutes, then choose Go to start the timer."};
     if(!c.named)return startKitchenTimer(wall,from,{requestId:p.requestId,seconds:c.seconds});
     if(from.phone&&!member&&!kitchen)throw new Refusal(403,"Ask the host to allow kitchen controls under Access.");
     if(wall.library.hidden("timer"))fail("Turn on Timer first.");
@@ -443,7 +448,7 @@ export function hubRequest(wall:Wall,from:Asker,action:string,p:Record<string,un
   if(action==="postNote")return command(wall,from,p,"note");
   if(action==="voiceShortcut")return command(wall,from,{...p,quick:true});
   if(action==="followUp")return command(wall,from,{text:p.text,quick:true},"follow");
-  if(action==="conversation")return command(wall,from,{text:p.text,requestId:p.requestId,widgetBuilder:p.widgetBuilder,quick:true},"conversation");
+  if(action==="conversation")return command(wall,from,{text:p.text,requestId:p.requestId,widgetBuilder:p.widgetBuilder,tabletSpeech:p.tabletSpeech,quick:true},"conversation");
   if(action==="command")return command(wall,from,p);
   if(action==="pairingState"){
     if(from!==WALL || !wall.phone || wall.lock.may(from,people,now())!=="yes")throw new Refusal(403,"Check access first.");

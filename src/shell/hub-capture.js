@@ -3,6 +3,7 @@
 class Capture extends AudioWorkletProcessor {
   constructor(options){
     super();
+    this.provisional=options?.processorOptions?.provisional===true;
     this.wake=options?.processorOptions?.wake===true;
     this.follow=this.wake&&options.processorOptions.follow===true;
   }
@@ -44,8 +45,15 @@ class Capture extends AudioWorkletProcessor {
       this.quiet+=frame.length;
       if(this.quiet>3200&&this.loud<1920)this.loud=0;
     }
-    if(this.loud>=1920 && this.quiet>=16000) {
-      const result=this.samples.slice(0,this.length);
+    // Recognition can overlap the last 920 ms of quiet. Never end a
+    // turn or send a command on this first pause. At most one head start.
+    if(this.provisional && this.loud>=1920 && this.quiet>=7680){
+      this.provisional=false;
+      const candidate=this.samples.slice(0,this.length-this.quiet+7680);
+      this.port.postMessage({candidate},[candidate.buffer]);
+    }
+    if(this.loud>=1920 && this.quiet>=22400) {
+      const result=this.samples.slice(0,this.length-this.quiet+7680);
       this.port.postMessage(result,[result.buffer]);
       return false;
     }

@@ -745,6 +745,7 @@ function submit(id,field,action) {
       // Keep the full Applets editor for general PC ideas.
       const inline=buildsWidgets||host&&(builder.has()||quick&&/\b(?:widget|check ?list|counter)\b/i.test(text));
       try{result=await api(follow?"conversation":quick?"voiceShortcut":action,{text,requestId,
+        ...(quick&&localHome?{tabletSpeech:true}:{}),
         ...(field==="words"?{reviewShared:true,widgetBuilder:!!inline&&(builder.has()?"resume":true)}:{})});}
       catch(e){
         if(!(e instanceof TypeError||e.name==="TimeoutError")&&uncertain===requestId)track(null);

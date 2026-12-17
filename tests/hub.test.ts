@@ -12,6 +12,27 @@ import { hubRequest, understand } from "../src/core/hub.ts";
 const reg=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
 const phone={phone:true,device:"visitor",person:null};
 
+test("tablet mishearings wait for review, including on a follow-up",t=>{
+  const db=openDatabase(":memory:");
+  t.after(()=>db.close());
+  const wall=new Wall(db,reg,{tickMs:30000,test:false,weather:false});
+  for(const action of ["voiceShortcut","conversation"]){
+    const ask=(text:string)=>hubRequest(wall,WALL,action,{text,tabletSpeech:true,requestId:"tablet-voice-01"}) as any;
+    for(const [heard,suggest] of [["Paris","pears"],["T","tea"],["owed milk","oat milk"]]){
+      const result=ask("Add "+heard+" to the shopping list.");
+      assert.equal(result.kind,"review");
+      assert.equal(result.suggestion,suggest);
+    }
+    for(const minutes of ["fifteen","50"])assert.equal(ask("Set a timer for "+minutes+" minutes").kind,"review");
+    assert.equal(ask("Set a timer. For 7 minutes. Then cancel.").kind,"review");
+  }
+  assert.equal(runningTimers(db).length,0);
+  assert.equal(listRecords(db,reg.applets.get("lists")!.records!,"lists","item").records.length,0);
+  hubRequest(wall,WALL,"voiceShortcut",{text:"Set a timer. For 7 minutes.",tabletSpeech:true,requestId:"tablet-voice-02"});
+  hubRequest(wall,WALL,"command",{text:"Set a timer for 15 minutes",requestId:"tablet-voice-03"});
+  assert.deepEqual(runningTimers(db).map(t=>t.durationMs).sort((a,b)=>a-b),[420000,900000]);
+});
+
 test("one clear spoken timer or shopping item runs immediately, other requests wait",t=>{
   const db=openDatabase(":memory:");
   t.after(()=>db.close());

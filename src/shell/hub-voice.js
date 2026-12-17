@@ -454,22 +454,42 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     field.dispatchEvent(new Event("hub:review"));
     field.focus();
   }
-  async function decode(id,pcm,localWake=false) {
-    if(active?.id!==id||!local)return;
-    stage("transcribing");
-    hint.textContent=window.HUB_TABLET_HOME?"Transcribing on this tablet…":"Transcribing on the home computer…";
-    // Quiet wake-word checks must not keep starting a PC voice in an
-    // empty room. Load it alongside recognition once a clip arrives.
-    if(active.wake&&document.getElementById("read-replies")?.checked)warmVoice();
+  async function recognize(session,pcm) {
+    const start=performance.now();
     const headers={"Content-Type":"audio/pcm"};
     if(window.MEADOW_TOKEN)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
-    const {control}=active;
     try{
-      const r=await fetch("/api/speech",{method:"POST",headers,body:pcm,signal:control.signal,redirect:"error"});
+      const r=await fetch("/api/speech",{method:"POST",headers,body:pcm,signal:session.control.signal,redirect:"error"});
       const out=await r.json();
-      if(!r.ok||!out.ok)return fail(id,out.error||"Speech unavailable. Try again.");
-      return receive(id,out.result.text,localWake);
-    }catch{fail(id,"Lost connection. Try again or type.");}
+      if(!r.ok||!out.ok)return {error:out.error||"Speech unavailable. Try again."};
+      return {text:out.result.text,ms:performance.now()-start};
+    }catch{return {error:"Lost connection. Try again or type."};}
+  }
+  // One speculative local transcription. No display, action, draft or
+  // conversation state until the microphone confirms the end of the turn.
+  function candidate(id,pcm){
+    if(!local||!onWords||active?.id!==id||active.sealed||active.early||document.hidden)return;
+    active.early={pcm,result:recognize(active,pcm)};
+  }
+  async function decode(id,pcm,localWake=false,quiet=1400) {
+    if(active?.id!==id||active.sealed||!local||document.hidden)return;
+    const session=active;
+    session.sealed=true;
+    const closed=performance.now();
+    stage("transcribing");
+    hint.textContent=window.HUB_TABLET_HOME?"Transcribing on this tablet…":"Transcribing on the home computer…";
+    if(session.wake&&document.getElementById("read-replies")?.checked)warmVoice();
+    const {early}=session;
+    const same=early&&early.pcm.length===pcm.length&&pcm.every((v,i)=>v===early.pcm[i]);
+    // The recognizer has one slot. Drain a superseded request before
+    // decoding a continuation, even if the partial text was a valid action.
+    let result=await early?.result;
+    if(active!==session||document.hidden)return;
+    if(!same)result=await recognize(session,pcm);
+    if(active!==session||document.hidden)return;
+    if(result.error)return fail(id,result.error);
+    session.timing={closed,quiet,recognition:result.ms,ready:performance.now()};
+    return receive(id,result.text,localWake);
   }
   // Only the Android toolbar can open the native microphone. No Java object
   // or device permissions are exposed to the page.
@@ -479,7 +499,8 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
       stopRequested:()=>stopRequested,
       canFollow:()=>offer&&!active&&!responding&&!download&&!paused&&!document.hidden&&!field.value.trim()&&!document.querySelector("dialog[open]"),
       busy:()=>!!active||!!responding||!!download||paused,
-      audio:(id,encoded,gated)=>decode(id,Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),gated===true&&navigator.userAgent.includes("TugboatHubScreen/3"))
+      preview:(id,encoded)=>candidate(id,Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))),
+      audio:(id,encoded,gated,elapsed)=>decode(id,Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),gated===true&&navigator.userAgent.includes("TugboatHubScreen/3"),elapsed)
     };
     return;
   }
@@ -573,7 +594,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
             if(expired)return done();
             stage("wake");
             hint.textContent="Listening for “Hey Tugboat”…";
-          }:undefined);
+          }:undefined,pcm=>candidate(id,pcm));
           if(signal.aborted||!empty())break;
           const repeat=await decode(id,pcm);
           talking=followEnabled&&offer;
@@ -610,7 +631,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
           if(active?.id!==id)return;
           stage("listening");
           hint.textContent="Listening… Pause when you’re done.";
-        });
+        },false,undefined,onWords?pcm=>candidate(id,pcm):undefined);
         await decode(id,pcm);
       }catch(e){fail(id,microphoneIssue(e.name)||e.message||"Please try again.");}
       return;

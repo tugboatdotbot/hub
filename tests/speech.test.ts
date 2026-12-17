@@ -79,13 +79,38 @@ test("browser capture waits for speech over a steady fan and keeps the beginning
   const frame=(level:number)=>capture.process([[new Float32Array(128).fill(level/32767)]]);
   for(let i=0;i<40;i++)assert.ok(frame(450));
   for(let i=0;i<24;i++)assert.ok(frame(4000));
-  for(let i=0;i<124;i++)assert.ok(frame(450));
+  for(let i=0;i<174;i++)assert.ok(frame(450));
   assert.equal(frame(450),false);
   assert.equal(replies.length,1);
   const audio=replies[0];
   assert.ok("length" in audio);
-  assert.equal(audio.length,189*128);
+  assert.equal(audio.length,124*128);
   assert.equal(audio[40*128],4000);
+});
+
+test("a pause produces one candidate and a continuation changes the final clip",()=>{
+  for(const resume of [false,true]){
+    let capture!: {process(inputs:Float32Array[][]):boolean};
+    const events:any[]=[];
+    runInNewContext(readFileSync(new URL("../src/shell/hub-capture.js",import.meta.url),"utf8"),{
+      AudioWorkletProcessor:class {port={postMessage:(data:unknown)=>events.push(data)};},
+      registerProcessor:(_name:string,Processor:new(options:object)=>typeof capture)=>{
+        capture=new Processor({processorOptions:{provisional:true}});
+      },
+    });
+    const frames=(n:number,v:number)=>{for(let i=0;i<n;i++)assert.ok(capture.process([[new Float32Array(128).fill(v)]]));};
+    frames(30,0);frames(55,.12);frames(59,0);
+    assert.equal(events.length,0);
+    frames(91,0);
+    assert.equal(events.length,1);
+    assert.ok(events[0].candidate);
+    if(resume)frames(40,.1);
+    frames(resume?174:24,0);
+    assert.equal(capture.process([[new Float32Array(128)]]),false);
+    assert.equal(events.length,2);
+    assert.equal(events[0].candidate.length===events[1].length,!resume);
+    if(!resume)assert.deepEqual(events[0].candidate,events[1]);
+  }
 });
 
 test("wake capture waits through long silence and sends only a short lead-in",()=>{
@@ -101,7 +126,7 @@ test("wake capture waits through long silence and sends only a short lead-in",()
   for(let i=0;i<2200;i++)assert.ok(frame());
   assert.equal(clips.length,0);
   for(let i=0;i<26;i++)assert.ok(frame(true));
-  for(let i=0;i<124;i++)assert.ok(frame());
+  for(let i=0;i<174;i++)assert.ok(frame());
   assert.equal(frame(),false);
   assert.equal(clips.length,1);
   assert.ok(clips[0].length<8*16000);
@@ -137,10 +162,10 @@ test("a word beginning just before six seconds can finish afterwards",()=>{
   const silence=[[new Float32Array(128)]], voice=[[new Float32Array(128).fill(.12)]];
   for(let i=0;i<749;i++)assert.ok(capture.process(silence));
   for(let i=0;i<250;i++)assert.ok(capture.process(voice));
-  for(let i=0;i<124;i++)assert.ok(capture.process(silence));
+  for(let i=0;i<174;i++)assert.ok(capture.process(silence));
   assert.equal(capture.process(silence),false);
   assert.equal(events.length,1);
-  assert.equal(events[0].length,1124*128);
+  assert.equal(events[0].length,1059*128);
 });
 
 const sound = Buffer.alloc(16000, 11);

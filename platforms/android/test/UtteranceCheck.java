@@ -15,7 +15,7 @@ public class UtteranceCheck {
         u=new Utterance();
         for(int i=0;i<299;i++)expect(u,blank,Utterance.Result.MORE);
         for(int i=0;i<100;i++)expect(u,word,Utterance.Result.MORE);
-        for(int i=0;i<49;i++)expect(u,blank,Utterance.Result.MORE);
+        for(int i=0;i<69;i++)expect(u,blank,Utterance.Result.MORE);
         expect(u,blank,Utterance.Result.READY);
         u=new Utterance();
         for(int i=0;i<299;i++)expect(u,blank,Utterance.Result.MORE);
@@ -24,13 +24,23 @@ public class UtteranceCheck {
         u=new Utterance();
         for(int i=0;i<220;i++)expect(u,blank,Utterance.Result.MORE);
         for(int i=0;i<25;i++)expect(u,word,Utterance.Result.MORE);
-        for(int i=0;i<49;i++)expect(u,blank,Utterance.Result.MORE);
+        for(int i=0;i<69;i++)expect(u,blank,Utterance.Result.MORE);
         expect(u,blank,Utterance.Result.READY);
         byte[] pcm=u.audio();
         if(pcm.length>80000||pcm[pcm.length-32002]!=0x34||pcm[pcm.length-32001]!=0x12)throw new AssertionError();
         u=new Utterance();
         for(int i=0;i<750;i++)expect(u,word,Utterance.Result.MORE);
         expect(u,word,Utterance.Result.LONG);
+        // A 1.2 s hesitation is still the same sentence. A preview is
+        // not a completed turn, even when the first part was actionable.
+        u=new Utterance();
+        for(int i=0;i<20;i++)expect(u,word,Utterance.Result.MORE);
+        for(int i=0;i<60;i++)expect(u,blank,Utterance.Result.MORE);
+        try{u.audio();throw new AssertionError("premature command");}catch(IllegalStateException expected){}
+        for(int i=0;i<20;i++)expect(u,word,Utterance.Result.MORE);
+        for(int i=0;i<69;i++)expect(u,blank,Utterance.Result.MORE);
+        expect(u,blank,Utterance.Result.READY);
+        if(u.audio().length!=150*640)throw new AssertionError("lost continuation");
         short[] fan=new short[320];
         for(int i=0;i<fan.length;i++)fan[i]=(short)(i%2==0?450:-450);
         u=new Utterance();
@@ -39,7 +49,7 @@ public class UtteranceCheck {
         u=new Utterance();
         for(int i=0;i<16;i++)expect(u,fan,Utterance.Result.MORE);
         for(int i=0;i<16;i++)expect(u,word,Utterance.Result.MORE);
-        for(int i=0;i<49;i++)expect(u,fan,Utterance.Result.MORE);
+        for(int i=0;i<69;i++)expect(u,fan,Utterance.Result.MORE);
         expect(u,fan,Utterance.Result.READY);
         System.out.println("Android audio checks passed");
     }

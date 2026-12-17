@@ -14,6 +14,7 @@ public final class Utterance {
     private static final int RATE=16000, LEAD=RATE/2;
     private final short[] samples=new short[15*RATE];
     private int used, loud, quiet, waited;
+    private static final int EARLY=RATE*48/100, END=RATE*14/10;
     private boolean started;
     private long threshold=330L*330, room, low=Long.MAX_VALUE, high;
 
@@ -48,7 +49,7 @@ public final class Utterance {
             quiet+=count;
             if(quiet>RATE/5&&!started)loud=0;
         }
-        if(started)return quiet>=RATE?Result.READY:Result.MORE;
+        if(started)return quiet>=END?Result.READY:Result.MORE;
         if(used>=2*LEAD){
             System.arraycopy(samples,used-LEAD,samples,0,LEAD);
             Arrays.fill(samples,LEAD,used,(short)0);
@@ -58,10 +59,21 @@ public final class Utterance {
         // qualify. A quiet frame after the deadline closes the window.
         return waited>=6*RATE&&quiet>0?Result.QUIET:Result.MORE;
     }
+    boolean canPreview(){return started&&quiet>=EARLY;}
+    byte[] preview(){
+        if(!canPreview())throw new IllegalStateException();
+        return clip();
+    }
     public byte[] audio(){
-        if(!started||quiet<RATE)throw new IllegalStateException();
-        byte[] pcm=new byte[used*2];
-        for(int i=0;i<used;i++){
+        if(!started||quiet<END)throw new IllegalStateException();
+        return clip();
+    }
+    private byte[] clip(){
+        // Retain the same amount of trailing audio as the browser. Zero pad
+        // the rest of the second expected by the local wake detector.
+        int end=used-quiet;
+        byte[] pcm=new byte[(end+RATE)*2];
+        for(int i=0;i<end+EARLY;i++){
             pcm[2*i]=(byte)samples[i];
             pcm[2*i+1]=(byte)(samples[i]>>8);
         }

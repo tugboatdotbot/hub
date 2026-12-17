@@ -1,6 +1,6 @@
 // Capture only while a user-initiated session owns the microphone.
 // An AudioWorklet runs at the context's 16 kHz rate, separate from rendering.
-export async function record(signal, onStart, wake=false, onQuiet) {
+export async function record(signal, onStart, wake=false, onQuiet,onCandidate) {
   let context, node, stream;
   const release=()=>{
     for(const track of stream?.getTracks()||[])track.stop();
@@ -14,7 +14,7 @@ export async function record(signal, onStart, wake=false, onQuiet) {
     await context.resume();
     await context.audioWorklet.addModule("/shell/hub-capture.js");
     signal.throwIfAborted();
-    node=new AudioWorkletNode(context,"hub-capture",{processorOptions:{wake,follow:!!onQuiet}});
+    node=new AudioWorkletNode(context,"hub-capture",{processorOptions:{wake,follow:!!onQuiet,provisional:!!onCandidate}});
     stream=await navigator.mediaDevices.getUserMedia({audio:{
       channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true
     },video:false});
@@ -24,6 +24,7 @@ export async function record(signal, onStart, wake=false, onQuiet) {
       signal.addEventListener("abort",()=>reject(signal.reason),{once:true});
       node.onprocessorerror=()=>reject(Error("Recording stopped. Try again."));
       node.port.onmessage=({data})=>{
+        if(data.candidate){onCandidate?.(data.candidate);return;}
         if(data.quiet){onQuiet?.();return;}
         if(data.error)reject(Error(data.error));
         else resolve(data);

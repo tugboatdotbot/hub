@@ -925,7 +925,12 @@ public final class HubActivity extends Activity {
                 wake?(allowFollow?"Listening for Hey Tugboat · Keep talking on · Tap Stop to end":"Listening for Hey Tugboat · Tap Stop to end"):"Listening… Pause when done, or tap Stop.";
             status.setText(gate&&!WakeDetector.ready()?"Preparing voice…":"Opening microphone…");
             status.setVisibility(View.VISIBLE);
-            recorder=new VoiceCapture(this,gate,null);
+            final VoiceCapture current=new VoiceCapture(this,gate,null);
+            recorder=current;
+            current.onPreview((pcm,elapsed)->{
+                if(id==turn&&recorder==current&&samePage())
+                    browser.evaluateJavascript("window.hubVoice?.preview?.("+value+",'"+pcm+"',"+elapsed+")",null);
+            });
             afterName=false;
             recorder.start(()->{
                 if(id==turn&&samePage())status.setText(listening);
@@ -951,7 +956,7 @@ public final class HubActivity extends Activity {
                     return;
                 }
                 status.setText(tabletHome()?"Transcribing on this tablet…":"Transcribing at home…");
-                browser.evaluateJavascript("window.hubVoice?.audio("+value+",'"+audio+"',"+(wake&&!follow)+")",null);
+                browser.evaluateJavascript("window.hubVoice?.audio("+value+",'"+audio+"',"+(wake&&!follow)+","+(SystemClock.elapsedRealtime()-current.endOfSpeech)+")",null);
                 main.postDelayed(()->awaitWords(id),150);
             });
         });

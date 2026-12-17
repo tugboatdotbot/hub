@@ -57,7 +57,10 @@ export function timerLabel(seconds:number){
 }
 
 export function timerRequest(input:string){
-  const text=input.replace(/^(?:start|set)(?: me)? /i,"").replace(/^(?:a|the) (?=timer\b)/i,"");
+  // A pause can split a single timer instruction into two sentences.
+  // Join only the timer header. The entire duration must still parse.
+  const text=input.replace(/^((?:set|start)(?: me)? (?:a |the )?timer)[.,] (?=for )/i,"$1 ")
+    .replace(/^(?:start|set)(?: me)? /i,"").replace(/^(?:a|the) (?=timer\b)/i,"");
   // “A minute timer” uses “a” as the number. “A five minute timer” does not.
   const trailing=/^(.+) timer(?: (?:called|named|for) (?:the )?(.+))?$/i.exec(text);
   const leading=/^timer (?:for )?(.+?)(?: (?:called|named|for) (?:the )?(.+))?$/i.exec(text);
