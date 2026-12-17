@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.39 · Voice pauses and response time
+
+- Pause briefly in a sentence. Hub starts local recognition early and waits for 1.4 seconds of quiet before acting.
+- Check **More → Voice → Voice speed & recommendations** for timing and local setup advice. With both PC voice packs installed, opening Set up home checks a generated example without using the microphone.
+- Review similar-sounding groceries and double-check 15 or 50 minute timers on standalone Android. Typed requests still work as before.
+
 ## v0.2.0-preview.38 · Tomorrow in the offline demo
 
 - Ask “What’s the weather tomorrow?” The offline demo now includes a full day of example weather for tomorrow.

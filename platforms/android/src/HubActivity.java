@@ -679,6 +679,10 @@ public final class HubActivity extends Activity {
     }
     private void read(String text){
         if(speaker==null)speaker=new LocalSpeaker(this);
+        WebMessagePort port=replies;
+        speaker.onPlayback=()->{
+            if(port!=null&&port==replies&&voicePage())port.postMessage(new WebMessage("started"));
+        };
         speaker.read(text);
     }
     private static final int OFF=8;

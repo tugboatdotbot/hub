@@ -246,6 +246,11 @@ footer button { text-decoration:underline; text-underline-offset:4px }
 #sample { flex-wrap:wrap; gap:4px 14px; padding:10px 2px 0; color:var(--ink-quiet); font-size:1rem }
 #sample a { display:flex; align-items:center; text-decoration:underline; text-underline-offset:4px }
 #voice-tools { display:grid; min-width:0; gap:4px; margin-top:4px }
+#voice-speed, #voice-guide { font-size:.94rem; line-height:1.45; overflow-wrap:anywhere; color:var(--ink-quiet) }
+#voice-speed summary { cursor:pointer; padding:10px 0; color:var(--action); font-weight:600 }
+#voice-speed button { min-height:42px; font-size:inherit; padding:8px 12px; margin:6px 0 }
+#voice-speed p { margin:6px 0 }
+#voice-speed small { display:block; line-height:1.4 }
 #reply-state:empty { display:none }
 #reply-state { color:var(--action) }
 #voice-options { gap:6px 12px; min-width:0 }

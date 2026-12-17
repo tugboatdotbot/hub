@@ -97,6 +97,12 @@ Choose **Menu → About & updates** to see your installed version and update sou
 
 Type a request first. To try local recognition on Windows x64, stop Hub and run `node tools/voice.mjs install`. This downloads speech software and a model. Check it with `node tools/voice.mjs status`. Set `HUB_VOICE=local` before starting Hub to require local recognition.
 
+With both PC voice packs installed, open **More → Set up home** for an automatic speed check. Hub makes a sample phrase locally and listens to that file twice. The microphone stays off and no timer starts. Use **More → Voice → Voice speed & recommendations** to repeat it.
+
+The same panel shows up to 20 recent voice results in this tab. It estimates time from the last sound to Hub’s answer and to playback start when available. Speaker delay is extra. Recognition can start during a pause, so the stage times overlap. Reload or choose **Clear timings** to reset. The timing panel keeps no audio or words.
+
+For a kitchen check on Android, use **Menu → Check voice → Practice with microphone**. Try saying “Set a timer for fifteen minutes” and “Set a timer for fifty minutes” with the fan off and on. Practice runs no commands. If numbers are unreliable, use a linked home PC or type them. A standalone tablet asks you to review both of these durations. If the reply itself is slow, try the tablet voice.
+
 Tap **Speak** and ask a question. If a transcript opens, check the words and choose **Go** to send. Closing an untouched transcript discards it. A typed or edited draft stays in Ask.
 
 For natural English replies, choose **Heart** or **Michael** under **More → Voice**, enable **Read voice replies aloud**, then select **Hear voice**. A linked Android screen needs kitchen controls to play the PC voices. Replies are generated on the home PC.

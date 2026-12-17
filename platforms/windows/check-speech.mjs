@@ -133,7 +133,12 @@ export async function checkSpeech(origin,folder){
     await page.waitForFunction(()=>window.track?.readyState==="live");
     await page.locator("#wake-stop").click();
     await page.waitForFunction(()=>window.track?.readyState==="ended");
-    assert.equal(heard.length,2);
+    // A comma can be long enough to start a speculative transcription of
+    // just the name. Only the complete addressed turn may reach the home.
+    assert.ok(heard.length===2||heard.length===3,JSON.stringify(heard));
+    assert.match(heard[0],/^add .*shopping list/i);
+    if(heard.length===3)assert.match(heard[1],/^hey[, ]+tug[ -]?boat[,.!? ]*$/i);
+    assert.match(heard.at(-1),/^hey[, ]+tug[ -]?boat.*bananas.*shopping list/i);
     assert.deepEqual(sent,["voiceShortcut"]);
     assert.equal(await page.locator("#basket").getByText("pears",{exact:true}).count(),0);
 
@@ -171,33 +176,32 @@ export async function checkSpeech(origin,folder){
     assert.match(replies[6].message,/bananas.*already.*shopping/i);
     console.log("Conversation: four answers, one timer, a grocery and a duplicate check, then back to the wake phrase.");
 
-    // Go through the complete editor in this temporary sample home. Force
-    // offline templates so the packaging check never needs an AI provider.
+    // PC and tablet now share an inline preview. Check the real spoken
+    // request and require separate confirmation before installation.
     await page.reload();
     await ask.click();
     await page.evaluate(data=>window.clip=data,synthesize("Build a widget for my garden.",folder));
     const click=name=>page.getByRole("button",{name,exact:true}).first().click();
+    const requested=page.waitForResponse(r=>r.url()===origin+"/api/hub"&&r.request().postDataJSON().action==="voiceShortcut");
     await click("Speak");
-    await page.locator("#words[data-voice-review]").waitFor({timeout:24000});
-    const idea=await field.inputValue();
+    const draft=await requested;
+    const idea=draft.request().postDataJSON().params.text;
     assert.match(idea,/widget.*garden/i);
-    await click("Go");
-    await page.waitForURL("**/catalog#create");
-    const editor=page.getByLabel("Describe your idea");
-    assert.equal(await editor.inputValue(),idea.replace(/[.!?]+$/,""));
-    const offline=page.getByRole("button",{name:"Use offline templates"});
-    if(await offline.isVisible())await offline.click();
-    else {
-      assert.match(await page.locator("#prompt-note").innerText(),/processed locally/);
-      await click("Create draft");
-    }
-    const frame=page.frameLocator("iframe");
-    await frame.getByText("Garden round",{exact:true}).waitFor();
-    await page.getByLabel("Title",{exact:true}).fill("Kitchen herbs");
-    await page.getByLabel("List items, one per line").fill("Check the basil\nWater the mint");
-    await frame.getByText("Kitchen herbs",{exact:true}).waitFor();
-    await click("Install");
-    await page.waitForURL("**#installed");
+    assert.equal((await draft.json()).result.kind,"widgetDraft");
+    const preview=page.locator("#widget-draft");
+    await preview.getByText("Garden round",{exact:true}).waitFor();
+    await click("Edit details");
+    await page.locator("#widget-editor input").fill("Kitchen herbs");
+    await page.locator("#widget-editor textarea").fill("Check the basil\nWater the mint");
+    await click("Update preview");
+    await preview.getByText("Kitchen herbs",{exact:true}).waitFor();
+    await preview.getByText("Water the mint",{exact:true}).waitFor();
+    await page.evaluate(data=>window.clip=data,synthesize("Install this widget.",folder));
+    const installed=page.waitForResponse(r=>r.url()===origin+"/api/hub"&&r.request().postDataJSON().action==="installWidget");
+    await click("Speak");
+    assert.equal((await installed).ok(),true);
+    await preview.waitFor({state:"hidden"});
+    await page.waitForFunction(()=>document.getElementById("voice-recent").textContent.includes("2 recent requests"));
     await page.goto(origin+"/hub");
     const open=async()=>{
       await page.locator('#dock [data-open="today"]').click();

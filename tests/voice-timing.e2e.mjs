@@ -41,5 +41,47 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
   const three=await pause("AQ==");
   await page.evaluate(id=>{hubVoice.cancel();return hubVoice.audio(id,"AQ==",false,1400);},three);
   t.check("Stop discards the pending utterance",speech.length===4&&commands.length===2);
+  const summary=await page.locator("#voice-recent").textContent();
+  t.check("only finished requests count, without a transcript or playback claim",
+    summary.includes("2 recent requests")&&!/timer|time is it|playback/i.test(summary));
+  await page.evaluate(()=>document.getElementById("voice-forget").click());
+  t.check("clearing timings removes the last result",!(await page.locator("#voice-last").textContent())&&
+    !(await page.locator("#voice-recent").textContent()));
+  const advice=await page.evaluate(async()=>{
+    const {advice}=await import("/shell/hub-timing.js");
+    return [[400,350,true],[2700,450,true],[400,1800,true],[400,350,false]].map(args=>advice(...args));
+  });
+  t.check("local, slow transcription, slow replies and missed numbers have distinct advice",
+    /keep local/i.test(advice[0])&&/slow here/i.test(advice[1])&&/device voice/i.test(advice[2])&&/review/i.test(advice[3]));
   await page.close();
+  const host=await (await t.newContext()).newPage();
+  host.on("pageerror",e=>t.errors.push(e.message));
+  await host.addInitScript(()=>{
+    window.HUB_LOCAL_SPEECH=window.HUB_NEURAL_VOICE=true;
+    navigator.mediaDevices.getUserMedia=()=>{throw Error("Unexpected microphone");};
+  });
+  const wav=Buffer.alloc(48044);
+  wav.writeUInt32LE(24000,24);
+  let clips=0,heard=0,actions=0;
+  await host.route("**/api/hub",r=>{
+    const {action}=r.request().postDataJSON();
+    if(action==="speakReply"){clips++;return r.fulfill({body:wav,contentType:"audio/wav"});}
+    if(["voiceShortcut","command","conversation","startTimer"].includes(action))actions++;
+    return r.continue();
+  });
+  await host.route("**/api/speech",r=>{
+    heard++;
+    return r.fulfill({json:{ok:true,result:{text:"Set a timer for 50 minutes."}}});
+  });
+  await host.goto(t.brain.url+"hub");
+  await host.locator("#clock").waitFor();
+  await host.evaluate(()=>document.getElementById("setup").hidden=false);
+  await host.waitForFunction(()=>document.getElementById("voice-guide").textContent.includes("Keep local"),null,{timeout:6000});
+  t.check("setup checks both local engines without running a command",clips===2&&heard===2&&!actions);
+  await host.evaluate(()=>{
+    const setup=document.getElementById("setup");
+    setup.hidden=true;setup.hidden=false;
+  });
+  t.check("reopening setup does not restart the check",!await host.locator("#voice-measure").isDisabled()&&heard===2);
+  await host.close();
 });

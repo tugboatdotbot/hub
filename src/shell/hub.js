@@ -1,3 +1,4 @@
+import { gotResult, setupTiming } from "/shell/hub-timing.js";
 import { drawing } from "/shell/cards.js";
 import { wallScreen } from "/shell/hub-wall.js";
 import { senderSettings, showSenderKey } from "/shell/hub-assistants.js";
@@ -657,7 +658,9 @@ $("close").onclick=()=>{ $("inside").replaceChildren(); sheet.close(); };
 sheet.onclose=()=>{adminGeneration++;$("inside").replaceChildren();};
 $("back").textContent=phone?"Home":"All wall applets";
 const spoken=$("read-replies");
-const updateReplyAccess=setupReplies(spoken);
+const displayReplies=setupReplies(spoken);
+const displayTiming=setupTiming();
+const updateReplyAccess=()=>{displayReplies();displayTiming?.();};
 spoken.onchange=()=>{
   try{localStorage.setItem("hub.spoken",spoken.checked?"on":"off");}catch{}
   if(!spoken.checked)readAloud("");
@@ -671,9 +674,10 @@ async function readOnlyFollowUp(words,signal){
   try{
     const result=await api("followUp",{text:conversation.resolve(words)});
     if(!current()||result.kind==="ignored")return;
+    gotResult(signal,result.kind);
     conversation.remember(result);
     reply(result.message);
-    if(spoken.checked)readAloud(result.message);
+    if(spoken.checked)readAloud(result.message,false,signal);
     return result.kind;
   }catch(e){if(current())showError(e);}
 }
@@ -717,24 +721,26 @@ function submit(id,field,action) {
     go.disabled=true;
     return act(async()=>{
       if(field==="words"&&builder.resume(words)){
+        if(quick)gotResult(signal,"widgetDraft");
         clear();
         const prompt="Review this preview first. Say install this widget to confirm.";
         reply(prompt);
-        if(canSpeak())readAloud(prompt);
+        if(canSpeak())readAloud(prompt,false,signal);
         return "widgetDraft";
       }
       if(field==="words"&&builder.visible()){
         if(quick)clear();
         try{
           const out=await builder.run(words);
+          if(quick&&out.kind)gotResult(signal,out.kind);
           if(!quick&&key===requestId&&!out.keep)clear();
           if(out.message){
             reply(out.message);
-            if(canSpeak())readAloud(out.message);
+            if(canSpeak())readAloud(out.message,false,signal);
           }
           return out.kind;
         }catch(e){
-          if(canSpeak())readAloud(e.message);
+          if(canSpeak())readAloud(e.message,false,signal);
           throw e;
         }
       }
@@ -753,7 +759,7 @@ function submit(id,field,action) {
         // original wording and receipt ID until the next reconciliation.
         if(quick&&requestId===key&&e.status>=400&&e.status<500){
           clear();
-          if(canSpeak())readAloud(e.message);
+          if(canSpeak())readAloud(e.message,false,signal);
         }
         throw e;
       }
@@ -762,12 +768,13 @@ function submit(id,field,action) {
         if(requestId===key)key="";
         return;
       }
+      if(quick&&requestId===key)gotResult(signal,result.kind);
       if(follow&&result.kind==="ignored"){
         key="";
         if(!input.value&&memory.retryItem(words)){
           const message="I didn’t add anything. For another grocery, say “add” and the item.";
           reply(message);
-          if(canSpeak())readAloud(message);
+          if(canSpeak())readAloud(message,false,signal);
           return "repeatItem";
         }
         return;
@@ -780,11 +787,11 @@ function submit(id,field,action) {
           builder.reopen();
           const message="You have an unfinished widget. Finish it or say “Discard this widget” to start over.";
           reply(message);
-          if(canSpeak())readAloud(message);
+          if(canSpeak())readAloud(message,false,signal);
           return "widgetDraft";
         }
         const prompt=builder.show(result,true,quick);
-        if(canSpeak())readAloud(prompt);
+        if(canSpeak())readAloud(prompt,false,signal);
         return result.kind;
       }
       if(field==="words"&&!signal?.aborted&&!document.hidden&&requestId===key)memory.remember(result);
@@ -794,9 +801,9 @@ function submit(id,field,action) {
         if(quick)clear();
         appointment(result,message=>{
           if(requestId===key)clear();
-          if(canSpeak())readAloud(message);
+          if(canSpeak())readAloud(message,false,signal);
         });
-        if(canSpeak())readAloud($("inside").querySelector(".appointment-help").textContent||"Review the appointment, then save it.");
+        if(canSpeak())readAloud($("inside").querySelector(".appointment-help").textContent||"Review the appointment, then save it.",false,signal);
         return;
       }
       if(result.kind==="review"){
@@ -811,10 +818,10 @@ function submit(id,field,action) {
               if(key===requestId)clear();
               $("voice").textContent="Request complete.";
               reply(message,false,timer);
-              if(canSpeak())readAloud(message);
+              if(canSpeak())readAloud(message,false,signal);
             }});
             if(phone)updateShareAccess(data);
-            if(canSpeak()&&$("share-review").open)readAloud(result.message);
+            if(canSpeak()&&$("share-review").open)readAloud(result.message,false,signal);
             return;
           }
           wall.open("request",!quick);
@@ -831,7 +838,7 @@ function submit(id,field,action) {
               go.focus();
             };
           }
-          if(canSpeak())readAloud(result.message);
+          if(canSpeak())readAloud(result.message,false,signal);
         }
         return;
       }
@@ -848,7 +855,7 @@ function submit(id,field,action) {
             clear();
             wall.open("rest");
             reply(sent.message);
-            if(canSpeak())readAloud(sent.message);
+            if(canSpeak())readAloud(sent.message,false,signal);
           })
         });
         return;
@@ -867,7 +874,7 @@ function submit(id,field,action) {
         setTimeout(()=>undo.remove(),45000);
       }
       if(voice&&!document.hidden&&!signal?.aborted){
-        $("voice").textContent=canSpeak()&&!readAloud(message)?"No local voice available. The answer is below.":"Request complete.";
+        $("voice").textContent=canSpeak()&&!readAloud(message,false,signal)?"No local voice available. The answer is below.":"Request complete.";
       }
       if(result.kind==="shopping"||result.kind==="list"&&!voice&&field==="words"){
         await refresh();

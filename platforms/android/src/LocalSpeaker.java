@@ -13,6 +13,7 @@ final class LocalSpeaker {
     private boolean ready;
     private final Handler main=new Handler(Looper.getMainLooper());
     private String utterance;
+    Runnable onPlayback;
     private void done(String id,boolean failed){
         main.post(()->{
             if(id==null||!id.equals(utterance))return;
@@ -36,7 +37,9 @@ final class LocalSpeaker {
         tts=new TextToSpeech(context,result->new Handler(Looper.getMainLooper()).post(()->{
             if(tts==null)return;
             tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
-                public void onStart(String id){}
+                public void onStart(String id){
+                    main.post(()->{if(id!=null&&id.equals(utterance)&&onPlayback!=null)onPlayback.run();});
+                }
                 public void onDone(String id){done(id,false);}
                 public void onError(String id){done(id,true);}
                 public void onStop(String id,boolean interrupted){done(id,false);}

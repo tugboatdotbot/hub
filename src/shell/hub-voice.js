@@ -1,3 +1,4 @@
+import {beginTiming,playbackMarker,cancelCheck} from "./hub-timing.js";
 import {record} from "./hub-record.js";
 import {endsConversation,stopsListening} from "./hub-context.js";
 
@@ -6,11 +7,14 @@ const android=/\bTugboatHubScreen\/[123]\b/.test(navigator.userAgent);
 // upgrade alone must never broaden what that checkbox authorized.
 const kitchenTurns=!android||navigator.userAgent.includes("HubConversation/2");
 let next=0;
-let replyPort;
+let replyPort,tabletPlayback;
 if(android)window.addEventListener("message",event=>{
   if(event.data!=="hub-replies"||!event.ports?.length)return;
   replyPort?.close();
   replyPort=event.ports[0];
+  replyPort.onmessage=e=>{
+    if(e.data==="started"){tabletPlayback?.();tabletPlayback=null;}
+  };
 });
 const neural=window.HUB_NEURAL_VOICE===true&&!!window.AudioContext;
 let context,playing,download,silence;
@@ -36,6 +40,7 @@ function preparePlayback(){
   }catch{}
 }
 function stopPlayback(){
+  tabletPlayback=null;
   // A cancelled fetch can terminate the host's voice process mid-sentence.
   // The next question gets a fresh chance to warm it during capture.
   if(download)lastWarm=-Infinity;
@@ -144,7 +149,13 @@ async function neuralReply(words,voice,controller){
     source.connect(context.destination);
     try{
       const ended=new Promise(resolve=>{source.onended=resolve;});
-      source.start();
+      // Some voices prepend a few hundred ms of silence. Keep 60 ms
+      // ahead of the first quiet consonant. Leave sentence joins intact.
+      const samples=i===0&&clip.getChannelData?.(0);
+      const onset=samples?samples.findIndex(x=>Math.abs(x)>.0015):-1;
+      const skip=onset>0?Math.min(.45,Math.max(0,onset/clip.sampleRate-.06)):0;
+      source.start(0,skip);
+      if(i===0)controller.mark?.();
       controller.started=true;
       stage("speaking",true);
       soundStatus("Speaking…");
@@ -160,12 +171,13 @@ function soundStatus(text){
   const status=document.getElementById("reply-state");
   if(status)status.textContent=text;
 }
-function sendToTablet(words){
+function sendToTablet(words,mark){
   if(!replyPort)return false;
-  try{replyPort.postMessage(words);return true;}
+  try{tabletPlayback=mark;replyPort.postMessage(words);return true;}
   catch{return false;}
 }
-export function readAloud(text,preview=false) {
+export function readAloud(text,preview=false,signal) {
+  const mark=playbackMarker(signal);
   const words=text.trim().replace(/\s+/g," ").slice(0,360);
   const voice=chosen();
   stopPlayback();
@@ -180,11 +192,12 @@ export function readAloud(text,preview=false) {
   if(pcVoice&&navigator.userAgent.includes("TugboatHubScreen/3"))preparePlayback();
   if(android&&(!pcVoice||!window.hubKitchen||(!preview&&context?.state!=="running"&&!navigator.userAgent.includes("TugboatHubScreen/3")))){
     if(pcVoice&&window.hubKitchen)soundStatus("Using the tablet voice. Tap Hear voice to enable the PC voice.");
-    return sendToTablet(words);
+    return sendToTablet(words,mark);
   }
   if(pcVoice){
     preparePlayback();
     const controller=download=new AbortController();
+    controller.mark=mark;
     const current=()=>controller===download&&!controller.signal.aborted&&!document.hidden;
     stage("preparing",true);
     soundStatus("Preparing voice on the home computer…");
@@ -196,9 +209,9 @@ export function readAloud(text,preview=false) {
       if(!current())return false;
       lastWarm=-Infinity;
       if(controller.started){soundStatus("Voice interrupted. The answer is on screen.");return false;}
-      const native=android&&!preview&&sendToTablet(words);
+      const native=android&&!preview&&sendToTablet(words,mark);
       const device=!android&&!preview&&choices()[0];
-      if(device&&speakOnDevice(words,device)){
+      if(device&&speakOnDevice(words,device,mark)){
         soundStatus("PC voice unavailable. Using a local device voice.");
         return playback;
       }
@@ -214,11 +227,12 @@ export function readAloud(text,preview=false) {
     soundStatus("No local English voice available. Replies appear on screen.");
     return false;
   }
-  return speakOnDevice(words,device);
+  return speakOnDevice(words,device,mark);
 }
-function speakOnDevice(words,device){
+function speakOnDevice(words,device,mark){
   const line=new SpeechSynthesisUtterance(words);
   line.voice=device;
+  if(mark)line.onstart=()=>{if(silence===line.onend)mark();};
   stage("speaking",true);
   playback=new Promise(resolve=>{
     silence=line.onend=line.onerror=event=>{
@@ -334,6 +348,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
       return 0;
     }
     const control=new AbortController();
+    cancelCheck();
     const session=active={id:++next,control,before:field.value,wake,follow,retry,draft,revision:draft&&Array.from(draft.elements,e=>e.value).join("\n"),
       widget:document.querySelector("#request:not([hidden]) #widget-draft")?.dataset.token};
     if(!wake)readAloud("");
@@ -368,10 +383,11 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
       offer=true;
     else endConversation();
   }
-  async function answer(wake,task){
+  async function answer(wake,task,timing){
     // Wait for the command, its screen update and all spoken feedback
     // before arming either recorder again. Pause on an editable review.
     const turn=responding=new AbortController(),previous=playback;
+    beginTiming(turn.signal,timing);
     stage("thinking");
     try{
       const kind=await task(turn.signal);
@@ -390,7 +406,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   function receive(id,words,localWake=false){
     if(active?.id!==id)return;
     if(active.widget!==document.querySelector("#request:not([hidden]) #widget-draft")?.dataset.token)return cancel();
-    const {before,wake,follow,retry,draft,revision}=active;
+    const {before,wake,follow,retry,draft,revision,timing}=active;
     let text=words?.trim();
     // A nameless turn goes to a narrower route. Keep unrelated room
     // speech out of Ask, including when the request is refused.
@@ -418,7 +434,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
         endConversation();
         return true;
       }
-      return answer(wake,signal=>onFollow(text,signal,kitchenTurns));
+      return answer(wake,signal=>onFollow(text,signal,kitchenTurns),timing);
     }
     if(name)text=text.slice(name[0].length).trim();
     if(!text){endConversation();stop("No words received. Try again.");return wake;}
@@ -450,7 +466,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     field.value=value;
     inserting=true;
     try{field.dispatchEvent(new Event("input",{bubbles:true}));}finally{inserting=false;}
-    if((retry||!before.trim())&&onWords)return answer(wake,signal=>onWords(signal,wake));
+    if((retry||!before.trim())&&onWords)return answer(wake,signal=>onWords(signal,wake),timing);
     field.dispatchEvent(new Event("hub:review"));
     field.focus();
   }

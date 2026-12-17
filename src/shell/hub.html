@@ -104,6 +104,7 @@
               <small id="try-hint"></small>
             </div>
             <div id="setup-steps"></div>
+            <p id="voice-guide" role="status" hidden></p>
             <button id="setup-done" class="primary">Back to the wall</button>
           </section>
           <section id="tools" class="panel" hidden>
@@ -124,6 +125,16 @@
                 <button type="button" id="hear-voice" class="soft" hidden>Hear voice</button>
               </div>
               <small id="reply-state" role="status"></small>
+              <details id="voice-speed" hidden>
+                <summary>Voice speed &amp; recommendations</summary>
+                <p id="voice-sample" role="status"></p>
+                <button type="button" class="soft" id="voice-measure" hidden>Check this PC</button>
+                <p id="voice-recent"></p>
+                <p id="voice-last"></p>
+                <p id="voice-advice"></p>
+                <small>Only timings and review counts for the last 20 requests stay in this tab. Reloading clears them. Playback measures when speech starts playing, before speaker delay.</small>
+                <button type="button" class="soft" id="voice-forget" hidden>Clear timings</button>
+              </details>
             </div>
             <details id="calendar-defaults" hidden>
               <summary>New events <span></span></summary>
