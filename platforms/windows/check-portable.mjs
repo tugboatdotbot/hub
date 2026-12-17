@@ -12,6 +12,7 @@ import { linked } from "../../tests/linked-client.ts";
 import { modelPaths } from "../../src/core/vendor/tugboat-shared/speech.ts";
 
 const args=process.argv.slice(2);
+const baseEnglish=args.at(-2)==="--base-english"?resolve(args.splice(-2,2)[1]):undefined;
 const speak=args[0]==="--speak";
 if(speak && (!args[2] || args.length>4))throw Error("Use --speak FOLDER MODEL [PRIOR].");
 const [folder,prior,model,wav,expected]=speak?[args[1],args[3],args[2]]:args;
@@ -112,6 +113,8 @@ async function start(dir,mode){
 try{
   const menu=run(env.COMSPEC,["/d","/c",'call "Open Tugboat Hub.cmd"'],"Q\r\n");
   assert.match(menu,/repair local voice/);
+  assert.match(menu,/B +Choose Fast English/);
+  assert.match(menu,/S +Choose Standard/);
   assert(!existsSync(join(root,"Tugboat Hub","Home")));
   // Exercise the shipped menu, without registering a task or using a real profile.
   const config=run(exe(cwd),["tools/home.mjs","--choose","--offline"],"7\n2\n2\nQ\n");
@@ -142,6 +145,18 @@ try{
     rmSync(paths.legacy);
     assert.match(run(exe(cwd),["tools/voice.mjs","install","--offline"]),/Local speech ready/);
     await start(cwd,"speech");
+    if(baseEnglish){
+      const voice=(...args)=>run(exe(cwd),["tools/voice.mjs",...args]);
+      assert.match(voice("install","--offline","--model","base.en","--model-file",baseEnglish),/Local speech ready/);
+      assert.match(voice("status"),/Model base\.en\./);
+      await start(cwd,"speech");
+      for(const [key,name] of [["S","small"],["B","base.en"],["4","base.en"]]){
+        const menu=run(exe(cwd),["tools/home.mjs","--choose","--offline"],key+"\nQ\n");
+        assert.match(menu,/Local speech ready/);
+        assert(voice("status").includes("Model "+name+"."));
+      }
+      console.log("Verified offline switching and repair with both models.");
+    }
   }
 }finally{
   // Only this run's disposable host profile. Never delete supplied packages.

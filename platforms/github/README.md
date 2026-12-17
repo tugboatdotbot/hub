@@ -13,7 +13,8 @@ From a clean Windows clone with [the build prerequisites](../../CONTRIBUTING.md#
 Open the printed `checks.md` for a summary or `checks.json` for automation. The report records the version, commit, SHA-256 hashes, checks and omissions. A passing run collects the test ZIP, unsigned Setup and development APK under `build/review/<run>/preview`. Keep the preview key on the build PC for in-place development upgrades. A fresh checkout without an existing key makes a different identity. Never use the preview files for public distribution.
 
 - For a previous **extracted** portable ZIP, add `-PriorBundle 'C:\path\to\Tugboat Hub'`. The check starts an isolated home, links a screen, upgrades, rolls back and reopens it. Without that option the same version is tested twice.
-- Add `-ModelFile 'C:\path\to\ggml-small.bin'` for the generated Windows speech walkthrough. Supply `-SigningDirectory` only for an existing development key. Omit `-Still` for the animated Windows build after preparing the artwork.
+- Add `-ModelFile 'C:\path\to\ggml-small.bin'` for the generated Windows speech walkthrough. Add `-BaseEnglishFile 'C:\path\to\ggml-base.en.bin'` to repeat it on Fast English and check offline switching and repair. Supply `-SigningDirectory` only for an existing development key. Omit `-Still` for the animated Windows build after preparing the artwork.
+- Add `-Emulator emulator-5554` with the actual serial of a fresh, English Android 16 `HubLocal*` emulator to include the [Android update rehearsal](#android-update-rehearsal). This test changes settings on that emulator. It leaves the public download feed alone.
 - If Windows blocks unsigned Setup or its launcher, keep protections on. Use `-PortableOnly` to exercise the ZIP and APK. The report explicitly excludes Setup. The [Store package checks](../../CONTRIBUTING.md#check-both-installers-on-windows) remain separate.
 
 After source checks pass on a push to main, the [Checks workflow](https://github.com/tugboatdotbot/hub/actions/workflows/checks.yml) runs the same command on a fresh Windows runner. It publishes a summary only. The runner has no publisher credentials. Anyone with read access to a public repository could download uploaded workflow artifacts. Run the command locally for reusable private test copies.
@@ -40,7 +41,11 @@ Use `-Platform android` without a thumbprint to release Android independently. U
 node platforms/github/release.mjs verify $work
 ```
 
-For an offline Android rehearsal, start an empty, disposable `HubLocal*` emulator. Run `./platforms/android/test/check-direct.ps1 -Emulator $serial`. It builds a lower-version fixture and a current APK with a disposable key. A separate instrumentation app supplies the signed notice and download inside its test process. Follow the prompts within eight minutes. Confirm Android opens its own installer, then check the new version under **About & updates**. Discard the test emulator afterward.
+### Android update rehearsal
+
+For an offline Android rehearsal, start an empty, disposable `HubLocal*` emulator. Run `./platforms/android/test/check-direct.ps1 -Emulator $serial`. It builds a lower-version fixture and a current APK with a disposable key. A separate instrumentation app supplies the signed notice and download inside its test process. Follow the prompts within eight minutes. Confirm Android opens its own installer, then check the new version under **About & updates**. For a hands-off test, add `-Exercise` on an English Android 16 emulator. Leave it unlocked. The script enables update checks, allows the test app to open the Android installer and cancels the first prompt. It compares the installed APK with the original after cancellation and with the verified update after retry. It reopens Hub, confirms the saved setting and turns checks off. Discard the test emulator afterward.
+
+This exercises the installer with a simulated earlier version. Also update an actual earlier preview signed with the same development key. Create a standalone home, save a shopping item, update without clearing storage, reopen Shopping and check the item. Repeat the release test on a clean device with the final signing identity before publication.
 
 Test a fresh install, opt-in checks, cancellation, upgrade, restart and recovery on clean devices. Include a running linked screen, Wi-Fi reconnection and a standalone tablet with a saved shopping item. Check the Windows publisher, the previous-version switch, a locked shortcut, install on full exit and manual installation. Use a real signed candidate for this final gate.
 

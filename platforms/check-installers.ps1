@@ -1,5 +1,6 @@
 # Windows PowerShell 7 from the root of a full clone. Never registers a home,
-# contacts a device, creates a release, uploads an artifact or uses publisher keys.
+# creates a release, uploads an artifact or uses publisher keys. Only an explicit
+# -Emulator can target a disposable HubLocal Android emulator.
 [CmdletBinding(DefaultParameterSetName='Stores')]
 param(
     [Parameter(Mandatory,ParameterSetName='Stores')][string]$MakeAppx,
@@ -8,6 +9,8 @@ param(
     [Parameter(ParameterSetName='Preview')][switch]$PortableOnly,
     [Parameter(ParameterSetName='Preview')][string]$SigningDirectory,
     [Parameter(ParameterSetName='Preview')][string]$NodeLicense,
+    [Parameter(ParameterSetName='Preview')][ValidatePattern('^emulator-[0-9]+$')][string]$Emulator,
+    [Parameter(ParameterSetName='Preview')][string]$BaseEnglishFile,
     [string]$PriorBundle,
     [string]$ModelFile,
     [switch]$Still
@@ -46,10 +49,15 @@ function Save-HubReport {
         '| --- | --- |'
         foreach($check in $report.checks.GetEnumerator()){"| $($check.Key) | $($check.Value) |"}
         ''
-        if($report.upgradeFrom){"Windows upgrade and rollback from $($report.upgradeFrom)."}else{'No earlier Windows version supplied. Restart checked with the same build.'}
+        if($report.checks['portable'] -eq 'passed'){
+            if($report.upgradeFrom){"Windows upgrade and rollback from $($report.upgradeFrom)."}else{'No earlier Windows version supplied. Restart checked with the same build.'}
+        }else{'Windows restart and upgrade checks incomplete.'}
         if(!$ModelFile){'Generated speech walkthrough omitted.'}
+        if(!$BaseEnglishFile){'Fast English check omitted.'}
         if($PortableOnly){'Windows Setup and desktop launcher omitted.'}
-        'A physical device or emulator is still needed to check Android installation and updates.'
+        if($report.checks['android-update'] -eq 'passed'){
+            'Android 16 emulator verified cancel, retry, installation and preferences using a simulated earlier version and a disposable signing key.'
+        }else{'Android installation and updates still need a device or emulator check.'}
         ''
         '| Local package | Bytes | SHA-256 |'
         '| --- | ---: | --- |'
@@ -96,6 +104,10 @@ try{
         if($LASTEXITCODE){throw 'Supply an older extracted Hub ZIP.'}
         $report.upgradeFrom=$previous
     }
+    if($BaseEnglishFile){
+        if(!$ModelFile){throw 'Pass the Standard model with -ModelFile to compare both recognizers.'}
+        $BaseEnglishFile=(Resolve-Path -LiteralPath $BaseEnglishFile).Path
+    }
     if($ModelFile){$ModelFile=(Resolve-Path -LiteralPath $ModelFile).Path}
     Test-HubStage 'release-notes' {
         & node platforms/github/release.mjs notes
@@ -129,6 +141,7 @@ try{
             $params=@("$review\portable\Tugboat Hub")
             if($ModelFile){$params=@('--speak',$params[0],$ModelFile)}
             if($PriorBundle){$params+=$PriorBundle}
+            if($BaseEnglishFile){$params+=@('--base-english',$BaseEnglishFile)}
             & node platforms\windows\check-portable.mjs @params
         }
         if(!$PortableOnly){
@@ -140,6 +153,11 @@ try{
                 if($ModelFile){$params+=@('-ModelFile',$ModelFile)}
                 & $ps -NoProfile -NonInteractive -File "$PSScriptRoot\windows\check.ps1" @params
             }
+        }
+    }
+    if($Emulator -and $report.checks['android-build'] -eq 'passed'){
+        Test-HubStage 'android-update' {
+            & "$PSScriptRoot\android\test\check-direct.ps1" -Emulator $Emulator -Exercise
         }
     }
     if(!$Preview -and $report.checks['android-build'] -eq 'passed'){

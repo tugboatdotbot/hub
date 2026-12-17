@@ -12,6 +12,7 @@ Work through these in order on a disposable home. Keep the painting clear, ask b
 2. **Conversation.** Switch from time to a timer to groceries in one exchange. Start each follow-up within six seconds of the reply. Check that corrections, silence and “Thanks” leave no unintended additions.
 3. **Widgets.** Find creation from Today even with no widgets. Preview a checklist or counter, edit it, confirm explicitly and check progress after reopening. Try the same on a screen without permission.
 4. **Kitchen use.** Keep a shopping draft open as a timer finishes. Read and dismiss the alert in portrait and landscape. Disconnect and reconnect a linked screen and verify the draft, timer controls and permissions.
+5. **Voice speed.** Compare [Fast English and Standard](guide/README.md#voice) on the same PC. Try both with the kitchen fan on and another person speaking. Record missed words, wrong actions and time to the first spoken reply. Repeat while the PC is busy.
 
 ## More questions for testing
 

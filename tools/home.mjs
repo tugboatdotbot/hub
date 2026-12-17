@@ -38,7 +38,7 @@ if (flags.includes("--choose")) {
         "  2   Open my saved home on this PC only",
         "  3   Open my saved home and allow linked screens on trusted home Wi-Fi (encrypted)",
       ]:[]),
-      "  4   Repair local voice (Standard on first use, microphone stays off)",
+      "  4   Set up or repair local voice (Standard on first use, microphone stays off)",
       "  B   Choose Fast English (Base English, 148 MB)",
       "  S   Choose Standard (Whisper Small, 488 MB)",
       "  5   Export a private copy of my saved home",

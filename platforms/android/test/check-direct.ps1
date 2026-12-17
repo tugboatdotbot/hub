@@ -1,6 +1,6 @@
 # Use a disposable HubLocal emulator with no direct app. Never use a release
-# key. This exercise stops at the UI so the tester can check Android's prompt.
-param([Parameter(Mandatory)][string]$Emulator)
+# key. Optionally drive the English Android 16 prompts on this emulator.
+param([Parameter(Mandatory)][string]$Emulator,[switch]$Exercise)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..\..\..").Path
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
@@ -10,6 +10,10 @@ $platform="$env:ANDROID_HOME\platforms\android-36\android.jar"
 if($PWD.Path -ne $root -or $Emulator -notmatch '^emulator-[0-9]+$' -or
    ((& $adb -s $Emulator emu avd name | Select-Object -First 1) -notmatch '^HubLocal')){
     throw 'Run from the Hub root with a disposable HubLocal emulator.'
+}
+if($Exercise -and ((& $adb -s $Emulator shell getprop ro.build.version.sdk) -ne '36' -or
+    (& $adb -s $Emulator shell getprop ro.product.locale) -notmatch '^en')){
+    throw 'Automated prompts require an English Android 16 test emulator.'
 }
 $packages=& $adb -s $Emulator shell pm list packages
 if($LASTEXITCODE -or !$packages -or $packages -match '^package:(bot\.tugboat\.hub|org\.tugboathub\.directcheck)$'){
@@ -55,7 +59,7 @@ try{
         Invoke-HubTestTool $adb @('-s',$Emulator,'install','--no-incremental','earlier.apk')
         Invoke-HubTestTool $adb @('-s',$Emulator,'install','--no-incremental','confirm.apk')
         Invoke-HubTestTool $adb @('-s',$Emulator,'shell','am','instrument','org.tugboathub.directcheck/org.tugboathub.preview.ConfirmTest')
-        Write-Output "Choose Check now, Update, allow this source on the emulator, then Update, Download and Android's Update. Compare the installed APK to $apk"
+        if(!$Exercise){Write-Output "Choose Check now, Update, allow this source on the emulator, then Update, Download and Android's Update. Compare the installed APK to $apk"}
         Get-FileHash -LiteralPath $apk
     }finally{Pop-Location}
 }finally{
@@ -64,4 +68,8 @@ try{
         if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file}
     }
     if(!(Get-ChildItem -LiteralPath $keys -Force)){Remove-Item -LiteralPath $keys}
+}
+if($Exercise){
+    . "$PSScriptRoot\direct-ui.ps1"
+    Test-HubDirectUpdate
 }
