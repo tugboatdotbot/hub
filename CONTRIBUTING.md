@@ -46,6 +46,8 @@ These are test builds. Leave operating system protections enabled. Use project-a
 
 ### Check both installers on Windows
 
+For a [local preview without Store tools](platforms/github/README.md#check-a-preview-without-publisher-keys), run `./platforms/check-installers.ps1 -Preview -Still` in PowerShell 7. To include the Store packages, follow the steps below.
+
 Use PowerShell 7, the above build prerequisites, the Windows SDK’s x64 MakeAppx and Google’s [bundletool 1.18.3](https://github.com/google/bundletool/releases/tag/1.18.3). Set `$makeAppx` and `$bundleTool` to the executable and JAR paths. Run from the clone.
 
 ```powershell

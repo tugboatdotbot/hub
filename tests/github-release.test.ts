@@ -6,7 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {applicationId,assetURL,fileName,sha256} from "../platforms/github/channel.mjs";
 import {identity,unlock} from "../platforms/github/identity.mjs";
-import {prepare,makeIndexes,promote,readDownloads,site,draftArgs,checkExpiry} from "../platforms/github/release.mjs";
+import {prepare,makeIndexes,promote,readDownloads,site,draftArgs,notesFor,checkExpiry} from "../platforms/github/release.mjs";
 
 const commit="a".repeat(40),v="0.2.0-preview.32";
 const platforms=["windows","android"];
@@ -41,6 +41,17 @@ test("offline identity pins the public key, rejects private fields and requires 
     assert.equal(unlock(folder,identity(file)).asymmetricKeyType,"ec");
     assert.throws(()=>unlock(folder,{...info,publicKey:"wrong"}));
   }finally{if(previous===undefined)delete process.env.HUB_KEY_PASSWORD;else process.env.HUB_KEY_PASSWORD=previous;}
+});
+test("release notes must describe exactly the current version and exclude older entries",()=>{
+  const entry="## v"+v+" · Title\r\n\r\n- New check.";
+  const history="# Changes\r\n\r\n"+entry+"\r\n\r\n## v0.1.0 · Older\n- Older change.";
+  const notes=notesFor(history,v);
+  assert.equal(notes,entry.replaceAll("\r\n","\n"));
+  assert.throws(()=>notesFor(history,"0.1.0"));
+  assert.throws(()=>notesFor(history+"\n"+entry,v));
+  assert.throws(()=>notesFor("## v"+v+"\n",v));
+  const args=draftArgs("stage",v,platforms,commit,notes);
+  assert(args[args.indexOf("--notes")+1].startsWith(notes+"\n\n"));
 });
 test("a draft includes only requested packages and their checksums, requires a tag and cannot publish",()=>{
   const args=draftArgs("build",v,platforms,commit);

@@ -48,4 +48,6 @@ try{
     $env:HUB_KEY_PASSWORD=$null
     $pass.Dispose()
 }
+node "$PSScriptRoot\release.mjs" verify $work
+if($LASTEXITCODE){throw 'The signed files did not pass verification.'}
 Write-Output "Review $work for Hub $version. No upload was made."

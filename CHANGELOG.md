@@ -3,6 +3,10 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.40 · Installation and voice checks
+
+- Maintainers can build Windows and Android test packages with one command and review the checks and file hashes together. Public downloads still require separate approval.
+
 ## v0.2.0-preview.39 · Voice pauses and response time
 
 - Pause briefly in a sentence. Hub starts local recognition early and waits for 1.4 seconds of quiet before acting.

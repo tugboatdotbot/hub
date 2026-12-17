@@ -142,11 +142,21 @@ export function site(out,downloads){
   writeFileSync(join(out,"index.html"),html);
 }
 
-export function draftArgs(work,v,platforms,commit){
+// Always describe the reviewed version, even when several previews share a branch.
+export function notesFor(markdown,version){
+  const sections=markdown.replaceAll("\r\n","\n").split(/^## /m).slice(1);
+  const matches=sections.filter(s=>s.split(/\s/,1)[0]==="v"+version);
+  if(matches.length!==1||matches[0]!==sections[0]||!matches[0].includes("\n")||
+     !matches[0].slice(matches[0].indexOf("\n")).trim())
+    throw Error("Start CHANGELOG.md with one entry for v"+version+".");
+  return "## "+matches[0].trim();
+}
+
+export function draftArgs(work,v,platforms,commit,notes=""){
   if(!/^[0-9a-f]{40}$/.test(commit))throw Error("Expected a reviewed source commit.");
   return ["release","create",tag(v),"--repo",repo,"--draft","--verify-tag","--title","Tugboat Hub "+v,
     ...(channelOf(v)==="preview"?["--prerelease","--latest=false"]:[]),
-    "--notes","Choose the installer for your device. Read the [setup guide]("+github+"/blob/"+commit+"/docs/guide/README.md) before updating. Back up your home first.",
+    "--notes",(notes?notes+"\n\n":"")+"Choose the installer for your device. Read the [setup guide]("+github+"/blob/"+commit+"/docs/guide/README.md) before updating. Back up your home first.",
     ...platforms.map(p=>join(work,"packages",fileName(v,p))),join(work,"packages","SHA256SUMS.txt")];
 }
 
@@ -164,10 +174,15 @@ async function run(){
     site(join(root,"build/github/site"),downloads);
     return;
   }
-  if(!path)throw Error("Supply a release directory.");
-  const work=resolve(path);
+  if(!path&&op!=="notes")throw Error("Supply a release directory.");
+  const work=resolve(path||".");
   const v=json(join(root,"src/version.json")).version,commit=git("rev-parse","HEAD");
-  if(op==="prepare")return prepare(work,key,v,selected(which),commit);
+  const notes=()=>notesFor(readFileSync(join(root,"CHANGELOG.md"),"utf8"),v);
+  if(op==="notes")return console.log(notes());
+  if(op==="prepare"){
+    notes();
+    return prepare(work,key,v,selected(which),commit);
+  }
   const source=json(join(work,"source.json")),version=source.version;
   const platforms=selected(source.platforms.length===2?"both":source.platforms[0]);
   if(JSON.stringify(platforms)!==JSON.stringify(source.platforms)||!versionCode(version))throw Error("Unexpected release record.");
@@ -200,7 +215,7 @@ async function run(){
     const ref="refs/tags/"+tag(version);
     const rows=git("ls-remote",github+".git",ref,ref+"^{}").split("\n");
     if(rows.at(-1).split(/\s/)[0]!==source.commit)throw Error("The public tag must match the reviewed build.");
-    execFileSync("gh",draftArgs(work,version,platforms,source.commit),{stdio:"inherit"});
+    execFileSync("gh",draftArgs(work,version,platforms,source.commit,notes()),{stdio:"inherit"});
     return;
   }
   if(op==="promote"){
