@@ -52,7 +52,7 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
     return [[400,350,true],[2700,450,true],[400,1800,true],[400,350,false]].map(args=>advice(...args));
   });
   t.check("local, slow transcription, slow replies and missed numbers have distinct advice",
-    /keep local/i.test(advice[0])&&/slow here/i.test(advice[1])&&/device voice/i.test(advice[2])&&/review/i.test(advice[3]));
+    /keep local/i.test(advice[0])&&/slow here.*Fast English/i.test(advice[1])&&/device voice/i.test(advice[2])&&/review/i.test(advice[3]));
   await page.close();
   const host=await (await t.newContext()).newPage();
   host.on("pageerror",e=>t.errors.push(e.message));

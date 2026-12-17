@@ -1,5 +1,6 @@
 // Shared engine contract: a single short 16 kHz mono PCM utterance in,
 // editable words out. No account, history, assistant, or action dispatcher.
+import { constants, getPriority, setPriority } from "node:os";
 import { spawn } from "node:child_process";
 import { voiceFiles } from "./voice-files.ts";
 import { threads, whisperArgs } from "./vendor/tugboat-shared/speech.ts";
@@ -45,6 +46,16 @@ export function commandWindow(bytes:number){
   return bytes<=6*16000*2?["-ac","512"]:[];
 }
 
+// A scheduled Windows home can run below normal. Its interactive decoder
+// inherits that setting. Leave the home and all other priorities alone.
+export function interactiveSpeech(pid:number|undefined,read:(id:number)=>number=getPriority,write:(id:number,value:number)=>void=setPriority){
+  if(!pid)return;
+  try{
+    if(read(pid)===constants.priority.PRIORITY_BELOW_NORMAL)
+      write(pid,constants.priority.PRIORITY_NORMAL);
+  }catch{ /* The process can exit first. Keep recognition usable without tuning. */ }
+}
+
 export function localSpeech(env: NodeJS.ProcessEnv = process.env): Transcriber | undefined {
   if (env.HUB_VOICE === "off") return;
   const files = voiceFiles(env);
@@ -52,7 +63,7 @@ export function localSpeech(env: NodeJS.ProcessEnv = process.env): Transcriber |
   const { cli, model } = files;
   // Supply vocabulary, never a complete actionable phrase, an item from
   // this home or words from an earlier turn.
-  const args=whisperArgs({input:"stdin",model,threads:threads(10),language:"en",
+  const args=whisperArgs({input:"stdin",model,threads:threads(files.name==="base.en"?4:10),language:"en",
     prompt:"Hey Tugboat. A home dashboard with an applet store. Timers, a shopping list, groceries and widgets."});
   return (pcm, signal) => new Promise((resolve, reject) => {
     // Whisper's default output stem "-" suppresses console text for stdin.
@@ -63,6 +74,7 @@ export function localSpeech(env: NodeJS.ProcessEnv = process.env): Transcriber |
     let words = "";
     const unavailable = () => reject(new Refusal(503, "Local speech is unavailable. Try typing."));
     child.on("error", unavailable);
+    if(process.platform==="win32")interactiveSpeech(child.pid);
     child.stdin.on("error", () => { /* exit status below */ });
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", chunk => {

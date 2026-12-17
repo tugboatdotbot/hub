@@ -1,10 +1,10 @@
 // This command runs on the home computer. No web endpoint or microphone.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { copyFileSync, readlinkSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { bundled, checkEngine, engineDir, executable, target, voiceFiles } from "../src/core/voice-files.ts";
-import { DOWNLOADS, WHISPER_VERSION, dataDir, ensureAsset, ensureModel, matches, modelPaths, toolsDir } from "../src/core/vendor/tugboat-shared/speech.ts";
+import { bundled, checkEngine, engineDir, executable, modelChoice, target, voiceFiles } from "../src/core/voice-files.ts";
+import { DOWNLOADS, WHISPER_VERSION, dataDir, ensureAsset, ensureModel, matches, toolsDir } from "../src/core/vendor/tugboat-shared/speech.ts";
 
 const win = process.platform==="win32";
 const pin = DOWNLOADS.program[target];
@@ -93,12 +93,24 @@ export async function setupVoice(argv=process.argv.slice(2)){
     const pair=voiceFiles();
     if(!pair)throw Error("Local speech is missing or needs repair. Run node tools/voice.mjs install.");
     if(!process.env.HUB_WHISPER_BIN)checkVersion(pair.cli);
-    console.log("Local speech ready.");
+    console.log("Local speech ready. Model "+pair.name+".");
     return;
   }
-  if(mode!=="install"||args.some((a,i)=>!(a==="--offline"||a==="--archive"||a==="--model-file"||
-      (index>=0&&i===index+1)||(source>=0&&i===source+1)))||index>=0&&!archive||source>=0&&!model)
-    throw Error("Use status or install [--offline] [--archive FILE] [--model-file FILE].");
+  const select=args.indexOf("--model");
+  const requested=select<0?undefined:args[select+1];
+  const seen=new Set();
+  for(let i=0;i<args.length;i++){
+    const key=args[i];
+    if(seen.has(key))throw Error("Duplicate voice setup option.");
+    seen.add(key);
+    if(key==="--offline")continue;
+    if(!["--archive","--model-file","--model"].includes(key))throw Error("Invalid voice setup option.");
+    const value=args[++i];
+    if(!value||value.startsWith("--"))throw Error("Missing value for "+key+".");
+  }
+  if(mode!=="install")throw Error("Use status or install [--model base.en|small] [--offline] [--archive FILE] [--model-file FILE].");
+  if(process.env.HUB_WHISPER_MODEL&&(requested||model))throw Error("Clear HUB_WHISPER_MODEL before selecting a model.");
+  const choice=process.env.HUB_WHISPER_MODEL?undefined:modelChoice(process.env,requested);
   const offline=args.includes("--offline");
   const env=process.env;
   const legacy=join(toolsDir(env),"whisper","downloads");
@@ -124,16 +136,25 @@ export async function setupVoice(argv=process.argv.slice(2)){
   if(env.HUB_WHISPER_MODEL){
     if(!isAbsolute(env.HUB_WHISPER_MODEL)||!existsSync(env.HUB_WHISPER_MODEL))throw Error("Check HUB_WHISPER_MODEL.");
   }else{
-    const paths=modelPaths();
-    const seed=model?resolve(model):paths.legacy;
-    if(model&&!matches(seed,DOWNLOADS.model))throw Error("The supplied model did not match its checksum.");
+    const {shared,asset,legacy,preference,name}=choice;
+    const seed=model?resolve(model):legacy;
+    if(model&&!matches(seed,asset))throw Error("The supplied model did not match its checksum.");
     console.log("Checking the speech model…");
     let last=-1;
-    const state=await ensureModel(paths.shared,{source:seed,offline,signal:transfer.signal,progress:(n,total)=>{
+    const state=await ensureModel(shared,{source:seed,offline,signal:transfer.signal,progress:(n,total)=>{
       const percent=Math.floor(n*100/total);
       if(percent!==last){last=percent;console.log("Preparing voice "+percent+"%");}
-    }});
-    console.log("Model "+state+".");
+    }},asset);
+    if(requested){
+      transfer.signal.throwIfAborted();
+      mkdirSync(dirname(preference),{recursive:true});
+      const temp=preference+"."+randomUUID();
+      try{
+        writeFileSync(temp,name+"\n",{flag:"wx",mode:0o600});
+        renameSync(temp,preference);
+      }finally{rmSync(temp,{force:true});}
+    }
+    console.log("Model "+name+" "+state+".");
   }
   if(!voiceFiles())throw Error("Check the speech files before using voice.");
   console.log("Local speech ready. Start Hub to use Speak.");

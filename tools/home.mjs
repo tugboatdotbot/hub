@@ -38,14 +38,16 @@ if (flags.includes("--choose")) {
         "  2   Open my saved home on this PC only",
         "  3   Open my saved home and allow linked screens on trusted home Wi-Fi (encrypted)",
       ]:[]),
-      "  4   Set up or repair local voice (about 500 MB the first time, microphone stays off)",
+      "  4   Repair local voice (Standard on first use, microphone stays off)",
+      "  B   Choose Fast English (Base English, 148 MB)",
+      "  S   Choose Standard (Whisper Small, 488 MB)",
       "  5   Export a private copy of my saved home",
       "  6   Import a home on a new device",
       ...(process.platform==="win32"?["  7   Background home and Windows startup"]:[]),
       ...(process.platform==="win32"&&process.arch==="x64"?["  8   Add two natural reply voices for this PC (about 248 MB)"]:[]),
       ...(needsImport()?["  9   Import the existing Meadow household and keep the original as a backup"]:[]),
       "  Q   Quit without starting", "",
-      "Enter a number or Q and press Enter."
+      "Enter a number, B, S or Q and press Enter."
     ].join("\n");
   };
   console.log(await menu());
@@ -101,15 +103,19 @@ if (flags.includes("--choose")) {
         console.log("Voices ready. Reload Hub to choose a voice.");
       }catch(error){console.error("Voice setup failed. "+error.message);}
       console.log("\n"+await menu());
-    } else if (choice === "4") {
+    } else if (["4","B","S"].includes(choice)) {
       try {
         const {setupVoice} = await import("./voice.mjs");
-        await setupVoice(flags.includes("--offline") ? ["install","--offline"] : ["install"]);
+        const args=["install"];
+        if(choice!=="4")args.push("--model",choice==="B"?"base.en":"small");
+        if(flags.includes("--offline"))args.push("--offline");
+        await setupVoice(args);
+        if(await running())console.log("Restart the running home to use this choice.");
       } catch (error) {
         console.error("Voice setup failed. "+error.message+" You can still type.");
       }
       console.log("\n"+await menu());
-    } else console.log("Enter a number or Q.");
+    } else console.log("Enter a listed choice.");
   }
   if (!start) process.exit(0);
   if (start==="sample") flags.push("--demo");

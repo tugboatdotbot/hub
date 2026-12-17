@@ -10,7 +10,7 @@ import { loadRegistry } from "../src/core/registry.ts";
 import { Pairing } from "../src/core/phone.ts";
 import { startServer, screenToken, type Paths } from "../src/core/server.ts";
 import { startPhoneServer } from "../src/core/phone-server.ts";
-import { commandWindow, trimRoom, validateAudio, wave, localSpeech, MAX_AUDIO } from "../src/core/speech.ts";
+import { commandWindow, interactiveSpeech, trimRoom, validateAudio, wave, localSpeech, MAX_AUDIO } from "../src/core/speech.ts";
 import { replyEnabled, spokenNumbers, prepareReply, speakReply } from "../src/core/replies.ts";
 
 import {pronunciation} from "../src/core/reply-phones.ts";
@@ -253,4 +253,14 @@ test("only a paired screen or the host can dictate and a transcript has no autho
   finish.resolve("No longer paired");
   assert.equal((await pending).status,401);
   assert.equal((await ask(origin,auth)).status,200);
+});
+
+test("only the below-normal speech child requests normal priority",()=>{
+  const writes:number[][]=[];
+  const set=(pid:number,value:number)=>{writes.push([pid,value]);};
+  for(const priority of [19,10,0,-7,-14,-20])interactiveSpeech(27,()=>priority,set);
+  interactiveSpeech(undefined,()=>10,set);
+  interactiveSpeech(77,()=>{throw Error("exited");},set);
+  interactiveSpeech(78,()=>10,()=>{throw Error("denied");});
+  assert.deepEqual(writes,[[27,0]]);
 });

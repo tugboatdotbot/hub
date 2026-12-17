@@ -244,11 +244,26 @@ namespace Tugboat {
         }
         void SetupVoice() {
             if(working||running)return;
-            var answer=MessageBox.Show(this,"Set up local speech and two reply voices? The first download can use about 740 MB. Nothing will be recorded.",Text,
-                MessageBoxButtons.OKCancel,MessageBoxIcon.Information);
-            if(answer==DialogResult.OK)Work(true);
+            using(var picker=new Form {
+                Text="Local voice",Font=new Font("Segoe UI",10),ClientSize=new Size(482,332),
+                FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,
+                MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false,AutoScaleMode=AutoScaleMode.Font
+            }){
+                var intro=new Label {Text="Choose how Hub hears English on this PC. Both options stay local and include two reply voices (248 MB). The microphone stays off.",
+                    Bounds=new Rectangle(22,18,438,86)};
+                var fast=new Button {Text="Fast English   ·   Base English   ·   148 MB",Bounds=new Rectangle(22,106,438,48),DialogResult=DialogResult.Yes};
+                var small=new Button {Text="Standard   ·   Whisper Small   ·   488 MB",Bounds=new Rectangle(22,161,438,48),DialogResult=DialogResult.No};
+                var repair=new Button {Text="Repair current choice (Standard on first use)",Bounds=new Rectangle(22,216,438,48),DialogResult=DialogResult.Retry};
+                var cancel=new Button {Text="Cancel",Bounds=new Rectangle(336,276,124,40),DialogResult=DialogResult.Cancel};
+                picker.Controls.AddRange(new Control[]{intro,fast,small,repair,cancel});
+                picker.CancelButton=cancel;
+                var result=picker.ShowDialog(this);
+                if(result==DialogResult.Yes)Work(true," --model base.en");
+                if(result==DialogResult.No)Work(true," --model small");
+                if(result==DialogResult.Retry)Work(true);
+            }
         }
-        async void Work(bool speech) {
+        async void Work(bool speech,string modelOption="") {
             if(working||backingUp||(speech&&running))return;
             working=true;
             backup.Enabled=false; stop.Enabled=false;
@@ -260,14 +275,14 @@ namespace Tugboat {
             try{
                 var progress=new Progress<string>(line=>{if(working&&!IsDisposed)state.Text=line;});
                 string result=await System.Threading.Tasks.Task.Run(()=>PackageTools.Run(folder,
-                    speech?"tools/voice.mjs install":"tools/update.mjs",line=>((IProgress<string>)progress).Report(line),transfer.Token));
+                    speech?"tools/voice.mjs install"+modelOption:"tools/update.mjs",line=>((IProgress<string>)progress).Report(line),transfer.Token));
                 if(speech){
                     state.Text="Setting up natural replies…";
                     try{
                         await System.Threading.Tasks.Task.Run(()=>PackageTools.Run(folder,"tools/setup-replies.mjs",null,transfer.Token));
                         state.Text="Local voice is ready. Open a home and choose Speak.";
                     }catch(IOException){state.Text="Recognition ready. Retry voice setup to add natural replies.";}
-                    voice.Text="Check or repair voice";
+                    voice.Text="Set up or repair voice";
                 }
                 else if(result.StartsWith("READY ")){
                     string[] parts=result.Split(' ');
@@ -356,7 +371,7 @@ namespace Tugboat {
                     Run(false,true);
                     if(running&&automatic.Checked)Work(false);
                 }
-                else if(Array.IndexOf(args,"--voice")>=0)Work(true);
+                else if(Array.IndexOf(args,"--voice")>=0)SetupVoice();
                 else if(automatic.Checked)Work(false);
             };
         }

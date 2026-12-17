@@ -71,7 +71,7 @@ async function sample(signal){
 
 export function advice(recognition,voice,match){
   if(!match)return "Hub didn’t hear the sample as expected. Review timer durations before starting them. Try another local model for better recognition.";
-  if(recognition>2500)return "Recognition is slow here. Try a faster home PC to keep speech private. Cloud recognition could help if you choose to share audio. It isn’t connected here.";
+  if(recognition>2500)return "Recognition is slow here. On the home PC, try Fast English in voice setup and repeat this check. Both local models keep audio at home.";
   if(voice>1400)return "Recognition is working. For faster replies, choose an offline device voice if available or turn off spoken replies.";
   return "Keep local speech. Response times look good. Try asking a question with the kitchen fan on.";
 }

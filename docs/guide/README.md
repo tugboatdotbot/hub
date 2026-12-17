@@ -27,7 +27,7 @@ Stop the home before making a transfer. Run `node tools/home.mjs --choose` and u
 
 These instructions apply to a [local test build](../../CONTRIBUTING.md#hub-packaging). There is no public Windows installer yet. If Windows blocks a build, leave protections enabled and stop.
 
-1. In Setup, choose **Install and open**. **Start my home on this PC when I sign in** is optional. Voice setup can download about 740 MB. You can skip it.
+1. In Setup, choose **Install and open**. **Start my home on this PC when I sign in** is optional. Optional [voice setup](#voice) downloads about 400 MB for Fast English or 740 MB for Standard, including reply voices.
 2. Choose **Try a temporary sample home** or **Create a home on this PC**. To link a tablet, check **Allow encrypted Android screens on home Wi-Fi** first.
 3. Closing the launcher leaves a saved home running. Reopen **Tugboat Hub** from Start or the system tray. To end it, choose **Stop and choose another home**, or **Stop Hub and exit** in the tray. A sample ends when closed. The PC must stay awake and signed in.
 4. Choose **Back up my home**. Pick a new file and keep the recovery code separately. Hub can briefly pause and restart your home. To move, stop the original home. On a fresh PC choose **Restore a PC backup** before creating a home. Check your data and reconnect screens as needed.
@@ -95,7 +95,11 @@ Choose **Menu → About & updates** to see your installed version and update sou
 
 ## Voice
 
-Type a request first. To try local recognition on Windows x64, stop Hub and run `node tools/voice.mjs install`. This downloads speech software and a model. Check it with `node tools/voice.mjs status`. Set `HUB_VOICE=local` before starting Hub to require local recognition.
+On a Windows x64 home PC, stop the home and choose **Set up or repair voice**. Try **Fast English** first if replies take too long. Compare **Standard** if Hub misses your words. Restart the home after switching. Hub remembers the choice for this Windows user. Repair keeps the current choice. Existing homes keep Standard until you switch.
+
+- **Fast English** uses Whisper Base English (148 MB). **Standard** uses Whisper Small (488 MB). Both run on the PC and can serve a linked tablet. A standalone tablet uses its own offline recognizer.
+- In the portable menu choose **B** for Fast English, **S** for Standard or **4** to repair. Add spoken replies with **8** on Windows x64.
+- From source, run `node tools/voice.mjs install --model base.en` or use `--model small`. Check with `node tools/voice.mjs status`. A custom `HUB_WHISPER_MODEL` overrides the selection. Set `HUB_VOICE=local` to require local recognition.
 
 With both PC voice packs installed, open **More → Set up home** for an automatic speed check. Hub makes a sample phrase locally and listens to that file twice. The microphone stays off and no timer starts. Use **More → Voice → Voice speed & recommendations** to repeat it.
 
