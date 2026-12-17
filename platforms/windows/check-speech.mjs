@@ -14,7 +14,7 @@ const cases=[
   ["Is it going to rain tonight?", "weather", /tonight/i],
   ["What about this afternoon?", "weather", /afternoon/i],
   ["What time is it?", "time", /time/i],
-  ["Set a five minute timer.", "timer", /(?:five|5) minute/i],
+  ["Set a five minute timer.", "timer", /(?:five|5)[ -]minute/i],
   ["How much time is left on the timer?", "timers", /left/i],
   ["Make me a gardening applet.", "review", /gardening/i],
   ["Schedule a dentist appointment tomorrow at three P M.", "appointment", /dentist/i],
@@ -91,6 +91,7 @@ export async function checkSpeech(origin,folder){
       assert.match(transcript,keyword);
       const response=(await action.json()).result;
       assert.equal(response?.kind,kind);
+      if(kind==="timer")assert.match(response.message,/\b5 minutes\b/i);
       if(kind==="list")assert.match(response.message,/milk.*shopping/i);
       if(kind==="appointment"){
         await page.locator(".appointment").waitFor();
