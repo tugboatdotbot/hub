@@ -35,9 +35,27 @@ test("offline requests yield editable, deterministic, tested plans", async () =>
   assert.equal((await draft("Remind me to water my plants at 6 pm")).config.time, "18:00");
   assert.deepEqual((await draft("Out the door checklist: cap, shoes, bag")).config.items, ["cap", "shoes", "bag"]);
   assert.equal((await draft("Build a garden applet")).recipe.topic, "garden");
-  await assert.rejects(draft("invent a spaceship"), /Offline/);
+  await assert.rejects(draft("invent a spaceship"), /offline template/i);
   await assert.rejects(draft("turn on the lights"), /cannot operate/);
   await assert.rejects(draft("Make a checklist: https://private.example"), /private/);
+});
+test("offline drafts recognize everyday wording and distinguish a miss from a blocked request", async (t) => {
+  const reminder = await draft("Make a reminder to stretch at 4 pm");
+  assert.deepEqual(reminder, await draft("Remind me to stretch at 4 pm"));
+  assert.deepEqual(reminder.config, { title: "Stretch", time: "16:00", items: ["Stretch"] });
+  const todo = await draft("Make a to-do with floss and stretch");
+  assert.deepEqual(todo.config.items, ["floss", "stretch"]);
+  assert.deepEqual(todo.recipe.feeds, []);
+
+  const home = house(t);
+  await assert.rejects(home.request("draft", { prompt: "Show live train arrivals", offline: true }), (err: any) => {
+    assert.equal(err.code, "no-template");
+    assert.match(err.message, /offline template/i);
+    assert.doesNotMatch(err.message, /connect|model|train/i);
+    return true;
+  });
+  await assert.rejects(draft("Set a reminder to turn on the lights at 4 pm"), /cannot operate/);
+  assert.deepEqual(home.live(Date.now()).cards, []);
 });
 test("spoken widgets keep their own names and tasks without inferring feeds from list items",async()=>{
   const packing=await draft("Make me a packing checklist with keys, wallet and phone.");

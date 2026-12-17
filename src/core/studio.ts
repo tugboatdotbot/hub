@@ -19,6 +19,7 @@ import {
 } from "./blueprint.ts";
 import { chatGptRecipe } from "./codex-draft.ts";
 import { checkEntry } from "./library-runtime.ts";
+import { Refusal } from "./refusal.ts";
 
 export type Remote = { base: string; key?: string; local: boolean };
 export function remote(base: string, key?: string): Remote {
@@ -224,7 +225,7 @@ function repeatOn(text: string) {
 // introduction and a list, keeping the individual labels editable. Never
 // infer feeds or reminders from a private item such as "check calendar".
 function spokenChecklist(text:string){
-  const parts=/^(.{1,100}?\b(?:check ?list|list|routine)\b.{0,45}?)\s+(?:with(?: the following(?: items| steps)?)?|including|that includes|containing)[:, ]+(.+)$/i.exec(text);
+  const parts=/^(.{1,100}?\b(?:check ?list|list|routine|to-?do)\b.{0,45}?)\s+(?:with(?: the following(?: items| steps)?)?|including|that includes|containing)[:, ]+(.+)$/i.exec(text);
   if(!parts||parts[1].includes(":"))return text;
   const tail=parts[2].replace(/[.!?]+$/,"");
   const items=tail.split(/[,;]|\s+and\s+/i)
@@ -233,7 +234,8 @@ function spokenChecklist(text:string){
   return parts[1].replace(/,$/,"")+": "+items.join(", ");
 }
 
-function offline(input: string): Entry {
+const noTemplate = "Offline templates couldn’t match this idea. Try “Remind me to stretch at 4 pm”.";
+function offline(input: string): Entry | undefined {
   const text=spokenChecklist(input);
   const head = text.split(/:(?!\d)/)[0];
   const time = timeIn(head),
@@ -250,10 +252,8 @@ function offline(input: string): Entry {
         .filter(Boolean)
     : [];
   const explicit = /\b(checklist|list|remind|routine|habit|track|remember|check off)\b/i.test(text);
-  ensure(
-    match || tally || explicit || manualList.length,
-    "Offline templates cover routines, counters, briefings and window checks. Try “Packing list: keys, bag” or connect a model for custom requests."
-  );
+  const reminder = time && /\breminder to\b/i.test(head);
+  if (!match && !tally && !explicit && !manualList.length && !reminder) return;
   const topic = /\b(?:trash|bin|recycling|garbage)\b/i.test(head)
     ? "pickup"
     : /\b(?:groceries|shopping)\b/i.test(head)
@@ -290,7 +290,7 @@ function offline(input: string): Entry {
       .replace(/^(?:counts?|tracks?) (?:the number of )?/i, "")
       .replace(/ (?:counter|tally)$/i,"")
       .replace(/ (?:widget|app ?let|app)$/i,"")
-      .replace(/^(?:remind me to |remember to |track |count )/i, "")
+      .replace(/^(?:remind me to |(?:set )?(?:a )?reminder to |remember to |track |count )/i, "")
       .replace(/\s+at\s+\d.*$/i, "")
       .trim()
       .slice(0, 60);
@@ -303,7 +303,9 @@ function offline(input: string): Entry {
 }
 export function offlinePreview(text:string){
   checkIdea(text);
-  return offline(text);
+  const plan = offline(text);
+  ensure(plan, noTemplate);
+  return plan;
 }
 export async function draft(prompt: unknown, model?: Model) {
   ensure(
@@ -313,6 +315,7 @@ export async function draft(prompt: unknown, model?: Model) {
   const text = prompt.trim();
   checkIdea(text);
   const plan = model ? await generate(model, text) : offline(text);
+  if (!plan) throw new Refusal(400, noTemplate, "no-template");
   return {
     ...plan,
     why: model
