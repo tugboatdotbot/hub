@@ -254,7 +254,10 @@ function sources() {
     attr(el("a", "button quiet", "Open settings", icon("arrow")), { href: "/settings" })));
 }
 
-const ideas = ["Did we feed the dog?", "Good time to open the windows?", "Remind me to water my plants at 6 pm"];
+const ideas = [
+  "Make a checklist with keys and wallet", "Count cups of tea", "Remind me to water my plants at 6 pm",
+  "Morning briefing", "Good time to open the windows?", "Did we feed the dog?",
+];
 function chatInstructions() {
   void run("Getting the recipe format…", async (current) => {
     const brief = await request("brief");
@@ -263,8 +266,8 @@ function chatInstructions() {
     box.value = brief;
     const status = attr(text("The instructions contain no household data or typed idea."), { role: "status" });
     const controls = dialog("Use an AI chat", [
-      text("Copy these instructions into a chat you trust. Add your idea there. Leave out personal information."),
-      box, status, text("Paste the JSON answer into Import to check it and see a preview.")
+      text("Copy the instructions into a chat you trust. Add your idea there without personal details."),
+      box, status, text("Paste the JSON answer into Import to review it. Recipes can only use Hub’s built-in tools and data sources.")
     ], null, "Done");
     controls.append(button("Copy instructions", async () => {
       try {
@@ -283,11 +286,12 @@ import { dictation, takeIdea } from "/shell/hub-voice.js";
 function compose(importing) {
   if (!importing) promptText = takeIdea() || promptText;
   const provider = providerName();
+  const templates = provider.startsWith("Offline");
   const chatgpt = provider.includes("ChatGPT via Codex");
   const cloud = provider.startsWith("Cloud");
   const form = el("form", "panel compose");
   const field = attr(el("textarea"), { required: "", rows: importing ? 7 : 4,
-    placeholder: importing ? "Paste a Meadow JSON bundle here" : "What would you like Hub to do?", "aria-describedby": "prompt-note" });
+    placeholder: importing ? "Paste a Meadow JSON bundle here" : templates ? "Remind me to stretch at 4 pm" : "What would you like Hub to do?", "aria-describedby": "prompt-note" });
   const input = label(importing ? "Recipe JSON" : "Describe your idea", field);
   const note = attr(text(importing ? "You’ll review the recipe and its permissions before installation." :
     chatgpt ? "Create with ChatGPT sends this idea and the recipe format through your signed-in Codex account. It uses your plan’s limits. Leave out private details."
@@ -296,9 +300,20 @@ function compose(importing) {
     { id: "prompt-note" });
   field.maxLength = importing ? 32768 : 1200;
   field.value = importing ? jsonText : promptText;
+  const exampleHeading = () => field.value ? "Preview an offline example" : "Try an idea";
+  const heading = el("h2", "", exampleHeading());
+  const help = attr(el("div", "callout",
+    attr(el("strong", "", "No matching offline template"), { id: "match-note" }),
+    attr(text("Try an example below. Choose “Edit request” in the preview to return to your idea."), { id: "match-help" }),
+    button("Edit idea", () => field.focus(), "back", "plain")),
+    { hidden: "", tabindex: -1, role: "group", "aria-labelledby": "match-note", "aria-describedby": "match-help" });
   field.oninput = () => {
     if (importing) jsonText = field.value;
-    else promptText = field.value;
+    else {
+      promptText = field.value;
+      help.hidden = true;
+      heading.textContent = exampleHeading();
+    }
     field.setCustomValidity("");
   };
   if (importing) {
@@ -324,7 +339,7 @@ function compose(importing) {
   }
   const submit = action(importing ? "Review import" : chatgpt ? "Create with ChatGPT" : "Create draft", () => {}, importing ? "import" : "spark");
   submit.type = "submit";
-  const offline = !importing && !provider.startsWith("Offline") && button("Use offline templates", () => {
+  const offline = !importing && !templates && button("Use offline templates", () => {
     form.requestSubmit(local);
   }, null, "plain");
   const local = attr(el("button"), { type: "submit", hidden: "" });
@@ -333,8 +348,7 @@ function compose(importing) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const value = field.value.trim();
-    const personalOnPhone = window.MEADOW_PHONE && data.provider?.includes("ChatGPT via Codex");
-    let params = e.submitter === local || personalOnPhone ? { prompt: value, offline: true }
+    let params = e.submitter === local || templates ? { prompt: value, offline: true }
       : chatgpt ? { prompt: value, via: "chatgpt" } : { prompt: value };
     if (!value) { field.setCustomValidity("Enter something to review."); field.reportValidity(); return; }
     if (importing) {
@@ -348,18 +362,32 @@ function compose(importing) {
         return;
       }
     }
+    review(params);
+  };
+  function review(params) {
     void run(importing ? "Checking this recipe…" : params.via === "chatgpt" ? "Creating with ChatGPT… This can take a minute." : "Making a draft…", async (current) => {
-      const result = await request(importing ? "import" : "draft", params);
+      let result;
+      try {
+        result = await request(importing ? "import" : "draft", params);
+      } catch (e) {
+        if (!current()) return;
+        if (e.code !== "no-template") throw e;
+        help.hidden = false;
+        help.focus();
+        return;
+      }
       if (!current()) return;
       if (result.library) data = received(result.library);
       draft = result;
       draftSource = route;
       location.hash = "draft";
     });
-  };
-  const examples = el("section", "examples", el("h2", "", "Try an idea"),
+  }
+  const examples = el("section", "examples", help, heading,
     ideas.map((idea) => {
       const b = button(idea, () => {
+        // Never overwrite a typed or dictated idea to try an example.
+        if (field.value) return review({ prompt: idea, offline: true });
         field.value = idea;
         field.oninput();
         field.focus();
@@ -370,9 +398,12 @@ function compose(importing) {
     }));
   examples.append(chatgpt ? link("Preview a ChatGPT example", "balcony", "next", "plain")
     : link("Preview a garden routine", "garden", "next", "plain"));
-  main.append(el("div", importing ? "narrow" : "creator", back("browse"),
+  main.append(el("div", importing ? "narrow" : "creator",
+    importing && promptText ? link("Back to your idea", "create", "back", "plain backlink") : back("browse"),
     el("div", "intro", el("h1", "", importing ? "Import a recipe" : createLabel()),
-      text(importing ? "Use a shared Meadow recipe or paste a JSON draft from your AI chat." : "Describe what would help at home. You can change it before installing.")),
+      text(importing ? "Use a shared Meadow recipe or paste a JSON draft from your AI chat."
+        : templates ? "Make checklists, daily counters and on-screen reminders offline. Briefings and window checks use readings available in your home."
+        : "Describe what would help at home. You can change it before installing.")),
     importing ? form : el("div", "compose-grid", form, examples)));
 }
 

@@ -140,6 +140,8 @@ input::file-selector-button { background: var(--soft); border: none; font: inher
 .prompt-note { font-size: var(--text-s); }
 .compose .actions { justify-content: flex-end; margin-top: var(--space-5); }
 .examples { margin-block: var(--space-4); }
+.examples .callout { margin-bottom: var(--space-5); scroll-margin-block: var(--space-4); }
+.examples .callout p { margin-block: var(--space-2); }
 .examples h2 { margin-bottom: var(--space-3); }
 .example { display: flex; width: 100%; gap: var(--space-3); justify-content: flex-start; text-align: left; border-color: transparent; border-bottom-color: var(--rule); border-radius: 0; background: transparent; padding-inline: var(--space-1); }
 .example .tile { width: 2.6rem; }

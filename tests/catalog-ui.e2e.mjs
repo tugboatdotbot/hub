@@ -280,6 +280,12 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await heading("Create from an idea");
   await fit("small phone creator");
   check("offline provider is identified", /locally/.test(await page.locator("#prompt-note").innerText()));
+  await prompt.fill("Count cups of tea");
+  await click("Create draft");
+  await page.waitForURL("**#draft");
+  check("a templates-only form always requests offline processing", calls.at(-1).params.offline === true);
+  await link("Edit request").click();
+  await heading("Create from an idea");
   let release;
   holdDraft = new Promise((resolve) => { release = resolve; });
   await page.locator("textarea").fill("Feed the dog");
@@ -330,9 +336,19 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await page.waitForURL("**#draft");
   check("personal creation explicitly targets the account", calls.at(-1).params.via === "chatgpt");
   await page.goto(t.brain.url + "catalog#create");
-  await page.locator("textarea").fill("Another offline checklist");
+  const ideaField = page.getByLabel("Describe your idea");
+  await ideaField.fill("Another offline checklist");
   await click("Use offline templates");
   await page.waitForURL("**#draft");
-  check("the offline button makes no personal request", calls.at(-1).params.offline && !calls.at(-1).params.via);
+  check("the offline button makes no personal request", calls.at(-1).params.offline && !calls.at(-1).params.via &&
+    calls.at(-1).params.prompt === "Another offline checklist");
+  await link("Edit request").click();
+  await click("Count cups of tea");
+  await page.waitForURL("**#draft");
+  const example = calls.at(-1).params;
+  check("examples use only the example text offline, even with a personal connection",
+    example.prompt === "Count cups of tea" && example.offline && !example.via);
+  await link("Edit request").click();
+  check("an example preserves the typed idea", await ideaField.inputValue() === "Another offline checklist");
   check("no page errors", !errors.length, errors.join(" "));
 });
