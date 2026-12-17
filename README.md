@@ -88,6 +88,8 @@ Try [hands-free conversation](docs/guide/README.md#voice) or [make a widget](doc
 
 ## Find your way around
 
+Follow our [public collaboration channel](https://github.com/tugboatdotbot/hub/tree/context) to see how people and AI assistants reproduce bugs, compare test results and discuss changes. People make the decisions.
+
 | To work on | Start here |
 | --- | --- |
 | Household data and services | [Core](src/core/) and [architecture](docs/ARCHITECTURE.md) |
