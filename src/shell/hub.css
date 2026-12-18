@@ -154,8 +154,15 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 .widget-start button { flex:auto }
 .widget-start a { display:inline-flex; align-items:center; padding:8px 10px; text-decoration:underline }
 .widget-start p { margin:10px 0 }
-#widget-editor { display:grid; gap:12px; min-width:0 }
-#widget-editor label { display:grid; gap:5px; min-width:0 }
+#widget-editor,#widget-revision { display:grid; gap:12px; min-width:0 }
+#widget-editor label,#widget-revision label { display:grid; gap:5px; min-width:0 }
+#widget-editor [aria-pressed] { padding-inline:10px }
+#widget-editor [aria-pressed=true] { background:var(--action); color:var(--on-action) }
+#widget-revision { margin-top:14px; gap:6px; grid-template-columns:minmax(0,1fr) }
+#widget-revision textarea { width:100%; background:var(--paper-raised) }
+#widget-revision small,#widget-draft #widget-revision .bar { margin:0 }
+#widget-revision [role=alert] { color:var(--ink); font-weight:600 }
+#widget-draft:has(#widget-revision)~#ask:has(input[readonly]) { display:none }
 #widget-create:not([hidden]) ~ * { display:none }
 #widget-create { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-top:0 }
 #widget-create p,#widget-create small { margin:0 }
@@ -166,7 +173,7 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
   #widget-create { padding:12px; gap:8px }
   #widget-create .bar button { flex:auto; padding-inline:8px; font-size:.92rem }
 }
-#widget-create textarea, #widget-editor textarea { color:var(--ink); font:inherit; min-width:0; padding:10px 14px; border:1px solid var(--edge); border-radius:14px; resize:vertical }
+#widget-create textarea, #widget-editor textarea, #widget-revision textarea { color:var(--ink); font:inherit; min-width:0; padding:10px 14px; border:1px solid var(--edge); border-radius:14px; resize:vertical }
 #widget-editor .bar { margin:0 }
 #widget-draft:has(#widget-editor)>:not(#widget-editor),#widget-draft:has(#widget-editor)~* { display:none }
 #widget-draft:not([hidden])~#voice { display:none }

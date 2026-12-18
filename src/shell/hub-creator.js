@@ -104,12 +104,13 @@ export function widgetCreator({api,act,wall,builder,interpreter,busy,refresh,rep
       if(signal?.aborted||document.hidden)stop();
       ({id}=await send("draftWidget",{text,token,cancelId}));
       // Never replay generation. Each poll reads only this screen's job.
-      for(let n=0;n<100;n++){
+      const deadline=performance.now()+98000;
+      while(performance.now()<deadline){
         if(control.signal.aborted)break;
-        const result=await send("widgetResult",{id});
+        const result=await send("widgetResult",{id,wait:true});
         if(control.signal.aborted||document.hidden||wall.current()!=="request")break;
         if(!result.pending){id=null;return result;}
-        await waitForResult(control.signal,n<3?300:1000);
+        await waitForResult(control.signal,100);
       }
       throw Error("Stopped.");
     }catch(e){
