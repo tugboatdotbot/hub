@@ -25,6 +25,11 @@ if(navigator.userAgent.includes("TugboatHubScreen/3")&&/^hub-[0-9a-f]{32}\.inval
       for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
       body=btoa(binary);
     }
+    // The native port drops messages over this limit before it can read
+    // their ID. Reject immediately instead of tying up a pending request.
+    const message=JSON.stringify({path,id,body});
+    if(message.length>800000)return new Response(JSON.stringify({ok:false,error:"Please shorten that request."}),
+      {status:413,headers:{"Content-Type":"application/json"}});
     return new Promise((ok,fail)=>{
       const aborted=()=>{waiting.delete(id);fail(cancel.reason);};
       cancel.throwIfAborted();
@@ -39,7 +44,7 @@ if(navigator.userAgent.includes("TugboatHubScreen/3")&&/^hub-[0-9a-f]{32}\.inval
           if(msg.version)headers["X-Hub-Build"]=msg.version;
           ok(new Response(Uint8Array.from(atob(msg.body),c=>c.charCodeAt(0)),{status:msg.code,headers}));
         });
-        port.postMessage(JSON.stringify({path,id,body}));
+        port.postMessage(message);
       });
     });
   };

@@ -463,7 +463,7 @@ public final class HubActivity extends Activity {
         layer.addView(toolbar,position);
         screen.setBackgroundColor(PAPER);
         WebSettings config=screen.getSettings();
-        config.setUserAgentString(config.getUserAgentString()+" TugboatHubScreen/3 HubPainting/1 HubVoice/1 HubConversation/2 HubWidget/1 HubStop/1");
+        config.setUserAgentString(config.getUserAgentString()+" TugboatHubScreen/3 HubPainting/1 HubVoice/1 HubConversation/2 HubWidget/1 HubStop/1 HubReport/1");
         config.setMediaPlaybackRequiresUserGesture(false);
         final HomeLink transport=link;
         config.setJavaScriptEnabled(true);config.setDomStorageEnabled(true);
@@ -487,6 +487,7 @@ public final class HubActivity extends Activity {
             }
             @Override public void onPageStarted(WebView v,String url,Bitmap icon){
                 if(v!=browser)return;
+                detachReport();
                 pageReady=false;homeReady=false;resumeListening=false;
                 stopMic();readUntil=0;startAfterPermission=false;resumeTrial=false;waitingPermission=false;ScreenOffTrial.end();
                 if(speaker!=null)speaker.stop();
@@ -500,6 +501,8 @@ public final class HubActivity extends Activity {
                 v.setAlpha(1f);
                 status.setVisibility(View.GONE);
                 attachReplies(v);
+                if(report==null&&(url.equals(base+"/hub")||url.equals(base+"/hub#jobs")))
+                    report=new ReportTools(HubActivity.this,v,base,transport,tabletHome());
                 CookieManager.getInstance().flush();
                 status.setText(tabletHome()?"On this tablet":"Connected · Encrypted Wi-Fi");
                 pageReady=true;resumeListening=remembered();restoreListening();
@@ -597,8 +600,8 @@ public final class HubActivity extends Activity {
         popup.getMenu().add(demoMode()?"Offline demo · Sample family":tabletHome()?"Home on this tablet":"Connected home · "+HomeLink.shortId(link.pin)).setEnabled(false);
         popup.getMenu().add("More & settings").setEnabled(pageReady&&!disconnected)
             .setOnMenuItemClickListener(v->{more(false);return true;});
-        popup.getMenu().add("Check voice").setOnMenuItemClickListener(v->{checkVoice();return true;});
-        boolean stop=wake||remembered();
+        popup.getMenu().add("Check voice").setEnabled(!reportOpen()).setOnMenuItemClickListener(v->{checkVoice();return true;});
+        boolean stop=wake||remembered()||reportWake;
         popup.getMenu().add(stop?"Stop listening":"Listen for Hey Tugboat").setOnMenuItemClickListener(v->{
             if(stop)endListening();else beginSpeech(true);
             return true;
@@ -614,7 +617,8 @@ public final class HubActivity extends Activity {
             else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             return true;
         });
-        if(!tabletHome())popup.getMenu().add(ScreenOffTrial.armed()?"Stop screen-off trial":"Screen-off trial (15 min)").setOnMenuItemClickListener(v->{offerTrial();return true;});
+        if(!tabletHome())popup.getMenu().add(ScreenOffTrial.armed()?"Stop screen-off trial":"Screen-off trial (15 min)")
+            .setEnabled(!reportOpen()||ScreenOffTrial.armed()).setOnMenuItemClickListener(v->{offerTrial();return true;});
         String alerts=!TimerAlerts.enabled(this)?"Off":TimerAlerts.exact(this)?"On":"May be delayed";
         popup.getMenu().add("Timer alerts · "+alerts).setOnMenuItemClickListener(v->{
             if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -663,6 +667,32 @@ public final class HubActivity extends Activity {
                 WebStorage.getInstance().deleteAllData();
                 CookieManager.getInstance().removeAllCookies(ok->{CookieManager.getInstance().flush();connect("");});
             }).show();
+    }
+    private ReportTools report;
+    private boolean reportWake,reportFollow;
+    private boolean reportOpen(){return report!=null&&report.open();}
+    boolean reportReady(ReportTools tools){
+        return tools==report&&pageReady&&voicePage()&&browser.getUrl().startsWith(base+"/hub")&&
+            !ScreenOffTrial.armed()&&diagnostics==null&&!getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+    void beginReport(){
+        // Pause this foreground session without changing the saved choice.
+        reportWake=wake;
+        reportFollow=allowFollow;
+        resumeListening=remembered();
+        cancelMic();
+        if(speaker!=null)speaker.stop();
+    }
+    void endReport(){
+        resumeListening=remembered()||reportWake;
+        restoreListening();
+    }
+    void reportRecording(boolean active){
+        if(speak!=null&&!usingMic)speak.setText(active?"Stop":"Speak");
+    }
+    private void detachReport(){
+        if(report!=null)report.close();
+        report=null;reportWake=false;
     }
     private VoiceCapture recorder;
     private boolean wake, usingMic, waitingPermission, startAfterPermission;
@@ -753,16 +783,17 @@ public final class HubActivity extends Activity {
         return !demoMode()&&link!=null&&link.pin.equals(prefs.getString("handsFreeHome",""));
     }
     private void forgetListening(){
-        resumeListening=false;
+        resumeListening=false;reportWake=false;
         if(demoMode())return;
         prefs.edit().remove("handsFreeHome").remove("handsFreeFollow").apply();
     }
     private void endListening(){
-        if(wake||remembered())forgetListening();
+        if(wake||remembered()||reportWake)forgetListening();
+        if(report!=null)report.cancel();
         cancelMic();
     }
     private boolean canRestore(){
-        return resumeListening&&pageReady&&homeReady&&remembered()&&voicePage()&&
+        return resumeListening&&pageReady&&homeReady&&(remembered()||reportWake)&&voicePage()&&!reportOpen()&&
             (base+"/hub").equals(browser.getUrl())&&hasWindowFocus()&&
             !getSystemService(KeyguardManager.class).isKeyguardLocked()&&
             !usingMic&&!waitingPermission&&!startAfterPermission&&!resumeTrial&&diagnostics==null&&
@@ -780,7 +811,10 @@ public final class HubActivity extends Activity {
             if(ticket!=turn||!"true".equals(ok)||!canRestore())return;
             speechPage=browser.getUrl();speechDocument=document;
             WakeDetector.warm(this);
-            requestMic(true,prefs.getBoolean("handsFreeFollow",false),true);
+            boolean saved=remembered();
+            boolean follow=reportWake?reportFollow:prefs.getBoolean("handsFreeFollow",false);
+            reportWake=false;
+            requestMic(true,follow,saved);
         });
     }
     @Override public void onWindowFocusChanged(boolean focused){
@@ -800,6 +834,11 @@ public final class HubActivity extends Activity {
         stopMic();
     }
     private void beginSpeech(boolean handsFree){
+        if(reportOpen()){
+            if(report.busy())report.cancel();
+            else notice("Use Dictate in your report.");
+            return;
+        }
         if(ScreenOffTrial.armed()){notice("Stop the screen-off trial in Menu first.");return;}
         if(usingMic||waitingForScreen){endListening();return;}
         if(!voicePage() || (handsFree&&!browser.getUrl().startsWith(base+"/hub"))){
@@ -878,7 +917,7 @@ public final class HubActivity extends Activity {
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},MIC);
             return;
         }
-        if(!samePage())return;
+        if(!samePage()||reportOpen())return;
         if(handsFree){
             resumeListening=false;
             if(remember&&!demoMode())prefs.edit().putString("handsFreeHome",link.pin).putBoolean("handsFreeFollow",follow).apply();
@@ -1050,6 +1089,7 @@ public final class HubActivity extends Activity {
         browser.evaluateJavascript(code,null);
     }
     private void discardBrowser(){
+        detachReport();
         pageReady=false;homeReady=false;resumeListening=false;
         stopMic();ScreenOffTrial.end();resumeTrial=false;recognized=null;waitingPermission=false;startAfterPermission=false;
         if(replies!=null){replies.close();replies=null;}
@@ -1070,6 +1110,7 @@ public final class HubActivity extends Activity {
     @Override public void onBackPressed(){navigateBack();}
     private void navigateBack(){
         if(browser==null){super.onBackPressed();return;}
+        if(reportOpen())report.cancel();
         // Back cancels push-to-talk. Navigating while listening for the wake
         // word must not act like Stop and forget the household's choice.
         if(usingMic&&!wake){endListening();return;}
@@ -1089,6 +1130,8 @@ public final class HubActivity extends Activity {
     }
     @Override protected void onPause(){
         if(direct!=null)direct.pause();
+        reportWake=false;
+        if(report!=null)report.cancel();
         cancelMic();
         if(speaker!=null)speaker.stop();
         if(diagnostics!=null)stopCheck();

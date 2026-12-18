@@ -94,14 +94,22 @@ final class TabletHome {
     }
     // Serialize a single line per message. Never retry a write on lost output.
     private synchronized HomeLink.Result call(byte[] body)throws Exception{
-        if(closed||body.length>65536)throw new IOException();
-        JSONObject request=new JSONObject(new String(body,StandardCharsets.UTF_8));
+        if(closed)throw new IOException();
+        if(body.length>352*1024)return tooLarge();
+        String lineIn=new String(body,StandardCharsets.UTF_8);
+        JSONObject request=new JSONObject(lineIn);
+        if(body.length>65536){
+            if(!"feedbackReport".equals(request.optString("action"))||lineIn.indexOf('\n')>=0||lineIn.indexOf('\r')>=0)
+                return tooLarge();
+            // Keep the compact browser JSON. Re-escaping JPEG slashes can
+            // push a valid report past the engine's byte limit.
+        }else lineIn=request.toString();
         if(child==null||!child.isAlive())start();
         Process current=child;
         ScheduledFuture<?> timer=watchdog.schedule(current::destroyForcibly,8,TimeUnit.SECONDS);
         try{
             OutputStream pipe=current.getOutputStream();
-            pipe.write((request.toString()+"\n").getBytes(StandardCharsets.UTF_8));
+            pipe.write((lineIn+"\n").getBytes(StandardCharsets.UTF_8));
             pipe.flush();
             String line=replies.readLine();
             if(line==null)throw new EOFException();
@@ -124,6 +132,9 @@ final class TabletHome {
         result.code=status;result.type="application/json";
         result.data=data.toString().getBytes(StandardCharsets.UTF_8);
         return result;
+    }
+    private static HomeLink.Result tooLarge()throws Exception{
+        return json(413,new JSONObject().put("ok",false).put("error","Please shorten that request."));
     }
     HomeLink.Result request(String path,byte[] body)throws Exception{
         prepare();
