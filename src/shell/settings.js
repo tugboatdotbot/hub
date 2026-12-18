@@ -65,6 +65,9 @@ function binRow(b = { bin: "", weekday: 1, time: "07:00" }) {
   const day = document.createElement("select");
   DAYS.forEach((d, i) => day.append(new Option(d, String(i), false, i === b.weekday)));
   const time = Object.assign(document.createElement("input"), { type: "time", value: b.time });
+  name.setAttribute("aria-label","Collection name");
+  day.setAttribute("aria-label","Collection day");
+  time.setAttribute("aria-label","Collection time");
   const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
   remove.addEventListener("click", () => row.remove());
   row.append(name, day, time, remove);
@@ -89,8 +92,64 @@ function pictureNow(quality, screen) {
   return `Now: ${LEVEL_NAMES[screen.level] ?? screen.level}${screen.why ? `, because ${screen.why}` : ""}.`;
 }
 
+// Only fields saved together participate in the Save notice. In particular,
+// never capture a PIN, an invitation or a calendar URL in this snapshot.
+let savedFields, screen, saving = false;
+function fields() {
+  const controls = document.querySelectorAll("#town,#lat,#lon,#people input,#people select,#quiet-start,#quiet-end,#bins input,#bins select,#quality,#night");
+  const theme = window.meadowTheme?.value() ?? window.meadowSettingsTheme;
+  return JSON.stringify([Array.from(controls,c => c.value), theme?.colors ?? null, theme?.fonts ?? null]);
+}
+function unsaved() {
+  return savedFields !== undefined && savedFields !== fields();
+}
+function changed() {
+  $("people-count").textContent = String(peopleNow().length);
+  $("picture-value").textContent = LEVEL_NAMES[$("quality").value] ?? "Auto";
+  $("quality-now").textContent = pictureNow($("quality").value, screen);
+  if (saving || savedFields === undefined) return;
+  const msg = $("msg");
+  if (!unsaved() && msg.textContent !== "Unsaved changes") return;
+  msg.className = "";
+  msg.textContent = unsaved() ? "Unsaved changes" : "";
+}
+const edits = "#people,#bins,#quiet-start,#quiet-end,#quality,#night,#town,#lat,#lon,#theme";
+$("preferences").addEventListener("input", event => {
+  if (event.target.closest(edits)) changed();
+});
+for (const id of ["people","bins"]) {
+  new MutationObserver(changed).observe($(id), { childList:true });
+}
+$("theme").addEventListener("themechange", changed);
+// A link out of this document must leave a draft, including an unfinished
+// calendar, in its original tab. Section links never leave the form.
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[href^="/hub"],a[href="/"],a[href="/catalog"]');
+  if (!link) return;
+  const keep = saving || unsaved() || $("cal-name")?.value || $("cal-link")?.value;
+  link.target = keep ? "_blank" : "_self";
+  link.rel = "noopener";
+  if (keep) $("msg").textContent = "Draft kept here. Link opens in a new tab.";
+});
+
+const sections = [...document.querySelectorAll(".jump a")];
+function markSection() {
+  const visible = sections.filter(a => !a.hidden);
+  const last = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const active = last ? visible.at(-1) : visible.filter(a => $(a.hash.slice(1)).getBoundingClientRect().top <= 60).at(-1) ?? visible[0];
+  for (const a of sections) {
+    if (a === active) a.setAttribute("aria-current", "location");
+    else a.removeAttribute("aria-current");
+  }
+}
+for (const a of sections) $(a.hash.slice(1)).tabIndex = -1;
+window.addEventListener("scroll", markSection, { passive:true });
+window.addEventListener("resize", markSection);
+
 function show(s) {
+  savedFields = undefined;
   const st = s.settings;
+  screen = s.screen;
   $("town").value = st.town.name;
   $("lat").value = st.town.lat;
   $("lon").value = st.town.lon;
@@ -99,7 +158,6 @@ function show(s) {
   $("quiet-start").value = st.quietHours.start;
   $("quiet-end").value = st.quietHours.end;
   $("quality").value = st.quality;
-  $("quality-now").textContent = pictureNow(st.quality, s.screen);
   $("night").value = st.nightLook ?? "dusk";
   // Colors and type (src/shell/settings-theme.js, a module that may load after this): it keeps the theme until chosen.
   window.meadowSettingsTheme = st.theme ?? null;
@@ -108,12 +166,11 @@ function show(s) {
   shownTown = townNow();
   sayTown();
   const status = $("status");
-  const bits = [];
-  if (st.town.sample) bits.push("The town is a sample (Washington, DC). Find yours below.");
-  if (s.weatherError) bits.push(`Weather: ${s.weatherError}`);
-  else if (s.signals && s.signals["weather.hours"]) bits.push("Weather is arriving from the National Weather Service.");
-  status.textContent = bits.join(" ") || "Everything is working.";
+  status.textContent = s.weatherError ? "Weather · " + s.weatherError : "";
   status.classList.toggle("bad", Boolean(s.weatherError));
+  savedFields = fields();
+  $("save").disabled = false;
+  markSection();
 }
 
 // Town search: by name ("springfield, il") or ZIP code, from the table on the box itself.
@@ -139,7 +196,7 @@ async function search() {
       $("found").replaceChildren();
       $("find").value = "";
       sayTown();
-      $("msg").className = "";
+      changed();
       $("msg").textContent = "Press Save to use this town.";
     });
     return b;
@@ -157,6 +214,8 @@ $("add-bin").addEventListener("click", () => {
 
 $("save").addEventListener("click", async () => {
   const msg = $("msg");
+  const submitted = fields(), submittedTown = townNow();
+  saving = $("save").disabled = true;
   msg.className = "";
   msg.textContent = "Saving…";
   try {
@@ -173,9 +232,10 @@ $("save").addEventListener("click", async () => {
       ...(window.meadowTheme ? { theme: window.meadowTheme.value() } : {}),
     });
     if (change.town) sampleTown = false;
-    shownTown = townNow();
+    shownTown = submittedTown;
     sayTown();
-    loadState();
+    savedFields = submitted;
+    loadState({ submitted });
     // Say what changed on the wall: on a phone, this is the only sign anything happened.
     const changes = out?.changes ?? [];
     const head = changes[0] === "Nothing changed." ? "Saved. Nothing changed on the wall." : "Saved. On the wall now:";
@@ -185,6 +245,9 @@ $("save").addEventListener("click", async () => {
   } catch (e) {
     msg.className = "bad";
     msg.textContent = e.message;
+  } finally {
+    saving = $("save").disabled = false;
+    if (savedFields === submitted && unsaved()) changed();
   }
 });
 
@@ -200,14 +263,14 @@ function showMore(m) {
   more = m;
   const people = m.people ?? [];
   // Whose phone this is (a phone only).
-  $("whose-section").hidden = !PHONE;
+  $("whose-section").hidden = $("whose-link").hidden = !PHONE;
   $("back-home").hidden = !PHONE;
   if (PHONE) {
     const chip = (label, person) => {
       const b = Object.assign(document.createElement("button"), { type: "button", textContent: label });
       b.classList.toggle("on", (m.me?.person ?? null) === person && m.me?.asked !== false);
       b.addEventListener("click", async () => {
-        try { await grownUp("phone.whose", { person }); say("whose-msg", person ? `This is ${label}'s phone now.` : "This phone is shared now."); loadState(); } catch (e) { say("whose-msg", e.message, true); }
+        try { await grownUp("phone.whose", { person }); say("whose-msg", person ? `This is ${label}'s phone now.` : "This phone is shared now."); loadState({ accessOnly:true }); } catch (e) { say("whose-msg", e.message, true); }
       });
       return b;
     };
@@ -215,6 +278,7 @@ function showMore(m) {
   }
   // The PIN. Only whether one exists is ever known here, never the digits.
   const pin = Boolean(m.lock?.pin);
+  $("pin-value").textContent = pin ? "On" : "Off";
   if (hostSettings()) {
     $("pin-now").textContent = pin
       ? "PIN on. Changing or removing it here always requires your current PIN."
@@ -362,13 +426,17 @@ function unreachable() {
   $("status").classList.add("bad");
 }
 /** Read the wall's settings once (again after a save, so the status line is current). */
-function loadState({ accessOnly = false } = {}) {
+function loadState({ accessOnly = false, submitted } = {}) {
+  const fill = s => {
+    if (submitted !== undefined && (savedFields !== submitted || fields() !== submitted)) return;
+    show(s);
+  };
   if (PHONE) {
-    if (!accessOnly) fetch("/api/state").then((r) => (r.ok ? r.json() : Promise.reject())).then(show).catch(unreachable);
+    if (!accessOnly) fetch("/api/state").then((r) => (r.ok ? r.json() : Promise.reject())).then(fill).catch(unreachable);
     fetch("/api/phone/state").then((r) => (r.ok ? r.json() : Promise.reject())).then((s) => { showMore({ me: s.me, lock: s.lock, backup: s.backup, version: s.version, phone: null, people: s.settings.people }); loadPhones(); }).catch(() => {});
   } else {
     const es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
-    es.onmessage = (e) => { const s = JSON.parse(e.data); if (!accessOnly) show(s); showMore({ lock: s.lock, backup: s.backup, version: s.version, phone: s.phone, people: s.settings.people }); loadPhones(); es.close(); };
+    es.onmessage = (e) => { const s = JSON.parse(e.data); if (!accessOnly) fill(s); showMore({ lock: s.lock, backup: s.backup, version: s.version, phone: s.phone, people: s.settings.people }); loadPhones(); es.close(); };
     es.onerror = () => { es.close(); unreachable(); };
   }
 }

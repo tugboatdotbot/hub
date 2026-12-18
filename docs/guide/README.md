@@ -15,6 +15,15 @@ Use a recent Node.js 24 or 26 LTS release. Run the command from the project fold
 
 Stop with **Ctrl+C** before switching modes. If a port is busy, set `HUB_HOME_PORT` to the first of four free consecutive ports. Windows users can append `--open` to open the browser.
 
+## Menus and settings
+
+Open **More** at the top right of Hub or choose **Today → More & settings**. In a browser, use the button inside the painting. The browser’s own three dots control the browser. On Android, **Tablet Menu** holds device controls such as listening, sleep and timer alerts. Older tablets open the same Hub panel from **Menu → More & settings**.
+
+- **Home settings** on the computer groups people, town, calendars, quiet hours, collection days, appearance and access. Use **Save** for household and appearance changes. Calendars and PIN changes have their own confirmation steps.
+- **Appearance** goes straight to the painting, colors and type. Check the day and night preview before saving. **Moving painting** under **This screen** applies to just that display when motion is available.
+- **Voice** shows the available reply voices and speech options. On the home computer, choose **Access** to review what other screens can do.
+- Use the back arrow or **Escape** to return to the activity you left. **×** returns to the painting. When a link opens in a separate tab to keep a draft, switch back to the original tab to finish it.
+
 ## A saved home
 
 Choose **More → Set up home → Privacy** to set a PIN. It protects setup and approvals. Anyone passing the wall can still see what is on screen.

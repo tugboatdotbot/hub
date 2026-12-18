@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-layout="phone">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,25 +13,33 @@
   <style>
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    body { margin: 0; background: #f7f5ee; color: #263b30; font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
-    main { max-width: 760px; margin: 0 auto; padding: 40px 28px 80px; }
-    h1 { font: 400 44px/1.1 Georgia, serif; letter-spacing: -.03em; margin: 0 0 6px; }
-    h2 { font: 400 26px/1.2 Georgia, serif; margin: 38px 0 6px; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--font-body); overflow-wrap: anywhere; }
+    main { max-width: 1080px; margin: 0 auto; padding: 18px 32px 0; }
+    h1,h2 { color:var(--ink-strong); font: 400 clamp(34px,4vw,48px)/1.12 var(--font-heading); letter-spacing: -.025em; margin: 20px 0 8px; }
+    h2 { font-size: 29px; margin: 36px 0 8px; padding-top:24px; border-top:1px solid var(--rule); }
+    #town-title { margin-top:0; border:0; padding-top:0 }
+    :focus-visible { outline:3px solid var(--focus); outline-offset:3px }
+    :is(button,summary,select,input:not([type=checkbox],[type=radio],[type=color])) { min-height:44px; touch-action:manipulation }
+    input, select, button { min-width:0; max-width:100% }
+    summary { padding-block:10px }
+    html { scroll-padding-block:12px 100px }
     p.lead { color: #56665b; margin: 0 0 10px; }
-    .hint { color: #6b776e; font-size: 15px; margin: 4px 0 12px; }
+    .hint { color: var(--ink-quiet); font-size: 16px; margin: 4px 0 12px; }
     label { display: block; font-weight: 600; margin: 14px 0 4px; }
     input, select { font: inherit; padding: 9px 12px; border: 1px solid #c9cbbd; border-radius: 8px; background: #fffdf7; color: inherit; }
     input[type=text] { width: 100%; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
     .bin { display: grid; grid-template-columns: 2fr 1.4fr 1fr auto; gap: 10px; align-items: center; margin: 8px 0; }
     button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 1px solid #c9cbbd; background: transparent; color: inherit; cursor: pointer; }
     button.primary { background: #2d503c; color: #fffdf1; border-color: transparent; padding: 12px 26px; }
-    .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 18px 0; background: #f7f5ee; border-top: 1px solid #dcdccf; margin-top: 36px; }
-    #msg { color: #2d503c; flex: 1 1 260px; }
+    .bar { position:sticky; bottom:0; z-index:2; display:flex; gap:14px; align-items:center; padding:12px 0 max(12px,env(safe-area-inset-bottom)); background:var(--paper); border-top:1px solid var(--edge); margin:32px 0 0 calc(15rem + clamp(24px,5vw,66px)); }
+    #msg { color:var(--action); flex:1; min-width:0; font-size:16px; max-height:24dvh; overflow:auto }
+    #save { flex:none }
+    #save:disabled { opacity:.65; cursor:wait }
     #msg ul { margin: 6px 0 0; padding-left: 1.2em; max-height: 40vh; overflow: auto; }
     #msg li { margin: 2px 0; }
     #msg.bad { color: #9a3a10; }
-    .status { padding: 12px 16px; border-left: 3px solid #6c834a; background: #e9ecdf; margin: 18px 0 0; }
+    .status { padding:12px 16px; border-left:3px solid #6c834a; background:#e9ecdf; margin:12px 0; }
     .status.bad { border-color: #b4572a; background: #f6e4d9; }
     input[type=search] { width: 100%; }
     #found { display: grid; gap: 6px; margin: 8px 0 0; }
@@ -101,35 +109,82 @@
     .tp .action, .tp .soft { padding: 8px 14px; border-radius: 9px; font: 600 15px/1.2 var(--font-body); }
     .tp .action { background: var(--action); color: var(--on-action); }
     .tp .soft { background: var(--soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
-    @media (max-width: 560px) {
+    .mast { display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; border-bottom:1px solid var(--rule); padding-bottom:8px }
+    .mast a,.bar a,.jump a { display:flex; align-items:center; min-height:44px; color:var(--action); text-decoration:none; font-weight:600 }
+    .mast a:first-child { margin-right:auto; font:400 1.65rem var(--font-heading) }
+    .mast a:hover,.jump a:hover,.bar a:hover { text-decoration:underline; text-underline-offset:4px }
+    .settings-body { display:grid; grid-template-columns:15rem minmax(0,1fr); gap:clamp(24px,5vw,66px); align-items:start; margin-top:28px }
+    .jump { display:grid; gap:2px; position:sticky; top:12px; max-height:calc(100dvh - 24px); overflow:auto; padding:4px; scrollbar-width:thin }
+    .jump strong { color:var(--ink-quiet); font-size:14px; margin:16px 12px 4px }
+    .jump strong:first-child { margin-top:0 }
+    .jump a { justify-content:space-between; gap:6px; padding:8px 12px; border-radius:12px; line-height:1.25 }
+    .jump a[aria-current] { background:var(--soft); box-shadow:inset 3px 0 var(--action) }
+    .jump small { font-size:14px; font-weight:400; color:var(--ink-quiet); text-align:right }
+    .bar a[href="#sections"] { display:none }
+    #preferences { min-width:0 }
+    #status:empty { display:none }
+    .save-help { font-size:15px; color:var(--ink-quiet); margin:0 0 14px }
+    #theme-current { margin:12px 0; color:var(--action); font-weight:600 }
+    .theme-links { display:flex; flex-wrap:wrap; gap:8px }
+    .theme-links a { display:flex; align-items:center; padding:8px 12px; min-height:44px; color:var(--action); background:var(--soft); border-radius:10px; text-underline-offset:4px }
+    #theme .tile.on .name::after { content:"✓" / ""; margin-left:6px; color:var(--action) }
+    @media (max-width: 930px) {
+      main { max-width:790px; padding:12px 20px 0 }
+      .settings-body { display:block; margin-top:12px }
+      .jump { position:static; max-height:none; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:4px 3px 18px }
+      .jump strong { grid-column:1/-1; margin:8px 0 0 }
+      .jump a { background:var(--soft); font-size:16px; flex-wrap:wrap; gap:2px 6px }
+      .jump a[aria-current] { background:var(--paper-raised) }
+      .bar { margin-left:0 }
+      .bar a[href="#sections"] { display:flex; flex:none }
+      .bar a[href="/hub#more"] { display:none }
+    }
+    @media (max-width: 620px) {
       .person { grid-template-columns: 28px 1fr 1fr; }
       .person .kind { grid-column: 2; }
-      main { padding: 24px 16px 80px; }
-      h1 { font-size: 36px; }
+      main { padding:10px 16px 0 }
+      .mast { gap:2px 14px; font-size:16px }
+      .mast a:first-child { flex:1 0 100% }
+      .jump { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .jump a { padding:8px 10px }
+      .bar { gap:10px }
+      #msg { font-size:14px }
+      #save { padding:10px 16px }
       .bin { grid-template-columns: 1fr 1fr; }
       #theme .previews { grid-template-columns: 1fr; }
     }
-    .jump { display:flex; gap:6px; flex-wrap:wrap; margin-top:16px }
-    .jump a { color:var(--action); background:var(--soft); border-radius:24px; text-decoration:none; padding:12px 15px; font-size:16px; font-weight:600 }
-    .jump a:hover { text-decoration:underline }
-    h2, section { scroll-margin-top:16px }
+    @media(max-width:370px) { .grid { grid-template-columns:1fr } }
   </style>
 </head>
 <body data-settings>
 <main>
-  <a class="back" id="back-home" href="/" hidden>‹ Home</a>
-  <h1>Tugboat Hub settings</h1>
-  <p><a href="/hub" style="display:inline-block;padding:10px 0;font-weight:600;color:var(--action)">‹ Hub</a>　<a href="/catalog" id="catalog-link" style="display:inline-block;padding:10px 0;font-weight:600;color:var(--action)">Applet catalog ›</a></p>
-  <p class="lead">Choose what appears in your home. Use Save at the bottom to apply your changes.</p>
-  <div class="status" id="status"></div>
-
-  <nav class="jump" aria-label="Settings sections">
-    <a href="#town-title">Town</a><a href="#people-title">People</a><a href="#calendars">Calendar</a>
-    <a href="#picture-title">Picture</a><a href="#theme-title">Colors</a>
-    <a href="#pin-title">PIN</a><a href="#connect-title">Screens</a>
+  <nav class="mast" aria-label="Hub">
+    <a href="/hub">Tugboat Hub</a>
+    <a id="back-home" href="/" hidden>Phone home</a>
+    <a href="/hub#more">More</a>
+    <a href="/hub#voice">Voice</a>
+    <a href="/catalog" id="catalog-link">Applet catalog</a>
   </nav>
+  <h1>Home settings</h1>
+  <p class="lead">Use Save for household and appearance changes. Calendars and access have their own controls.</p>
+  <div class="settings-body">
+  <nav class="jump" aria-label="Settings sections" id="sections" tabindex="-1">
+    <strong>Household</strong>
+    <a href="#town-title">Town</a><a href="#people-title">People <small id="people-count"></small></a>
+    <a href="#calendars">Calendars</a><a href="#quiet-title">Quiet hours</a>
+    <a href="#bins-title">Collection days</a>
+    <strong>Appearance</strong>
+    <a href="#picture-title">Painting <small id="picture-value"></small></a>
+    <a href="#theme-title">Colors &amp; type</a>
+    <strong>Access &amp; devices</strong>
+    <a id="whose-link" href="#whose-section" hidden>This phone</a>
+    <a href="#pin-title">PIN <small id="pin-value"></small></a><a href="#connect-title">Screens</a>
+    <a href="#about-title">About &amp; backup</a>
+  </nav>
+  <div id="preferences">
   <h2 id="town-title">Town</h2>
-  <p class="hint">Used for the sun's position, sunset and the weather. US towns for now: the weather comes from the US National Weather Service.</p>
+  <div class="status" id="status" role="status"></div>
+  <p class="hint">Your town sets daylight and sunset in the painting. US forecasts come from the National Weather Service.</p>
   <label for="find">Find your town or ZIP code</label>
   <input type="search" id="find" placeholder="Springfield, IL or 62701" autocomplete="off" enterkeyhint="search">
   <div id="found" role="listbox"></div>
@@ -145,26 +200,27 @@
   </details>
 
   <h2 id="people-title">People</h2>
-  <p class="hint">Who lives here, up to 8. Each has a color. Once a PIN is set, a child's phone can't do the grown-up things.</p>
+  <p class="hint">Add up to eight people and choose their colors. Set a PIN to restrict what children can change.</p>
   <div id="people"></div>
   <button type="button" id="add-person">Add a person</button>
 
   <section id="calendars"></section>
 
-  <h2>Quiet hours</h2>
+  <h2 id="quiet-title">Quiet hours</h2>
   <p class="hint">The painting slows down. Morning updates wait during quiet hours. Timers still work.</p>
   <div class="grid">
     <div><label for="quiet-start">From</label><input type="time" id="quiet-start"></div>
     <div><label for="quiet-end">Until</label><input type="time" id="quiet-end"></div>
   </div>
 
-  <h2>Collection days</h2>
+  <h2 id="bins-title">Collection days</h2>
   <p class="hint">A card shows from 6 PM the evening before each pickup.</p>
   <div id="bins"></div>
   <button type="button" id="add-bin">Add a bin day</button>
 
-  <h2 id="picture-title">Picture</h2>
+  <h2 id="picture-title">Painting</h2>
   <p class="hint">The full wall adjusts drawing quality automatically. Hub uses the lightweight painting when available. Select Still to stop motion on linked screens.</p>
+  <label for="quality">Drawing quality</label>
   <select id="quality">
     <option value="auto">Automatic</option>
     <option value="full">Full</option>
@@ -175,15 +231,16 @@
   </select>
   <p class="hint" id="quality-now"></p>
 
-  <h2>At night</h2>
-  <p class="hint">After dark the painting can stay softly lit, as at blue hour, or go dark with only the stars.</p>
+  <label for="night">After dark</label>
   <select id="night">
     <option value="dusk">Stay softly lit</option>
     <option value="dark">Go dark (stars only)</option>
   </select>
 
   <h2 id="theme-title">Colors and type</h2>
-  <p class="hint">The panels, buttons, people's colors and lettering on the wall and on phones. The painting stays as it is. Every color is worked out from the ones chosen so words read from across the kitchen, by day and at night.</p>
+  <p class="hint">Preview the lettering and colors for shared panels and phones. The painting stays the same.</p>
+  <p id="theme-current"></p>
+  <div class="theme-links"><a href="#font-pairs">Choose type</a><a href="#theme-preview">Day &amp; night preview</a></div>
   <section id="theme" aria-labelledby="theme-title"></section>
 
   <section id="whose-section" hidden>
@@ -194,6 +251,7 @@
   </section>
 
   <h2 id="pin-title">The grown-ups' PIN</h2>
+  <p class="save-help">PIN changes take effect as soon as you confirm them.</p>
   <p class="hint" id="pin-now"></p>
   <div class="row">
     <button type="button" id="pin-set" disabled>Set a PIN</button>
@@ -215,13 +273,16 @@
     <p class="said" id="phones-msg" role="status"></p>
   </section>
 
-  <h2>About</h2>
+  <h2 id="about-title">About &amp; backup</h2>
   <p class="hint" id="about"></p>
   <a class="button" id="save-copy" href="/api/phone/backup" hidden>Save a copy to this phone</a>
-
+  </div>
+  </div>
   <div class="bar">
-    <button type="button" class="primary" id="save">Save</button>
+    <button type="button" class="primary" id="save" disabled>Save</button>
     <div id="msg" role="status"></div>
+    <a href="/hub#more">Back to More</a>
+    <a href="#sections">Sections ↑</a>
   </div>
 </main>
 <script src="/shell/settings.js"></script>

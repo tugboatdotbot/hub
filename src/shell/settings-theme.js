@@ -78,14 +78,14 @@ colorParts.append(
 );
 
 box.append(
-  el("h3", {}, "Start from"),
+  el("h3", {}, "Color palettes"),
   presets,
   el("h3", {}, "Main color"),
   el("p", { className: "hint" }, "Buttons, ticks and anything that is on. Type a code or pick one; any color works, because each part takes the shade of it that reads."),
   el("div", { className: "row" }, primaryPick, primaryHex),
   primaryAdvice,
   colorParts,
-  el("h3", {}, "Type"),
+  el("h3", {id:"font-pairs",tabIndex:-1}, "Type"),
   el("p", { className: "hint" }, "A heading font and a text font. All of them are kept on the wall, so nothing is fetched from the internet."),
   pairs,
   el("details", { className: "own-pair" },
@@ -94,7 +94,7 @@ box.append(
       el("div", {}, el("label", { htmlFor: "theme-heading" }, "Headings"), headingSelect),
       el("div", {}, el("label", { htmlFor: "theme-body" }, "Text"), bodySelect)),
   ),
-  el("h3", {}, "How it looks"),
+  el("h3", {id:"theme-preview",tabIndex:-1}, "How it looks"),
   el("div", { className: "previews" }, el("figure", {}, previewDay, el("figcaption", {}, "By day")), el("figure", {}, previewNight, el("figcaption", {}, "At night"))),
   reads,
   changed,
@@ -222,10 +222,20 @@ function drawPreview() {
 }
 
 function draw() {
+  const active = document.activeElement;
+  const group = active.closest(".tiles,.chips");
+  const index = group ? [...group.children].indexOf(active) : -1;
   drawPresets();
   drawColors();
   drawFonts();
   drawPreview();
+  const chosen = group => group.querySelector(".on .name")?.textContent;
+  const colors = chosen(presets) ?? "Custom";
+  const fonts = chosen(pairs) ?? "Custom";
+  document.getElementById("theme-current").textContent = colors === fonts && colors === "Meadow's own" ?
+    "Meadow’s original colors and type" : colors + " colors · " + fonts + " type";
+  if (index >= 0) group.children[index]?.focus({ preventScroll:true });
+  box.dispatchEvent(new Event("themechange"));
 }
 
 // ---- choosing -----------------------------------------------------------------------------------------------------
