@@ -7,7 +7,7 @@ export function widgetCreator({api,act,wall,builder,interpreter,busy,refresh,rep
   const progress=$("interpret-working"),cancel=$("interpret-cancel");
   const visible=()=>!box.hidden&&wall.current()==="request";
   const allowed=()=>!!interpreter.applet().widgetKey&&!interpreter.applet().paused;
-  let active,ready=false;
+  let active,ready=false,session=0;
 
   function waitForResult(signal,delay){
     return new Promise(resolve=>{
@@ -40,12 +40,14 @@ export function widgetCreator({api,act,wall,builder,interpreter,busy,refresh,rep
   function leave(){
     active?.abort();
     if(!box.hidden){
+      box.dataset.session=String(++session);
       box.hidden=true;
       words.readOnly=false;
       ready=false;
     }
   }
   function open(){
+    box.dataset.session=String(++session);
     box.hidden=false;
     wall.open("request",false);
     $("heading").textContent="Create with AI";

@@ -332,6 +332,12 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     }
     stop("Stopped. "+idle);
   }
+  // A tablet can finish a turn after the user opened or left the creator.
+  // Check before sending audio and again when recognition returns.
+  const creatorSession=()=>document.getElementById("widget-create")?.dataset.session;
+  const acceptsTurn=()=>field.isConnected&&!field.disabled&&!field.readOnly&&
+    active.creator===creatorSession()&&
+    active.widget===document.querySelector("#request:not([hidden]) #widget-draft")?.dataset.token;
   function start(wake=false,follow=false){
     if(active){cancel();return 0;}
     if(responding)return 0;
@@ -352,7 +358,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     const control=new AbortController();
     cancelCheck();
     const session=active={id:++next,control,before:field.value,wake,follow,retry,draft,revision:draft&&Array.from(draft.elements,e=>e.value).join("\n"),
-      widget:document.querySelector("#request:not([hidden]) #widget-draft")?.dataset.token};
+      creator:creatorSession(),widget:document.querySelector("#request:not([hidden]) #widget-draft")?.dataset.token};
     if(!wake)readAloud("");
     if(document.getElementById("read-replies")?.checked){
       preparePlayback();
@@ -407,7 +413,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   }
   function receive(id,words,localWake=false){
     if(active?.id!==id)return;
-    if(active.widget!==document.querySelector("#request:not([hidden]) #widget-draft")?.dataset.token)return cancel();
+    if(!acceptsTurn())return cancel();
     const {before,wake,follow,retry,draft,revision,timing}=active;
     let text=words?.trim();
     // A nameless turn goes to a narrower route. Keep unrelated room
@@ -488,10 +494,12 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   // conversation state until the microphone confirms the end of the turn.
   function candidate(id,pcm){
     if(!local||!onWords||active?.id!==id||active.sealed||active.early||document.hidden)return;
+    if(!acceptsTurn())return cancel();
     active.early={pcm,result:recognize(active,pcm)};
   }
   async function decode(id,pcm,localWake=false,quiet=1400) {
     if(active?.id!==id||active.sealed||!local||document.hidden)return;
+    if(!acceptsTurn())return cancel();
     const session=active;
     session.sealed=true;
     const closed=performance.now();

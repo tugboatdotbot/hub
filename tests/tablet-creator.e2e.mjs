@@ -84,6 +84,14 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     const preview=tab.locator("#widget-draft");
     const field=tab.getByLabel("Describe your applet");
     const statusLine=tab.locator("#widget-status");
+    // Native recognition may finish after the user has switched screens.
+    const begin=async()=>{
+      const id=await tab.evaluate(()=>hubVoice.begin(true,false));
+      if(!id)throw Error("Unexpected blocked voice turn");
+      return id;
+    };
+    const deliver=id=>tab.evaluate(id=>hubVoice.receive(id,"Hey Tugboat, what time is it?"),id);
+    const noRequest=async()=>!calls.length&&!sent.length&&!await tab.locator("#words").inputValue();
     const installed=()=>Object.keys(wall.library.data.installs).length;
     await tab.evaluate(()=>{document.getElementById("read-replies").checked=false;});
     await pc.locator("#tools-button").click();
@@ -97,8 +105,11 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await sync(tab);
     await tab.waitForFunction(()=>window.hubKitchen);
     await widgets();
+    const blocked=await begin();
     await click(tab,"Create with AI");
     await statusLine.filter({hasText:"Allow ChatGPT for applets"}).waitFor();
+    await deliver(blocked);
+    t.check("a late turn cannot fill hidden Ask during setup",await noRequest());
     t.check("screen approval is explained before entry",await field.isHidden()&&!calls.length);
     await click(tab,"Back to widgets");
     await click(tab,"New checklist");
@@ -110,6 +121,7 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await pc.getByRole("button",{name:"Stop ChatGPT for applets"}).waitFor();
     await sync(tab);
     await widgets();
+    const previous=await begin();
     status="signed-out";
     await click(tab,"Create with AI");
     await statusLine.filter({hasText:/sign in/i}).waitFor();
@@ -117,8 +129,25 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     status="ready";
     await click(tab,"Check again");
     await field.waitFor();
+    await deliver(previous);
+    t.check("a turn started outside the creator never becomes a generation",await noRequest()&&!await field.inputValue());
+    const leaving=await begin();
+    await click(tab,"Back to widgets");
+    await deliver(leaving);
+    t.check("a creator turn cannot leak into normal Ask after Back",await noRequest());
+    await click(tab,"Create with AI");
+    await field.waitFor();
+    const oldEditor=await begin();
+    await click(tab,"Back to widgets");
+    await click(tab,"Create with AI");
+    await field.waitFor();
+    await deliver(oldEditor);
+    t.check("reopening an empty creator does not reuse a pending turn",await noRequest()&&!await field.inputValue());
+    const editing=await begin();
     const lines=prompt+"\nInclude weather on Tuesdays and Thursdays at 4 pm.";
     await field.fill(lines);
+    await deliver(editing);
+    t.check("a late result leaves an edited idea intact and Ask empty",await noRequest()&&await field.inputValue()===lines);
     t.check("a typed idea has a full-width field",await field.evaluate(f=>f.offsetWidth>=f.closest("form").clientWidth-40));
     await t.shot("describe",tab);
     await tab.setViewportSize({width:360,height:720});
@@ -225,6 +254,12 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await tab.locator("#widgets h3").filter({hasText:"Balcony care"}).waitFor();
     t.check("a tap with the PIN installs the edited draft on this screen",installed()===2&&
       ![...sent,...calls].some(text=>text.includes("4628"))&&await preview.isHidden());
+    await click(tab,"Create with AI");
+    await field.waitFor();
+    const beforeNew=calls.length;
+    await say("Hey Tugboat, "+prompt);
+    await preview.waitFor();
+    t.check("a fresh request in the open editor creates exactly one preview",calls.length===beforeNew+1&&installed()===2);
     t.check("no page errors",!t.errors.length,t.errors.join(" "));
   }finally{
     hold?.resolve();
