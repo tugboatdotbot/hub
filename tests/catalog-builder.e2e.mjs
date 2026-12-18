@@ -75,9 +75,11 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   await sample.getByText("Green towel").waitFor();
   t.check("a model draft combines chosen days, exact tasks, weather and sunset",
     await clock.inputValue() === "16:15" && await tasks.inputValue() === recipe.items.join("\n") &&
-    await sample.getByText(/Tue Thu.*16:15/).isVisible() && await sample.getByText(/Sunset at/).isVisible() &&
+    await sample.getByText(/Tue Thu.*4:15 PM/).isVisible() && await sample.getByText(/Sunset at/).isVisible() &&
     await sample.getByText("Forecast").isVisible() && (await page.locator(".reason").innerText()).includes("synthetic"));
   await t.shot("preview", page);
+  t.check("the draft explains when the reminder appears and where to find the widget",
+    /Today → Widgets.*Tue, Thu at 4:15 PM.*painting.*hour/.test(await page.locator(".placement").textContent()));
   await label("Title").fill("Pool bag");
   await label("Title").press("Enter");
   t.check("finishing a title cannot trigger installation", !(await list()).items.some(x => x.installed && !x.builtin));
@@ -124,7 +126,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   await sample.getByText("Pack a snack").waitFor();
   t.check("a corrected mixed change preserves manual edits, afternoon and readings",
     await tasks.inputValue() === finalTasks && await label("Title").inputValue() === "Pool bag" &&
-    await clock.inputValue() === "16:30" && await sample.getByText(/Mon Fri.*16:30/).isVisible() &&
+    await clock.inputValue() === "16:30" && await sample.getByText(/Mon Fri.*4:30 PM/).isVisible() &&
     await sample.getByText(/Sunset at/).isVisible() && await sample.getByText("Forecast").isVisible());
   t.check("the change summary includes replacements, removals, additions and schedule",
     /Removed “Swim goggles”.*Removed “Water bottle”.*Added “Blue goggles”.*Added “Pack a snack”.*4:30 PM.*Mon, Fri/.test(await page.locator(".revision strong").innerText()));
@@ -159,6 +161,12 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   const after = await list();
   const installed = after.items.filter(x => x.installed && !x.builtin);
   const widget = installed[0];
+  const added = page.locator(".open-added");
+  t.check("installation confirms the reviewed title, revised schedule and exact Hub destination",
+    await added.locator("h2").innerText() === "Pool bag" && (await added.innerText()).includes("Mon, Fri at 4:30 PM") &&
+    (await added.innerText()).includes("Pin on this screen") &&
+    await added.getByRole("link", {name:"Find in Widgets"}).getAttribute("href") === "/hub#widget=" + encodeURIComponent(widget.id));
+  await t.shot("confirmation", page);
   t.check("explicit install creates one previously unlisted combination with sharing off",
     installed.length === 1 && !before.items.some(x => x.id === widget.id) && !after.autoShare && !after.queue.length &&
     widget.config.days.join() === "1,5" && widget.config.time === "16:30" && widget.config.items.join("\n") === finalTasks &&
@@ -233,6 +241,16 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   t.check("AI off supports both manual chat imports with no automatic requests or installs",
     offline.provider === "Offline templates" && !await change.count() && calls.length === 3 &&
     await clock.inputValue() === "16:30" && offline.items.filter(x => x.installed && !x.builtin).length === 1);
+  await page.setViewportSize({ width: 340, height: 740 });
+  await label("Title").fill(widget.title);
+  await button("Install").click();
+  await page.waitForURL("**#installed");
+  const second = (await list()).items.find(x => x.installed && x.title === widget.title && x.id !== widget.id);
+  t.check("a same-name copy links to the newly installed edition, including on narrow screens",
+    !!second && await added.getByRole("link", {name:"Find in Widgets"}).getAttribute("href") === "/hub#widget=" + encodeURIComponent(second.id) &&
+    await added.locator("h2").evaluate(n => document.activeElement === n && document.documentElement.scrollWidth <= innerWidth));
+  await t.shot("second", page);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("about:blank");
   process.env.MEADOW_AI_BASE = "http://127.0.0.1:" + provider.address().port + "/v1";
   process.env.MEADOW_AI_MODEL = "synthetic";

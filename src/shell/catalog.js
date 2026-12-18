@@ -2,6 +2,7 @@
 // edits stay in memory. The brain owns validation, access and all persistence.
 import { request } from "/shell/library-api.js";
 import { icon, tile, valley } from "./catalog-art.js";
+import { displayTime, repeatDays, placement, pinHint } from "./hub-placement.js";
 
 const $ = (id) => document.getElementById(id);
 const main = $("content"), sheet = $("sheet");
@@ -125,7 +126,7 @@ function change(method, params, message, destination) {
         ?? main.querySelector(".manage button, .contributions button");
       (node ?? main).focus({ preventScroll: true });
     }
-    notice(message);
+    if (method !== "install" || !main.querySelector(".open-added")) notice(message);
   });
 }
 
@@ -159,8 +160,30 @@ function select(name, options, value, onChange) {
   return el("div", "select", node, icon("down"));
 }
 
-function openHere(id) {
-  return attr(el("a", "button primary", icon("next"), "Open now"), {href:"/?library=" + encodeURIComponent(id)});
+function openHere(id, style = "primary") {
+  return attr(el("a", "button " + style, icon("next"), "Open now"), {href:"/?library=" + encodeURIComponent(id)});
+}
+function inWidgets(id) {
+  return attr(el("a", "button primary", "Find in Widgets", icon("next")), {href:"/hub#widget=" + encodeURIComponent(id)});
+}
+function afterInstall(item, config) {
+  const plan = placement(item.recipe ?? {}, config);
+  if (!plan) return "Open it on the home PC in Today → Widgets.";
+  const schedule = item.recipe.when === "manual" ? "" : plan.label + " · ";
+  return schedule + plan.detail;
+}
+function installedWidget(item) {
+  const pc = !window.MEADOW_PHONE;
+  const title = attr(el("h2", "", item.title), { tabindex: -1 });
+  const plan = placement(item.recipe ?? {}, item.config);
+  const detail = el("div", "grow",
+    el("div", "check", icon("check"), pc ? "Ready in Today → Widgets" : "Ready on the home PC"),
+    title, text(afterInstall(item, item.config)),
+    plan && item.recipe.when !== "manual" && text(pinHint, "meta"));
+  // Follow the returned installation ID. A second copy of the same recipe
+  // can have the same title but a different list, schedule and progress.
+  return el("section", "open-added", tile(item), detail,
+    pc && el("div", "actions", inWidgets(item.id), openHere(item.id, "secondary")));
 }
 
 function library(installed) {
@@ -219,9 +242,8 @@ function library(installed) {
   main.append(installed
     ? el("div", "intro", el("h1", "", "Installed"), text("Manage what’s available in Today and on the wall."))
     : hero(), tools, summary, results);
-  if (installed && data.added && find(data.added)?.enabled) {
-    main.firstChild.append(el("div", "open-added", openHere(data.added)));
-  }
+  const added = installed && data.added && find(data.added);
+  if (added?.enabled && added.installed) main.firstChild.append(installedWidget(added));
   showItems();
   if (!installed && (data.canBrowse || data.remote)) main.append(el("div", "actions end",
     button("Refresh community catalog", () => change("refresh", {}, "Community catalog refreshed."), "refresh")));
@@ -665,11 +687,6 @@ function manualRevision(apply) {
   return more;
 }
 
-const repeatDays = days => days?.map(d => ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d]).join(", ") || "Every day";
-const displayTime = time => {
-  const [hour, minute] = time.split(":");
-  return (Number(hour) % 12 || 12) + ":" + minute + (Number(hour) < 12 ? " AM" : " PM");
-};
 function revision(item, config) {
   const provider = providerName();
   const chatgpt = provider.includes("ChatGPT via Codex");
@@ -768,6 +785,14 @@ function detail(item, isDraft) {
   const body = el("div", "body");
   const footer = el("div", "save");
   const earlier = isDraft ? draftSource : origin;
+  if (!installed && !builtin) {
+    const description = el("span");
+    const update = () => { description.textContent = afterInstall(item, config); };
+    update();
+    form.addEventListener("input", update);
+    heading.querySelector(".grow").append(el("div", "placement",
+      el("strong", "", window.MEADOW_PHONE ? "After install · Home PC → Today → Widgets" : "After install · Today → Widgets"), description));
+  }
   if (isDraft) {
     // Enter while editing the title should never implicitly press Install.
     form.onkeydown = e => {
@@ -775,7 +800,7 @@ function detail(item, isDraft) {
     };
     const summary = heading.querySelector(".meta");
     const update = () => {
-      summary.textContent = [types[item.kind], config.time && repeatDays(config.days) + " at " + displayTime(config.time),
+      summary.textContent = [types[item.kind], config.time && !placement(item.recipe ?? {}, config) && repeatDays(config.days) + " at " + displayTime(config.time),
         ...sourcesFor(item).map(f => f.name)].filter(Boolean).join(" · ");
     };
     update();
@@ -839,7 +864,10 @@ function detail(item, isDraft) {
   if (installed) {
     const tools = el("div", "manage", el("h2", "", "Manage"),
       attr(text("Save your changes before managing this item.", "unsaved"), { hidden: "" }));
-    if (!builtin && item.enabled) tools.append(openHere(id));
+    if (!builtin && item.enabled) {
+      if (!window.MEADOW_PHONE) tools.append(inWidgets(id));
+      tools.append(openHere(id, window.MEADOW_PHONE ? "primary" : "secondary"));
+    }
     tools.append(button(item.enabled ? "Disable" : "Enable", () => change("enable", { id, enabled: !item.enabled }, item.enabled ? "Disabled." : "Enabled.")));
     const confirm = (method, name, summary, glyph, danger = false) => button(name, () =>
       dialog(name + " “" + item.title + "”?", text(summary), {
@@ -970,7 +998,7 @@ function render(move = true) {
     const returning = previous.startsWith("item/") && lastCard && current === origin;
     const target = returning && [...main.querySelectorAll(".item")].find((a) => a.hash === "#" + itemLink({ id: lastCard }));
     window.scrollTo(0, target ? scroll : 0);
-    (target || main).focus({ preventScroll: true });
+    (target || main.querySelector(".open-added h2") || main).focus({ preventScroll: true });
   }
 }
 async function openGarden() {
@@ -999,7 +1027,7 @@ function load() {
 // The creator keeps its work in this document. Visiting home controls must
 // not throw away a prompt, an import, a preview or unsaved configuration.
 document.addEventListener("click", event => {
-  const link = event.target.closest('a[href="/hub"],a[href="/hub#more"],a[href="/settings"]');
+  const link = event.target.closest('a[href="/hub"],a[href="/hub#more"],a[href^="/hub#widget="],a[href="/settings"]');
   if (!link) return;
   const keep = draft || promptText || jsonText || main.querySelector(".unsaved:not([hidden])");
   link.target = keep ? "_blank" : "_self";

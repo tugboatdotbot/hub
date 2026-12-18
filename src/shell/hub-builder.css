@@ -1,0 +1,18 @@
+/* Use the installed controls in a clearly marked practice area. */
+#widget-draft .widget-trial ul { margin:8px 0; padding:0; list-style:none }
+.widget-trial .tally { margin:10px 0; padding:5px; border-radius:16px; background:var(--paper-raised) }
+.widget-trial .tally strong { font:1.55rem/1.2 var(--font-heading); text-align:center; font-variant-numeric:tabular-nums }
+#widget-draft .tally button { background:var(--soft) }
+#widget-draft .tally button:disabled { opacity:.5; cursor:default }
+#widget-draft .widget-placement { border-left:3px solid var(--action); margin:14px 0; padding-left:12px }
+#widget-draft .widget-placement small { margin:2px 0 }
+#widget-draft .widget-placement strong { color:var(--action) }
+@media(max-width:440px){
+  #widget-draft { padding:12px }
+  #widget-draft .widget-placement strong { font-size:.92rem; text-wrap:balance }
+  #widget-draft .bar button { padding-inline:10px; flex:auto }
+}
+@media(prefers-reduced-motion:no-preference){
+  #widget-draft .widget-trial [aria-checked=true]::before { animation:widget-check .2s ease-out }
+  @keyframes widget-check { from { transform:scale(.7) } 60% { transform:scale(1.12) } }
+}
