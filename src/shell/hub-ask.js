@@ -20,6 +20,7 @@ export function askHelper({api,request,act,host}){
     paused=pause;
     if(changed)field.dispatchEvent(new Event("hub:applet-access"));
     setting.hidden=!state;
+    $("interpret-current").textContent=on?"On":"Off";
     toggle.hidden=!host;
     toggle.textContent=on?"Turn off ChatGPT for Ask":"Use ChatGPT for Ask";
     status.textContent=on?host?"On · Saved on this PC. Choose kitchen screens in Access.":"On · Saved for this screen by the PC owner.":"Off. Ask works locally.";

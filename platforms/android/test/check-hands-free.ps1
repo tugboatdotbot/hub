@@ -71,7 +71,7 @@ function Assert-HubMode([string]$mode) {
   Start-Sleep -Milliseconds 900
   $screen=Read-HubScreen
   $listening=($screen|Where-Object {$_.text -match '^Listening for Hey Tugboat'}).text
-  $menu=$screen|Where-Object { $_.text -eq 'Menu' }
+  $menu=$screen|Where-Object { $_.text -match '^(Tablet )?Menu( •)?$' }
   $idle=$screen|Where-Object { $_.text -eq 'Speak' }
   if($mode -eq 'off' -and $idle -and $menu -and !$listening){
     Start-Sleep -Seconds 4
@@ -89,7 +89,7 @@ function Restart-HubTest {
  Start-Sleep -Seconds 3
 }
 function Select-HubHandsFree([bool]$talk,[bool]$resume) {
- Select-HubItem '^Menu$'
+ Select-HubItem '^(Tablet )?Menu( •)?$'
  Select-HubItem '^Listen for Hey Tugboat$'
  Confirm-HubChoices $talk $resume
 }
@@ -104,7 +104,7 @@ if($OfflineDemo){
     (Invoke-Tablet shell ip route | Select-String '^default ')){
    throw 'Test the demo in airplane mode with Wi-Fi off.'
  }
- Select-HubItem '^Menu$'
+ Select-HubItem '^(Tablet )?Menu( •)?$'
  Select-HubItem '^Offline demo$'
  Select-HubItem '^Start demo$'
  function Assert-DemoHome {
@@ -117,7 +117,7 @@ if($OfflineDemo){
  Select-HubItem '^Today$'
  Select-HubItem '^Porch · Off$'
  if(!(Read-HubScreen|Where-Object {$_.text -eq 'Porch · On'})){throw 'Demo light did not switch on'}
- Select-HubItem '^Menu$'
+ Select-HubItem '^(Tablet )?Menu( •)?$'
  Select-HubItem '^Reset demo$'
  Select-HubItem '^Reset demo$'
  Assert-DemoHome
@@ -125,7 +125,7 @@ if($OfflineDemo){
  if(!(Read-HubScreen|Where-Object {$_.text -eq 'Porch · Off'})){throw 'Demo changes not reset'}
  Restart-HubTest
  Assert-DemoHome
- Select-HubItem '^Menu$'
+ Select-HubItem '^(Tablet )?Menu( •)?$'
  Select-HubItem '^Exit demo$'
  Select-HubItem '^Exit demo$'
  Assert-HubMode 'talk'
@@ -159,7 +159,7 @@ Select-HubHandsFree $false $true
 Assert-HubMode 'wake'
 Restart-HubTest
 Assert-HubMode 'wake'
-Select-HubItem '^Menu$'
+Select-HubItem '^(Tablet )?Menu( •)?$'
 Select-HubItem '^Stop listening$'
 Restart-HubTest
 Assert-HubMode 'off'

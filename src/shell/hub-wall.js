@@ -2,7 +2,7 @@ import {painting} from "/shell/hub-painting.js";
 
 const $=id=>document.getElementById(id);
 const names={today:"Today",agenda:"Calendar",jobs:"Shared tasks",shopping:"Shopping list",widgets:"Widgets",
-  timer:"Timer",request:"Ask Hub",tools:"More",setup:"Set up home",notes:"Household notes",starSetup:"Stars"};
+  timer:"Timer",request:"Ask Hub",tools:"More & settings",setup:"Set up home",notes:"Household notes",starSetup:"Stars"};
 const android=navigator.userAgent.includes("TugboatHubScreen/");
 const floating=navigator.userAgent.includes("HubPainting/1");
 const nativeVoice=android&&navigator.userAgent.includes("TugboatHubScreen/3");
@@ -19,6 +19,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
   document.body.classList.toggle("native",floating);
   if(nativeVoice){
     $("tools").querySelectorAll("a").forEach(a=>a.hidden=true);
+    $("tablet-help").hidden=false;
     $("words").placeholder="Set a timer or add a grocery";
   }
   const tablet=!!window.HUB_TABLET_HOME;
@@ -37,7 +38,29 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
   function touch(){lastTouch=Date.now();}
   for(const event of ["pointerdown","keydown","input","wheel","touchmove"])
     document.addEventListener(event,touch,{passive:true});
-  let timerFromShopping=false;
+  let timerFromShopping=false, setupFromTools=false, origin;
+  // Keep drafts in the document that owns them. Never serialize a form or
+  // screen permission into a link, history entry or another window.
+  function protectDraft(){
+    const draft=hasDraft();
+    $("draft-links").hidden=!draft||nativeVoice;
+    for(const a of document.querySelectorAll("#tools a,#setup a,#starSetup a")){
+      a.target=draft?"_blank":"_self";
+      a.rel="noopener";
+    }
+  }
+  function openVoice(){
+    open("tools");
+    $("voice-title").focus();
+    $("voice-title").scrollIntoView({block:"start"});
+  }
+  function settingsLink(){
+    if(!model||!["#more","#voice"].includes(location.hash)||document.querySelector("dialog[open]"))return;
+    const focusVoice=location.hash==="#voice";
+    history.replaceState(null,"",location.pathname+location.search);
+    if(focusVoice)openVoice();else open("tools");
+  }
+  window.addEventListener("hashchange",settingsLink);
   function open(target,focus=true){
     touch();
     if(target!=="rest"&&!Object.hasOwn(names,target))return;
@@ -51,8 +74,13 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     if(target==="today"&&(model?.offset||model?.mine))resetDate();
     resume=null;
     const from=page;
-    timerFromShopping=target==="timer"&&from==="shopping";
-    $("up").setAttribute("aria-label",timerFromShopping?"Back to Shopping":"Back to Today");
+    if(target==="tools"&&from!=="tools"&&!(from==="setup"&&setupFromTools)){
+      origin={page:from,trigger:document.activeElement,scroll:$("content").scrollTop,timerFromShopping};
+    }
+    setupFromTools=target==="setup"&&from==="tools";
+    timerFromShopping=target==="timer"&&(from==="shopping"||from==="tools"&&origin?.timerFromShopping);
+    const parent=target==="tools"&&origin?.page!=="rest"?origin?.page:setupFromTools?"tools":null;
+    $("up").setAttribute("aria-label",timerFromShopping?"Back to Shopping":"Back to "+(names[parent]||"Today"));
     if(from==="request"&&target!=="request")$("words").dispatchEvent(new Event("hub:leave"));
     page=target;
     const rest=target==="rest";
@@ -63,21 +91,37 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     $("heading").textContent=names[target]||"";
     $("up").hidden=target==="today";
     for(const id of Object.keys(names))$(id).hidden=id!==target;
-    for(const b of document.querySelectorAll("#dock button,#tools-button"))
+    $("tools-button").setAttribute("aria-expanded",String(target==="tools"));
+    if(["tools","setup","starSetup"].includes(target))protectDraft();
+    for(const b of document.querySelectorAll("#dock button"))
       b.setAttribute("aria-pressed",String(b.dataset.open===target));
     $("content").scrollTop=0;
     $("moment").hidden=true;
     showNotices();
     art.pause(!rest||space.open);
     if(focus){
-      const el=rest?document.querySelector('#dock [data-open="'+from+'"]')||$("painting"):
+      const el=rest?(from==="tools"&&!floating?$("tools-button"):document.querySelector('#dock [data-open="'+from+'"]')||$("painting")):
         target==="request"?$("words"):$("heading");
       el.focus({preventScroll:true});
     }
   }
+  function leaveTools(){
+    const previous=origin;
+    if(!previous||previous.page==="rest")return open("rest");
+    // A permission or the content of a panel may have changed while away.
+    const id=previous.page;
+    if($("open-"+id)?.hidden||!model)return open("today");
+    open(id);
+    if(page==="tools")return open("today");
+    $("content").scrollTop=previous.scroll;
+    if(previous.trigger?.closest("#"+id)&&previous.trigger.getClientRects().length)
+      previous.trigger.focus({preventScroll:true});
+  }
   function back(){
     if(document.querySelector("dialog[open]")||page==="rest")return false;
-    open("rest");
+    if(page==="tools")leaveTools();
+    else if(setupFromTools)open("tools");
+    else open("rest");
     return true;
   }
   // Native calls carry no credentials and cannot request microphone access.
@@ -97,12 +141,18 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
       if(document.activeElement?.matches("input,textarea")){document.activeElement.blur();return true;}
       return back();
     },
-    more:()=>{if(!document.querySelector("dialog[open]"))open("tools");}
+    more:(toggle=false)=>{
+      if(document.querySelector("dialog[open]"))return false;
+      if(page==="tools"&&toggle)leaveTools();else open("tools");
+      return true;
+    }
   };
   $("words").addEventListener("hub:review",()=>open("request"));
   $("painting").onclick=()=>open(page==="rest"?"today":"rest");
   for(const b of document.querySelectorAll("button[data-open]"))b.onclick=()=>{
     const toggle=b.closest("#dock,#utilities")&&page===b.dataset.open;
+    if(page==="tools"&&(toggle||b===$("up")&&origin?.page!=="rest"))return leaveTools();
+    if(b===$("up")&&setupFromTools)return open("tools");
     open(b===$("up")&&timerFromShopping&&model?.shopping?"shopping":toggle?"rest":b.dataset.open);
   };
   document.addEventListener("keydown",event=>{
@@ -292,7 +342,9 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     $("awaiting").hidden=!needsAccess;
     if(needsAccess)$("awaiting").textContent="Linked as screen "+d.screen+". On the home computer, choose More → Access and select what to share.";
     $("screen-access").hidden=!nativeVoice;
-    if(nativeVoice)$("screen-access").textContent=window.HUB_TABLET_HOME?
+    if(nativeVoice)$("tablet-help").textContent=d.demoLights?"Use Menu for voice checks and demo controls.":
+      "Use Menu for hands-free listening, sleep and timer alerts.";
+    if(nativeVoice)$("screen-access").textContent=d.demoLights?"Offline demo · Changes reset when you restart Hub.":window.HUB_TABLET_HOME?
       "Home on this tablet · Data stays in this app. Uninstalling the app deletes this home.":
       "Screen "+d.screen+" · Change permissions on the home computer under More → Access.";
     const w=d.weather;
@@ -305,6 +357,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     applets(d.applets);
     if(first&&resume&&page==="rest")open(resume,false);
     else if(first&&location.hash==="#jobs"&&!$("open-jobs").hidden)open("jobs",false);
+    else if(first&&page==="rest")settingsLink();
     resume=null;
     if((page==="shopping"&&!d.shopping)||(page==="timer"&&$("open-timer").hidden)||
       (page==="jobs"&&$("open-jobs").hidden)||(page==="agenda"&&$("open-agenda").hidden))open("today",false);
@@ -318,6 +371,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     $("moment").hidden=true;
     if(host)return;
     model=null;
+    $("screen-access").hidden=true;
     $("getting-started").hidden=$("welcome").hidden=true;
     delete $("timers").dataset.key;
     showNotices();
@@ -329,6 +383,6 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
       resume=previous;
     }
   }
-  return {open,update,disconnect,current:()=>page,
+  return {open,voice:openVoice,update,disconnect,current:()=>page,
     timerStarted:()=>{if(page==="timer")open(timerFromShopping&&model?.shopping?"shopping":"rest");}};
 }

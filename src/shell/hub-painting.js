@@ -53,6 +53,8 @@ export function painting() {
     if(!light)return;
     document.body.classList.toggle("night",light.night||light.quiet);
     document.getElementById("motion-setting").hidden=!available||light.still;
+    document.getElementById("motion-state").textContent=light.still?"Still painting · Motion is off for this home.":
+      !available?"Still painting · Motion is unavailable on this screen.":"";
     control.checked=!!available&&!light.still&&!failed&&(preference?preference==="on":!demo&&!calm.matches);
     if(!control.checked)return stop();
     if(frame)return budget();

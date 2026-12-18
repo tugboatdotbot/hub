@@ -7,6 +7,16 @@ await runCheck({id:"hub-update",shots:"previews/v0.2/hub-update",brain:{lan:true
   await t.setTime(7,40);
   await t.call("test.family");
   const linked=await t.openPhone({whose:"Lee"});
+  // A second disposable screen runs the Android web bridge. No microphone,
+  // audio or Android preferences are involved in this synthetic wake turn.
+  const tablet=await t.openPhone();
+  await tablet.addInitScript(()=>{
+    Object.defineProperty(navigator,"userAgent",{value:"Android TugboatHubScreen/3 HubPainting/1 HubVoice/1"});
+    localStorage.setItem("hub.spoken","off");
+  });
+  await tablet.goto(t.brain.phoneUrl+"hub");
+  await tablet.waitForFunction(()=>window.hubVoice&&document.getElementById("version").textContent);
+  t.check("the idle tablet is waiting for its name",await tablet.evaluate(()=>hubVoice.begin(true)>0&&document.body.dataset.voicePhase==="wake"));
   const host=await (await t.newContext()).newPage();
   await Promise.all([host.goto(t.brain.url+"hub"),linked.goto(t.brain.phoneUrl+"hub")]);
   const pages=[host,linked];
@@ -27,10 +37,20 @@ await runCheck({id:"hub-update",shots:"previews/v0.2/hub-update",brain:{lan:true
   await linked.locator('#dock [data-open="request"]').click();
   await linked.locator("#words").fill("An unfinished request");
   await t.brain.restart(["--test-version",next]);
+  await tablet.locator("#new-build").waitFor({timeout:15000});
+  const note=await tablet.locator("#update-note").innerText();
+  t.check("listening explains the delay and how to pause without changing consent",
+    /Hands-free listening.*Menu.*Check voice.*Done/.test(note)&&!/draft/.test(note)&&await tablet.evaluate(()=>hubVoice.busy()));
+  await t.shot("hands-free-update",tablet);
+  await tablet.evaluate(()=>hubVoice.cancel());
+  await poll(tablet);
+  await onVersion(tablet,next);
+  t.check("once paused, the tablet refreshes without starting speech",await tablet.evaluate(()=>!hubVoice.busy()));
   await linked.locator("#new-build").waitFor({timeout:15000});
   await onVersion(host,next);
   t.check("the host replaces its expired page token after an update",loads[0]===1);
   t.check("the linked screen keeps its draft during an upgrade",loads[1]===0&&
+    /draft/.test(await linked.locator("#update-note").innerText())&&
     await linked.locator("#words").inputValue()==="An unfinished request");
   await t.shot("request-pending",linked);
   await linked.locator("#words").fill("");
@@ -52,6 +72,8 @@ await runCheck({id:"hub-update",shots:"previews/v0.2/hub-update",brain:{lan:true
   for(const p of pages)await p.locator("#new-build").waitFor({state:"attached"});
   await Promise.all(pages.map(p=>p.waitForFunction(()=>document.querySelector("#new-build")?.hidden===false)));
   t.check("an open dialog and a current recording both postpone a refresh",loads.every(n=>n===1));
+  t.check("the notice matches the actual blocker",/dialog/.test(await host.locator("#update-note").innerText())&&
+    /voice/.test(await linked.locator("#update-note").innerText()));
   await host.getByRole("button",{name:"Close",exact:true}).click();
   await linked.locator("#speak").evaluate(b=>b.setAttribute("aria-pressed","false"));
   for(const p of pages)await onVersion(p,now.split("/")[0]);

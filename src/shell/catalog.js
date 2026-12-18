@@ -996,6 +996,16 @@ function load() {
   });
 }
 
+// The creator keeps its work in this document. Visiting home controls must
+// not throw away a prompt, an import, a preview or unsaved configuration.
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[href="/hub"],a[href="/hub#more"],a[href="/settings"]');
+  if (!link) return;
+  const keep = draft || promptText || jsonText || main.querySelector(".unsaved:not([hidden])");
+  link.target = keep ? "_blank" : "_self";
+  link.rel = "noopener";
+  if (keep) notice("Your work stays here. Link opens in a new tab.");
+});
 document.querySelector(".skip").onclick = (e) => { e.preventDefault(); main.focus(); };
 window.addEventListener("hashchange", () => {
   error(""); notice();

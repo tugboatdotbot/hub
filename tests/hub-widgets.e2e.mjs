@@ -45,6 +45,13 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   await tablet.locator("#setup-done").click();
   await today(tablet);
   t.check("a fresh screen cannot create a widget before approval",await tablet.locator("#open-widgets").isHidden());
+  await tablet.evaluate(()=>hubScreen.more(true));
+  t.check("the native More shortcut opens the same panel without PC links",
+    await tablet.locator("#heading").innerText()==="More & settings"&&await tablet.locator("#tools-button").isHidden()&&
+    !await tablet.locator("#tools a:visible").count()&&await tablet.locator("#access").isHidden()&&
+    await tablet.locator("#tablet-help").isVisible());
+  await tablet.evaluate(()=>hubScreen.back());
+  t.check("tablet Back returns to Today",await tablet.locator("#today").isVisible());
   await tablet.evaluate(()=>hubScreen.more());
   await tablet.locator("#getting-started").click();
   await access();

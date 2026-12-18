@@ -14,6 +14,18 @@ export function dashboardUpdate({host,busy,current}){
   let reloading=false,expired=false,scope,key,compatible=false,recover=host,storageFailed=false;
   const occupied=()=>busy()||document.hidden||document.querySelector("dialog[open]")||
     $("speak").getAttribute("aria-pressed")==="true"||$("wake").getAttribute("aria-pressed")==="true"||window.hubVoice?.busy?.();
+  function waitingFor(){
+    if(document.querySelector("dialog[open]"))return "Close the open dialog when you’re ready to refresh.";
+    if(document.body.dataset.voicePhase==="wake"||$("wake").getAttribute("aria-pressed")==="true"){
+      return navigator.userAgent.includes("HubPainting/1")?
+        "Hands-free listening is on. To refresh, open Menu → Check voice, then Done.":
+        "Hands-free listening is on. Choose Stop listening to refresh.";
+    }
+    if($("speak").getAttribute("aria-pressed")==="true"||window.hubVoice?.busy?.())
+      return "Waiting for voice to finish before refreshing.";
+    if(document.activeElement?.matches("input,textarea,[contenteditable=true]"))return "Tap outside the field to refresh.";
+    return "Waiting to refresh.";
+  }
   function check(res){
     if(reloading)return;
     const build=res.headers.get("X-Hub-Build");
@@ -30,8 +42,9 @@ export function dashboardUpdate({host,busy,current}){
     if(!changed)return;
     const draft=edited();
     keep.hidden=!compatible||!draft;
-    note.textContent=storageFailed?"This browser couldn’t keep your drafts. Copy them before reloading.":!expired?"Hub changed. Finish your draft or close the dialog to refresh.":
-      !draft?"Hub updated. Close open dialogs and stop speaking to refresh.":
+    note.textContent=!draft?"Hub updated. "+waitingFor():
+      storageFailed?"This browser couldn’t keep your drafts. Copy them before reloading.":
+      !expired?"Hub changed. Finish your draft to refresh.":
       compatible?"Hub updated. Keep unsent drafts in this tab. Nothing will be sent.":
       "Hub changed. Copy your drafts before clearing them to reload.";
     if(expired&&$("sheet").open&&$("sheet").hasAttribute("data-owner"))$("sheet").close();

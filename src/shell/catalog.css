@@ -42,7 +42,7 @@ button, .button, .item { transition: background-color var(--quick), border-color
 button:disabled { opacity: var(--dim); cursor: default; }
 button:active:not(:disabled), .button:active, .item:active { transform: scale(.985); }
 svg { flex: none; display: block; }
-.icon, .back-settings svg { width: 1.22em; height: 1.22em; }
+.icon { width: 1.22em; height: 1.22em; }
 .icon { stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .primary, .danger { color: var(--on-action); background: var(--action); border-color: transparent; padding-inline: var(--space-5); }
 .danger { background: var(--warn); }
@@ -69,7 +69,13 @@ nav a, .back-settings { font-weight: var(--weight-strong); color: var(--ink-quie
 nav a { min-height: 4.65rem; position: relative; }
 nav a[aria-current] { color: var(--action); }
 nav a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: var(--focus-ring); background: var(--action); border-radius: var(--radius-pill); }
-.back-settings { justify-self: end; font-size: var(--text-s); }
+.home-links { justify-self:end; display:flex; gap:var(--space-4); align-items:center }
+.back-settings { font-size: var(--text-s); }
+@media(max-width:470px) {
+  .mast .wrap .brand { grid-column:1/-1 }
+  .mast .wrap .home-links { grid-column:1/-1; grid-row:2; justify-self:start }
+  .mast .wrap nav { grid-row:3 }
+}
 .hero {
   position: relative; isolation: isolate; display: grid; align-items: center;
   min-height: clamp(13.5rem, 21.5vw, 16rem);
