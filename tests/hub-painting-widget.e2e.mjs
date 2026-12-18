@@ -168,6 +168,50 @@ await runCheck({id:"hub-painting-widget",shots:"previews/v0.2/hub-painting-widge
   await pc.locator("#dismiss").click();
   await pc.locator("#wall-widget").waitFor();
   await t.shot("pc",pc);
+  // A PC can stay in hands-free mode for 15 minutes. While it is waiting
+  // for its name the listening indicator and Stop must coexist with a card.
+  const listening=await (await t.newContext({viewport:{width:1290,height:800},reducedMotion:"reduce"})).newPage();
+  listening.setDefaultTimeout(6000);
+  listening.on("pageerror",e=>errors.push(e.message));
+  await listening.addInitScript(()=>{
+    localStorage.setItem("hub.welcome","later");
+    localStorage.setItem("hub.spoken","off");
+    window.HUB_LOCAL_SPEECH=true;
+    navigator.mediaDevices.getUserMedia=()=>{throw Error("No live microphone");};
+  });
+  await listening.route("**/shell/hub-record.js",route=>route.fulfill({contentType:"text/javascript",body:`
+    export function record(signal,start){
+      start();
+      return new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(signal.reason),{once:true}));
+    }
+  `}));
+  await listening.goto(hub);
+  const visible=id=>listening.locator("#"+id).isVisible();
+  await listening.locator("#wall-widget").waitFor();
+  await listening.locator("#tools-button").click();
+  await listening.locator("#wake").click();
+  await listening.locator("#wake-start").click();
+  await listening.waitForFunction(()=>document.body.dataset.voicePhase==="wake");
+  if(await visible("dismiss"))await listening.locator("#dismiss").click();
+  await listening.locator("#voice-live").waitFor();
+  await listening.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+  await t.shot("pc-hands-free",listening);
+  t.check("an idle PC shows the reminder alongside the listening indicator and Stop",
+    await visible("wall-widget")&&await visible("wake-stop")&&await visible("voice-live")&&
+    await listening.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      return rect("wall-widget").bottom<=rect("voice-live").top&&rect("voice-live").bottom<=rect("dock").top;
+    }));
+  t.check("a warning takes priority even while waiting for the wake phrase",await listening.evaluate(()=>{
+    const reply=document.getElementById("reply");
+    reply.textContent="Check the connection.";
+    const hidden=!document.getElementById("wall-widget").getClientRects().length;
+    reply.replaceChildren();
+    return hidden;
+  }));
+  await listening.locator("#wake-stop").click();
+  t.check("Stop remains available without opening the widget",!await visible("wake-stop")&&!await visible("widgets"));
+  await listening.close();
   await pc.evaluate(()=>{location.hash="widget=%3Cmissing%3E";});
   await pc.locator("#reply").filter({hasText:"unavailable"}).waitFor();
   t.check("stale link cannot select a different widget",await pc.locator("#widgets").isHidden());

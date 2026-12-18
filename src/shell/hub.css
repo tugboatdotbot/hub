@@ -85,9 +85,11 @@ body.open #painting { background:#0c1a1440 }
   #messages:has(#pinned-list:not([hidden])+#note-alert:not([hidden])) #grown-ups { grid-column:1 / span 2; justify-self:center }
 }
 #keep-drafts { display:block; margin:8px auto 0 }
-/* Keep the dock and notices in place. A reminder yields to urgent messages. */
+/* Keep the dock and notices in place. Waiting for the wake phrase can
+   coexist with a reminder. An active request, error or alert takes priority. */
 body.open #wall-widget, body:has(dialog[open],#hub-report[data-draft]) #wall-widget,
-#wall-widget[data-draft], #stage:has(#messages>:not([hidden],:empty,#pinned-list,#note-alert)) #wall-widget { display:none }
+#wall-widget[data-draft], #stage:has(#messages>:not([hidden],:empty,#pinned-list,#note-alert,#voice-live)) #wall-widget,
+body:not([data-voice-phase=wake]) #stage:has(#voice-live:not([hidden])) #wall-widget { display:none }
 #wall-widget[data-crowded] { visibility:hidden }
 #wall-widget { display:flex; align-items:stretch; width:min(424px,100%); border:1px solid var(--rim); border-radius:24px;
   background:var(--paper-raised); box-shadow:0 8px 28px #14221d30; color:var(--ink) }
