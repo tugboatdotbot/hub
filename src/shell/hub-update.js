@@ -4,7 +4,9 @@
 const $=id=>document.getElementById(id);
 const slot="hub.update.drafts";
 const fields=["grocery","task","words"];
-const edited=()=>!!$("widget-idea").value||!$("widget-draft").hidden||$("duration").hasAttribute("data-draft")||fields.some(id=>$(id).value);
+// Widget previews depend on a live token. Ideas and edits never enter snapshot().
+const widget=()=>!!$("widget-idea").value||!$("widget-draft").hidden;
+const edited=()=>widget()||$("duration").hasAttribute("data-draft")||fields.some(id=>$(id).value);
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const importKey=key=>crypto.subtle.importKey("raw",decode(key),"AES-GCM",false,["encrypt","decrypt"]);
@@ -42,9 +44,10 @@ export function dashboardUpdate({host,busy,current}){
     notice.hidden=!changed;
     if(!changed)return;
     const draft=edited();
-    keep.hidden=report()||!compatible||!draft;
+    keep.hidden=report()||widget()||!compatible||!draft;
     note.textContent=report()&&expired?"Hub updated. Open More → Report a bug and copy your draft before refreshing.":
       report()?"Hub updated. Finish your bug report in More before refreshing.":
+      widget()&&expired?"Hub updated. Copy your widget changes before discarding the preview to refresh.":
       !draft?"Hub updated. "+waitingFor():
       storageFailed?"This browser couldn’t keep your drafts. Copy them before reloading.":
       !expired?"Hub changed. Finish your draft to refresh.":
@@ -63,6 +66,7 @@ export function dashboardUpdate({host,busy,current}){
       }:null});
   }
   keep.onclick=async()=>{
+    if(widget()||report())return;
     if(!compatible||occupied()||reloading){
       note.textContent="Finish the current action or stop speaking, then try again.";
       return;
@@ -72,7 +76,7 @@ export function dashboardUpdate({host,busy,current}){
     try{
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const data=await crypto.subtle.encrypt({name:"AES-GCM",iv},await importKey(key),new TextEncoder().encode(body));
-      if(!compatible||occupied()||body!==snapshot(at))return;
+      if(!compatible||widget()||occupied()||body!==snapshot(at))return;
       sessionStorage.setItem(slot,JSON.stringify({iv:encode(iv),data:encode(data)}));
       reloading=true;
       location.reload();

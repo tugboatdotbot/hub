@@ -587,7 +587,7 @@ public final class HubActivity extends Activity {
         if(disconnected){action.run();return;}
         WebView current=browser;
         int page=document;
-        current.evaluateJavascript("!!(document.querySelector('dialog[open],#widget-draft:not([hidden]),#duration[data-draft]')"
+        current.evaluateJavascript("!!(document.querySelector('dialog[open],#hub-report[data-draft],#widget-draft:not([hidden]),#duration[data-draft]')"
             + "||['words','grocery','task','widget-idea'].some(id=>document.getElementById(id)?.value))",result->{
             if(current!=browser||page!=document||!foreground)return;
             if("false".equals(result))action.run();

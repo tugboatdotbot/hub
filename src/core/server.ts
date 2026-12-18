@@ -118,7 +118,9 @@ export function wallRoutes(wall: Wall, paths: Paths, token: string, draftKey?: s
           if(drafts==="1"&&req.headers["x-meadow-token"]===token)res.setHeader("X-Hub-Draft-Key",draftKey);
         }
       }
-      if(req.headers["x-meadow-token"]!==token)return send(res,403,{error:"Open Meadow on this device."});
+      if(req.headers["x-meadow-token"]!==token)return send(res,403,{
+        error:"Open Meadow on this device.",code:path==="/api/hub"?"page-expired":undefined
+      });
       if (path === "/api/speech") return void transcribe(req,res,paths.listen,()=>from??WALL);
       if(path==="/api/hub")void hubCall(req,res,wall,()=>from??WALL,undefined,paths.recognition);
       else void catalogCall(req,res,wall,()=>from??WALL);

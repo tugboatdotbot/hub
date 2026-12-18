@@ -163,6 +163,20 @@ public final class WidgetCheck extends Instrumentation {
         }
         throw new IOException("No "+label+" prompt (accept="+accept+")");
     }
+    // Use the same gate as Menu → Reload. A harmless marker stands in for
+    // reloading so the test can reopen the form and verify the kept image.
+    private void reloadGate(Activity activity,boolean expected)throws Exception{
+        java.lang.reflect.Method gate=activity.getClass().getDeclaredMethod("whenClear",Runnable.class);
+        gate.setAccessible(true);
+        CountDownLatch allowed=new CountDownLatch(1);
+        runOnMainSync(()->{
+            try{gate.invoke(activity,(Runnable)allowed::countDown);}
+            catch(Exception e){throw new AssertionError(e);}
+        });
+        js("true"); // Wait for the WebView's preceding draft check.
+        if(allowed.await(expected?3:1,TimeUnit.SECONDS)!=expected)
+            throw new IOException("Unexpected Reload gate, expected allowed="+expected);
+    }
     private void feedback(Activity activity)throws Exception{
         // No microphone permission. A command-shaped transcription must stay in the form.
         if(activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -192,10 +206,17 @@ public final class WidgetCheck extends Instrumentation {
         tapReport("report-capture");
         reportPrompt(activity,"Capture",true);
         waitFor("!byId('report-preview').hidden&&byId('report-preview').width>0&&!byId('report-save').disabled");
+        js("byId('report-actions').children[1].click();true");
+        waitFor("!byId('hub-report').open&&byId('hub-report').hasAttribute('data-draft')");
+        reloadGate(activity,false);
+        tapReport("report-bug");
+        waitFor("byId('hub-report').open&&!byId('report-preview').hidden&&byId('report-text').value==='Check the fictional sunscreen label'");
         js("dataHub('feedbackList').then(r=>window.unsaved=r.result.entries.length);true");
         waitFor("window.unsaved===0");
         js("byId('report-save').click();true");
         waitFor("!byId('hub-report').open");
+        reloadGate(activity,true);
+        report("PASS manual Reload protected a closed report with its image and was allowed after save");
         js("dataHub('feedbackList').then(r=>window.saved=r.result.entries);true");
         waitFor("window.saved?.length===1&&saved[0].hasImage&&!saved[0].image&&saved[0].text==='Check the fictional sunscreen label'");
         js("dataHub('feedbackImage',{id:saved[0].id}).then(r=>window.jpeg=r.result.image);true");

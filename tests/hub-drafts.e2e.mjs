@@ -18,6 +18,7 @@ await runCheck({id:"hub-drafts",shots:"previews/v0.2/hub-drafts",brain:{lan:true
   const refused=await fetch(t.brain.url+"api/hub",{method:"POST",headers:{Origin:new URL(t.brain.url).origin,
     "X-Hub-Drafts":"1","X-Meadow-Token":"invalid-local-page","Content-Type":"application/json"},body:JSON.stringify({action:"home"})});
   t.check("an invalid host token gets no draft key",refused.status===403&&!refused.headers.has("X-Hub-Draft-Key"));
+  t.check("a stale PC page can recognize a restart before the next poll",(await refused.json()).code==="page-expired");
   await p.goto(t.brain.url+"hub");
   await $("shop").click();
   await $("grocery").fill("Bartlett pears");
@@ -32,11 +33,49 @@ await runCheck({id:"hub-drafts",shots:"previews/v0.2/hub-drafts",brain:{lan:true
   await $("timer-name").fill("Black tea");
   await $("seconds").fill("20");
   await $("timer-name").blur();
+  // Widget previews have a short-lived server token and editable fields
+  // outside the encrypted handoff. They must stay open on this page.
+  const editor=await p.context().newPage();
+  editor.setDefaultTimeout(11000);
+  editor.on("pageerror",e=>t.errors.push(e.message));
+  await editor.goto(t.brain.url+"hub");
+  await editor.locator("#shop").click();
+  await editor.locator("#grocery").fill("Basil");
+  await editor.locator("#dismiss").click();
+  const click=async name=>editor.getByRole("button",{name,exact:true}).click();
+  await click("Today");
+  await editor.locator("#open-widgets").click();
+  await click("New checklist");
+  await click("Edit details");
+  const title=editor.getByLabel("Widget name",{exact:true});
+  await title.fill("Garden supplies");
+  await title.blur();
   const version="0.2.99-preview.2";
   await t.brain.restart(["--test-version",version]);
   const poll=()=>p.evaluate(()=>window.dispatchEvent(new Event("online")));
   await poll();
   await $("keep-drafts").waitFor();
+  const editorPoll=()=>editor.evaluate(()=>window.dispatchEvent(new Event("online")));
+  await editorPoll();
+  await editor.locator("#new-build").waitFor();
+  const blocked=async()=>await editor.locator("#keep-drafts").isHidden()&&
+    /widget/i.test(await editor.locator("#update-note").innerText());
+  t.check("an edited widget cannot be handed off as an ordinary draft",
+    await blocked()&&await title.inputValue()==="Garden supplies"&&await editor.locator("#grocery").inputValue()==="Basil");
+  await click("Cancel edits");
+  await editorPoll();
+  t.check("the preview alone still prevents a partial reload",await blocked()&&await editor.locator("#widget-draft").isVisible());
+  await click("Install widget");
+  await editor.locator("#reply").filter({hasText:/Copy your widget/}).waitFor();
+  t.check("a stale install response leaves the preview available to copy",await editor.locator("#widget-draft").isVisible());
+  await click("Discard");
+  await editorPoll();
+  await editor.locator("#keep-drafts").click();
+  await editor.locator("#reply").filter({hasText:/Check your drafts/}).waitFor();
+  t.check("discarding just the preview allows the grocery to transfer, with no install",
+    await editor.locator("#grocery").inputValue()==="Basil"&&await editor.locator("#widget-draft").isHidden()&&
+    !(await t.state()).library.cards.length);
+  await editor.close();
   t.check("an expired local page offers recovery without a false connection warning",
     await $("offline").isHidden()&&await $("timer-name").inputValue()==="Black tea"&&sent.length===0);
   await t.shot("update",p);

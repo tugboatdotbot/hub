@@ -88,9 +88,14 @@ async function api(action,params={},poll,cancel){
     body:JSON.stringify(lock?{caller:"shell",method:action,params}:{action,params})
   });
   if(action==="home"&&poll===epoch)update.check(res);
-  if(host&&res.status===403&&res.headers.get("X-Hub-Build")&&update.expired())
-    throw Object.assign(new Error("Hub updated. Reload with drafts before sending."),{status:403});
   const obj=await res.json();
+  if(host&&res.status===403&&res.headers.get("X-Hub-Build")&&(obj.code==="page-expired"||update.expired())){
+    // The PC can restart between polls. A stale page token is distinct from
+    // a revoked widget grant, which must still close the preview.
+    if(obj.code==="page-expired"&&(action==="changeWidget"||action==="installWidget"))
+      throw new Error("Hub updated. Copy your widget changes before discarding the preview.");
+    throw Object.assign(new Error("Hub updated. Check the update notice before sending."),{status:403});
+  }
   const token=receive(obj.feedback);
   if(!obj.ok)throw Object.assign(new Error(obj.error||"Please reload this screen."),{code:obj.code,status:res.status,feedback:token});
   if(token)obj.result.feedback=token;
