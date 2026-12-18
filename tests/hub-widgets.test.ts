@@ -9,6 +9,8 @@ import {openDatabase} from "../src/core/db.ts";
 import {hubRequest} from "../src/core/hub.ts";
 import {starterEntry} from "../src/core/studio.ts";
 import {prepareTabletDraft} from "../src/core/widget-builder.ts";
+import {visibleWidgets} from "../src/core/hub-widgets.ts";
+import {widgetDisplay} from "../src/shell/hub-widget-display.js";
 import {identity} from "../src/core/blueprint.ts";
 
 const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
@@ -99,7 +101,9 @@ test("permission binds one widget edition to one screen and rechecks stale taps"
   const grant=await install("checklist");
   const secret=await install("morning");
   const list=()=>call(screen,"home").widgets;
-  const [first]=call(WALL,"home").widgets;
+  const [first,privateCard]=call(WALL,"home").widgets;
+  assert.match(first.displayKey,/^[a-f0-9]{32}$/);
+  assert.equal(privateCard.displayKey,undefined);
   const tap={id:first.id,op:"toggle",index:1,revision:first.revision,day:first.day};
   assert.deepEqual(list(),[]);
   assert.throws(()=>call(screen,"widgetTap",tap),{status:403});
@@ -107,13 +111,18 @@ test("permission binds one widget edition to one screen and rechecks stale taps"
   assert.throws(()=>call(WALL,"showWidget",secret),{status:409});
   assert.throws(()=>call(WALL,"showWidget",{...grant,edit:"other"}),{status:409});
   call(WALL,"showWidget",grant);
-  assert.deepEqual(list(),[first]);
+  const key=list()[0].displayKey;
+  assert.match(key,/^[a-f0-9]{32}$/);
+  assert.notEqual(key,first.displayKey);
+  assert.deepEqual(list(),[{...first,displayKey:key}]);
   assert.equal(list()[0].edit,undefined);
   assert.equal(call(screen,"home").display,false);
   assert.deepEqual(call(other,"home").widgets,[]);
   assert.throws(()=>call(other,"widgetTap",tap),{status:403});
   call(screen,"widgetTap",tap);
   assert.equal(call(WALL,"home").widgets[0].tasks[1].done,true);
+  assert.equal(list()[0].displayKey,key);
+  assert.equal(call(WALL,"home").widgets[0].displayKey,first.displayKey);
   assert.throws(()=>call(screen,"widgetTap",tap),{status:409});
   call(WALL,"hideWidget",grant);
   assert.deepEqual(list(),[]);
@@ -124,9 +133,35 @@ test("permission binds one widget edition to one screen and rechecks stale taps"
   assert.deepEqual(list(),[]);
   assert.throws(()=>call(WALL,"showWidget",grant),{status:409});
   call(WALL,"showWidget",next);
+  assert.notEqual(list()[0].displayKey,key);
   assert.equal(list().length,1);
   wall.household.reconcile([], [{id:device,person:"someone",pairedAt:Date.now()}]);
   assert.deepEqual(list(),[]);
+});
+
+test("the painting follows the real home clock, weekdays and midnight cutoff",async t=>{
+  const {wall}=home(t);
+  const reminder=starterEntry("reminder");
+  const id=identity(reminder.recipe);
+  const display=widgetDisplay({storage:null});
+  const at=(day:number,h:number,m:number)=>{
+    display.update(visibleWidgets(wall,WALL,new Date(2026,11,day,h,m).getTime()),{demo:true});
+    return display.current()?.reason;
+  };
+  const config={title:"Swimming",items:["Goggles"],days:[5],time:"16:15"};
+  await wall.library.request("install",{id,recipe:reminder.recipe,config});
+  assert.equal(at(17,16,15),undefined);
+  assert.equal(at(18,16,14),undefined);
+  assert.equal(at(18,16,15),"due");
+  assert.equal(at(18,17,14),"due");
+  assert.equal(at(18,17,15),undefined);
+  display.pin(id);
+  assert.equal(at(18,17,16),"pinned");
+  await wall.library.request("remove",{id,expected:wall.library.data.installs[id].edit});
+  await wall.library.request("install",{id,recipe:reminder.recipe,config:{...config,time:"23:45"}});
+  assert.equal(at(18,23,44),undefined);
+  assert.equal(at(18,23,45),"due");
+  assert.equal(at(19,0,0),undefined);
 });
 
 const make={...idea,widgetBuilder:true};
