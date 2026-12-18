@@ -9,7 +9,7 @@ import {getKV,setKV} from "./db.ts";
 import {now} from "./clock.ts";
 import {hubRequest,runHubIntent} from "./hub.ts";
 import {chatGptStatus,chatGptStructured} from "./codex-draft.ts";
-import {eligibleWords,intentInstructions,intentSchema,validateIntent,type Context} from "./ask-intent.ts";
+import {eligibleWords,expandPreviewChoice,intentPrompt,validateIntent,type Context} from "./ask-intent.ts";
 import {checkIdea,tabletRecipe} from "./studio.ts";
 import {prepareTabletDraft} from "./widget-builder.ts";
 import {answer,plan,type Plan,type Mode} from "./ask-tools.ts";
@@ -21,7 +21,11 @@ type Provider={
   propose:(text:string,context:Context,signal:AbortSignal)=>Promise<unknown>};
 export const askProvider:Provider={
   ready:chatGptStatus,build:tabletRecipe,buildChecksLogin:true,
-  propose:(text,context,signal)=>chatGptStructured(intentInstructions,intentSchema,JSON.stringify({...context,text}),"intent",undefined,signal)
+  propose:async(text,context,signal)=>{
+    const {instructions,schema,input}=intentPrompt(text,context);
+    const raw=await chatGptStructured(instructions,schema,input,"intent",undefined,signal);
+    return context.preview?expandPreviewChoice(raw):raw;
+  }
 };
 type History={key:string;turns:Context["turns"];expires:number};
 type Ticket={key:string;requestId:string;plan:Plan;expires:number;history:History};
@@ -331,7 +335,7 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
   if(!eligibleWords(text)||!["typed","speech","conversation","follow"].includes(mode))
     throw new Refusal(400,"Use one request of up to 500 characters.");
   const prior=typeof p.continuation==="string"?s.history.get(p.continuation):undefined;
-  const turns=prior&&prior.key===key&&prior.expires>Date.now()?prior.turns:[];
+  const turns=p.preview!==true&&prior&&prior.key===key&&prior.expires>Date.now()?prior.turns:[];
   const context={turns,preview:p.preview===true};
   if(s.active.has(key))return review("ChatGPT is finishing another request on this screen. Try again shortly.");
   s.active.add(key);
@@ -369,6 +373,7 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
         message:"Did you mean “"+next.label+"”? Confirm on screen or edit your words."};
     }
     const result=answer(wall,current,intent,text,context.preview,p.hasWidget===true);
+    if(context.preview||intent.kind==="widget")return result;
     return {...result,continuation:continuation(s,history)};
   }catch(e){return e instanceof Refusal?review(e.message):review("I couldn’t prepare that request. Try again.");}
 }

@@ -12,7 +12,7 @@ import { listRecords } from "../src/core/records.ts";
 import { runningTimers } from "../src/core/timers.ts";
 import { hubRequest } from "../src/core/hub.ts";
 import { askAction, askState, offerInterpretation, updateScreens } from "../src/core/ask.ts";
-import { validateIntent } from "../src/core/ask-intent.ts";
+import { expandPreviewChoice, intentPrompt, validateIntent } from "../src/core/ask-intent.ts";
 import { chatGptStructured } from "../src/core/codex-draft.ts";
 
 const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
@@ -196,6 +196,56 @@ test("dates and subjects follow the current conversation, bounded to five turns 
   for(let i=0;i<7;i++)latest=await ask("Time "+i,latest.continuation);
   assert.deepEqual(turns.at(-1),["Time 1","Time 2","Time 3","Time 4","Time 5"]);
   await ask("Time please");assert.deepEqual(turns.at(-1),[]);
+});
+
+test("the preview classifier can only propose an edit, install, discard or no action",()=>{
+  const context={preview:true,turns:[{text:"What time is it?",kind:"time",day:"",period:"",detail:""}]} as const;
+  const words="Remove a water bottle";
+  const preview={preview:true,turns:[...context.turns]};
+  const prompt=intentPrompt(words,preview);
+  assert.equal(prompt.input,words);
+  assert.deepEqual(prompt.schema.required,["kind"]);
+  for(const kind of ["widgetEdit","widgetInstall","widgetDiscard","decline","clarify"]){
+    const choice=expandPreviewChoice({kind});
+    assert.equal(validateIntent(words,choice,preview)?.kind,kind);
+  }
+  for(const bad of [null,"widgetEdit",{kind:"timer"},{kind:"grocery"},{kind:"widgetEdit",action:"add"}])
+    assert.equal(expandPreviewChoice(bad),undefined);
+  const normal=intentPrompt("Tomorrow?",{...preview,preview:false});
+  assert.deepEqual(JSON.parse(normal.input).turns,[{kind:"time",text:"What time is it?"}]);
+});
+
+test("edits never carry prior conversation, leak a draft into the next turn or change groceries",async t=>{
+  const {wall,access,enable,grant,ai,items}=home(t);
+  const sent:string[]=[];
+  offerInterpretation(wall,{ready:async()=>"ready",propose:async(text,context)=>{
+    sent.push(text);
+    assert.deepEqual(context.turns,[]);
+    if(!context.preview)return text===rain?rainIdea:proposal("widget");
+    if(text==="Add snacks and juice")return {...proposal("grocery"),items:["snacks","juice"]};
+    return proposal("widgetEdit");
+  }});
+  await enable();access("allowKitchen");await grant();
+  for(const user of [WALL,tablet]){
+    const ask=(text:string,preview=false,continuation="")=>ai("interpretAsk",{
+      text,preview,continuation,key:askState(wall,user)?.key,requestId:"preview-route-"+sent.length,mode:"conversation"
+    },user);
+    const creation=await ask("Make a swim checklist");
+    assert.equal(creation.continuation,undefined);
+    const prior=await ask(rain);
+    assert.ok(prior.continuation);
+    for(const words of ["Remove a water bottle","Rename goggles to blue goggles",
+      "Change goggles to blue goggles, remove the bottle, add a snack and move it to 4:30"]){
+      const edit=await ask(words,true,prior.continuation);
+      assert.equal(edit.operation,"widgetEdit");
+      assert.equal(edit.continuation,undefined);
+    }
+    const wrong=await ask("Add snacks and juice",true,prior.continuation);
+    assert.equal(wrong.kind,"review");
+    assert.equal(wrong.ticket,undefined);
+    assert.equal(items().length,0);
+  }
+  assert.equal(sent.length,12);
 });
 
 test("spoken fifteen and fifty require review, named timers and calendar events become drafts",async t=>{
