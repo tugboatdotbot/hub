@@ -48,9 +48,13 @@ The [interpreter](../../src/core/library-runtime.ts) checks each draft with samp
 
 ## Optional AI on the home computer
 
-Installations run without AI. The standard trial uses offline templates.
+**On the PC running your saved home**, open **Today → Widgets → Create from an idea**. Choose **Use ChatGPT**. Hub checks the local [Codex sign-in](https://developers.openai.com/codex/auth/) without sending your idea or making a model request. If needed, open Codex on that PC, sign in with ChatGPT and select **Check again** in Hub. Once ready, choose **Use ChatGPT**. An API key cannot enable this option.
 
-For personal PC use, run `node tools/trial.mjs --catalog --chatgpt`. The host checks for a [ChatGPT sign-in in Codex](https://developers.openai.com/codex/auth/) on each creation. Only the host screen can request `draft` with `via: "chatgpt"`. Linked screens use `offline: true`. The host sends the typed idea and Hub’s recipe instructions and schema. Leave personal details out. The connector supplies no readings, household records or service keys. A separate read-only Codex session returns JSON. Hub validates the draft before showing it. The user chooses whether to install it. The `balcony` action loads a saved example locally.
+**Create with ChatGPT** sends your idea and Hub’s recipe instructions and format. **Revise with ChatGPT** sends only your new words and the edit instructions and format. Each request uses the ChatGPT plan signed in to Codex on this PC. Leave private details out. Hub checks sign-in each time, runs Codex in a separate read-only session and validates the JSON reply. Review the result before choosing **Install**.
+
+Choose **Use offline templates** for an individual idea or **Turn off ChatGPT** to switch back. Both keep your text. Stopping the home also turns off the connection. The choice stays out of backups and transfers. Linked screens, the sample home and homes started offline never offer setup. Installed applets work without AI.
+
+The creator uses the same PIN and host checks as the catalog. Only an eligible PC can call `chatGptSetup`. An empty parameter object checks sign-in, `{enabled:true}` checks and enables, and `{enabled:false}` turns off without a check. A draft or revision still requires `via: "chatgpt"` on the host. The separate developer trial `node tools/trial.mjs --catalog --chatgpt` selects ChatGPT at startup. Restart that trial without the flag to return to offline templates.
 
 To connect other services, set the following in the host process environment and run `node tools/trial.mjs --catalog --services`. This also enables normal weather and any explicitly configured readers. Keep secrets out of files distributed to screens.
 
