@@ -1,7 +1,7 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
 # Use the same development key directory as build.ps1, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume","back")][string]$Step='check',[string]$Voice='heart',[string]$Samples,
+      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume","back","feedback")][string]$Step='check',[string]$Voice='heart',[string]$Samples,
       [string]$SigningDirectory="$PSScriptRoot\..\..\..\build\android")
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"

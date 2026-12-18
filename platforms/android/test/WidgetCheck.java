@@ -107,6 +107,93 @@ public final class WidgetCheck extends Instrumentation {
                 throw new IOException("Back changed the remembered voice mode");
         }
     }
+    // Go through the real WebView and Android approval dialogs. Only the test
+    // APK can substitute generated audio at the end of the capture step.
+    private static Object member(Object target,String name)throws Exception{
+        java.lang.reflect.Field field=target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+    private void reportPrompt(Activity activity,String label,boolean accept)throws Exception{
+        String pcm=accept&&label.equals("Dictate")?Base64.encodeToString(sample("add"),Base64.NO_WRAP):null;
+        for(int n=0;n<100;n++){
+            boolean[] handled={false};
+            runOnMainSync(()->{
+                try{
+                    Object tools=member(activity,"report");
+                    if(tools==null)return;
+                    AlertDialog dialog=(AlertDialog)member(tools,"prompt");
+                    if(dialog==null||!dialog.isShowing())return;
+                    if(!label.contentEquals(dialog.getButton(AlertDialog.BUTTON_POSITIVE).getText()))
+                        throw new AssertionError("Expected "+label+" confirmation");
+                    if(!accept)dialog.cancel();
+                    else if(pcm==null)dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    else{
+                        int id=(Integer)member(tools,"request");
+                        dialog.dismiss();
+                        java.lang.reflect.Method m=tools.getClass().getDeclaredMethod("transcribe",int.class,String.class);
+                        m.setAccessible(true);
+                        view.post(new Runnable(){
+                            int retries=30;
+                            public void run(){
+                                if(!view.hasWindowFocus()&&retries-- > 0){view.postDelayed(this,50);return;}
+                                try{m.invoke(tools,id,pcm);}catch(Exception e){throw new AssertionError(e);}
+                            }
+                        });
+                    }
+                    handled[0]=true;
+                }catch(Exception e){throw new AssertionError(e);}
+            });
+            if(handled[0])return;
+            SystemClock.sleep(100);
+        }
+        throw new IOException("No "+label+" prompt");
+    }
+    private void feedback(Activity activity)throws Exception{
+        // No microphone permission. A command-shaped transcription must stay in the form.
+        if(activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            throw new IOException("Use the fresh emulator without microphone permission");
+        js("window.byId=id=>document.getElementById(id);byId('later')?.click();"+
+            "window.callHub=(action,params={})=>fetch('/api/hub',{method:'POST',body:JSON.stringify({action,params})});"+
+            "window.dataHub=(...args)=>callHub(...args).then(r=>r.json());"+
+            "dataHub('home').then(r=>window.initial=r);true");
+        waitFor("window.initial?.feedback?.manage&&!initial.feedback.enabled&&!byId('feedback-open').hidden&&byId('report-bug').hidden");
+        js("dataHub('feedbackSet',{enabled:true}).then(()=>window.dispatchEvent(new Event('online')));true");
+        waitFor("!byId('report-bug').hidden");
+        runOnMainSync(()->toolbarButton(activity.getWindow().getDecorView(),"More").performClick());
+        waitFor("!byId('tools').hidden");
+        js("byId('report-bug').click();true");
+        waitFor("byId('hub-report').open&&!byId('report-dictate').disabled&&!byId('report-capture').hidden");
+        js("byId('report-dictate').click();true");
+        reportPrompt(activity,"Dictate",false);
+        waitFor("byId('report-dictate').textContent==='Dictate'&&!byId('report-text').value");
+        js("byId('report-dictate').click();true");
+        reportPrompt(activity,"Dictate",true);
+        waitFor("byId('report-text').value.length>0&&!byId('report-save').disabled");
+        report("Offline dictation heard "+js("byId('report-text').value"));
+        js("byId('report-text').value='Check the fictional sunscreen label';byId('report-text').dispatchEvent(new Event('input'));"+
+           "byId('report-capture').click();true");
+        reportPrompt(activity,"Capture",false);
+        waitFor("byId('report-preview').hidden&&!byId('report-capture').disabled&&!byId('report-save').disabled");
+        js("byId('report-capture').click();true");
+        reportPrompt(activity,"Capture",true);
+        waitFor("!byId('report-preview').hidden&&byId('report-preview').width>0&&!byId('report-save').disabled");
+        js("dataHub('feedbackList').then(r=>window.unsaved=r.result.entries.length);true");
+        waitFor("window.unsaved===0");
+        js("byId('report-save').click();true");
+        waitFor("!byId('hub-report').open");
+        js("dataHub('feedbackList').then(r=>window.saved=r.result.entries);true");
+        waitFor("window.saved?.length===1&&saved[0].hasImage&&!saved[0].image&&saved[0].text==='Check the fictional sunscreen label'");
+        js("dataHub('feedbackImage',{id:saved[0].id}).then(r=>window.jpeg=r.result.image);true");
+        waitFor("window.jpeg?.startsWith('data:image/jpeg;base64,/9j/')&&jpeg.length<328000");
+        js("callHub('feedbackReport',{image:'A'.repeat(361000)}).then(async r=>{window.large=r.status;"+
+            "window.afterLarge=await dataHub('home')});true");
+        waitFor("window.large===413&&window.afterLarge?.ok&&JSON.stringify(afterLarge.result.timers)===JSON.stringify(initial.result.timers)"+
+            "&&JSON.stringify(afterLarge.result.shopping)===JSON.stringify(initial.result.shopping)");
+        js("dataHub('feedbackSet',{enabled:false}).then(()=>dataHub('feedbackList')).then(r=>window.remain=r.result.entries.length);true");
+        waitFor("window.remain===0");
+        report("PASS separate dictation, native consent, approved image, one save, 413 recovery and erase");
+    }
     private String js(String code)throws Exception{
         BlockingQueue<String> out=new ArrayBlockingQueue<>(1);
         runOnMainSync(()->view.evaluateJavascript(code,v->out.offer(v==null?"null":v)));
@@ -208,6 +295,10 @@ public final class WidgetCheck extends Instrumentation {
                 js("window.testDraft=document.getElementById('widget-draft');document.getElementById('read-replies').checked=false;"+
                    "const original=window.fetch;window.fetch=async(...args)=>{let r=await original(...args);"+
                    "if(args[0]==='/api/speech')window.heard=(await r.clone().json()).result?.text;return r;};true");
+                if(step.equals("feedback")){
+                    feedback(activity);
+                    result.putString("stream","\nPASS offline feedback\n");finish(Activity.RESULT_OK,result);return;
+                }
                 if(step.equals("prepare")){
                     // Before consent, the model can load but capture must stay off.
                     String permission=android.Manifest.permission.RECORD_AUDIO;
