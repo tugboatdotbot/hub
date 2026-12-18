@@ -70,12 +70,15 @@ export function suggestWidget(wall:Wall,from:Asker,text:unknown,key:unknown){
 }
 
 export function visibleWidgets(wall:Wall,from:Asker,t:number){
-  if(from===WALL)return wall.library.live(t).cards;
-  const grants=wall.household.widgetGrants(from);
-  if(!grants.length)return [];
-  const allowed=new Set(widgetOptions(wall).filter(x=>x.shareable&&
-    grants.some(g=>g.id===x.id&&g.edit===x.edit)).map(x=>x.id));
-  return wall.library.live(t).cards.filter(card=>allowed.has(card.id));
+  const grants=from===WALL?[]:wall.household.widgetGrants(from);
+  if(from!==WALL&&!grants.length)return [];
+  // A screen may remember a favorite without retaining its contents or grant.
+  // Progress keeps this key. A changed installation, home or screen does not.
+  const keys=new Map(widgetOptions(wall).filter(x=>x.shareable&&(from===WALL||
+    grants.some(g=>g.id===x.id&&g.edit===x.edit))).map(x=>[x.id,
+      fingerprint(JSON.stringify(["painting",from.device,x.id,x.edit])).slice(0,32)]));
+  return wall.library.live(t).cards.filter(card=>from===WALL||keys.has(card.id))
+    .map(card=>({...card,displayKey:keys.get(card.id)}));
 }
 export function widgetTap(wall:Wall,from:Asker,p:Record<string,unknown>,t:number){
   const {id,day,revision,index,op}=p;
