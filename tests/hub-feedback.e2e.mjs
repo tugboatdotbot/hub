@@ -104,6 +104,21 @@ await runCheck({id:"hub-feedback",shots:"previews/v0.2/hub-feedback",
   t.check("the bug report returns to the unfinished Ask and survives closing",
     await $("words").inputValue()==="A draft to finish later"&&await $("home-settings").getAttribute("target")==="_blank"&&
     await $("report-bug").innerText().then(s=>s.includes("Continue")));
+  const upgraded=r=>r.request().postDataJSON().action==="home"?
+    r.fulfill({status:403,headers:{"X-Hub-Build":"next/build"},json:{ok:false}}):r.continue();
+  await pc.route("**/api/hub",upgraded);
+  await sync(pc);
+  await $("update-note").filter({hasText:"copy your draft"}).waitFor();
+  await $("report-hint").filter({hasText:"offline draft"}).waitFor();
+  await click(pc,"Report a bug");
+  t.check("an expired PC page keeps a report reachable without capture, reload or submission",
+    await $("report-text").inputValue()==="A test report about a clipped heading"&&await $("report-save").isDisabled()&&
+    await $("report-capture").isHidden()&&await $("keep-drafts").isHidden()&&!counter("feedbackReport"));
+  await click(pc,"Keep draft");
+  await pc.unroute("**/api/hub",upgraded);
+  await sync(pc);
+  await $("feedback-notice").waitFor();
+  await $("tools-button").click();
   await click(pc,"Report a bug");
   t.check("reporting from Ask leaves both drafts in place",
     await $("request").isVisible()&&await $("report-text").inputValue()==="A test report about a clipped heading");

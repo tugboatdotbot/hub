@@ -296,13 +296,14 @@ export function bugReporter({api,reply,wall}){
     }else if(!enabled&&dialog.open&&wasEnabled){
       stop();
       status.textContent="Offline. Your draft stays in this tab.";
-    }else if(enabled&&!wasEnabled&&dialog.open&&!saving){
+    }else if(enabled&&!wasEnabled&&(dialog.open||hasDraft())&&!saving){
       status.textContent="Back online. Review your draft before saving.";
     }
     render();
   }
   function open(){
-    if(!enabled||document.hidden||document.querySelector("dialog[open]"))return;
+    if((!enabled&&!hasDraft())||document.hidden||document.querySelector("dialog[open]"))return;
+    if(!enabled)status.textContent="Offline. Copy your text before discarding the report or refreshing.";
     confirm.hidden=true;
     form.hidden=actions.hidden=false;
     dialog.showModal();

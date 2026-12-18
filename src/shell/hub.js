@@ -98,8 +98,7 @@ async function api(action,params={},poll,cancel){
     displayRecognition(obj.recognition,obj.result.kitchen);
     interpreter.show(obj.ask);
     feedback.update(obj.feedback,obj.result,obj.ask);
-    reporter.update(obj.feedback??{enabled:false});
-    $("report-bug").hidden=!obj.feedback?.enabled;
+    updateReporter(obj.feedback??{enabled:false});
   }
   return obj.result;
 }
@@ -423,8 +422,7 @@ async function refresh(){
   } catch(e) {
     if(current!==epoch)return;
     feedback.update();
-    reporter.update();
-    $("report-bug").hidden=true;
+    updateReporter();
     if(host&&sheet.open&&$("inside").querySelector("article[data-expires]"))sheet.close();
     window.hubKitchen=false;
     displayRecognition(null,false,true);
@@ -1060,14 +1058,25 @@ const wall=wallScreen({
 });
 const timerForm=mountTimer({api,act,busy:()=>busy,track,reply,wall});
 const reporter=bugReporter({api,reply,wall});
+let reportsEnabled=false;
+function reportEntry(){
+  const draft=reporter.hasDraft();
+  // A PC update can expire the page token. Let the author copy a kept
+  // report without enabling any capture, submission or history access.
+  $("report-bug").hidden=!reportsEnabled&&!(host&&draft);
+  $("report-hint").textContent=draft?(reportsEnabled?"Continue your draft":"Review your offline draft"):"Describe a problem";
+}
+function updateReporter(state){
+  reportsEnabled=!!state?.enabled;
+  reporter.update(state);
+  reportEntry();
+}
 $("report-bug").onclick=()=>{
   if(busy||$("report-bug").hidden||wall.current()!=="tools"||document.querySelector("dialog[open]"))return;
   wall.leaveTools();
   reporter.open();
 };
-$("hub-report").addEventListener("close",()=>{
-  $("report-hint").textContent=reporter.hasDraft()?"Continue your draft":"Describe a problem";
-});
+$("hub-report").addEventListener("close",reportEntry);
 const builder=widgetBuilder({api,act,wall,refresh,reply,el,button,busy:()=>busy,revise:(...args)=>creator.revise(...args)});
 const creator=widgetCreator({api,act,wall,builder,interpreter,busy:()=>busy,refresh,reply});
 const renderWidgets=mountWidgets({el,button,api,act,host,linked:buildsWidgets&&!localHome,create(example){
