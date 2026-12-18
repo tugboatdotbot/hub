@@ -1,5 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {starterEntry} from "../src/core/studio.ts";
+import {view} from "../src/core/library-runtime.ts";
 import {widgetDisplay} from "../src/shell/hub-widget-display.js";
 
 function store(){
@@ -112,5 +114,39 @@ test("blocked storage and damaged preferences do not interrupt the painting",()=
     assert.equal(display.current().card,counter);
     display.unpin();
     assert.equal(display.current(),null);
+  }
+});
+
+test("a scheduled card gets one elapsed hour through a change of clocks",()=>{
+  const zone=process.env.TZ;
+  try{
+    // Only this test process changes zone. The paired screen follows the home.
+    process.env.TZ="America/New_York";
+    const entry=starterEntry("reminder");
+    entry.config.days=[0];
+    const window=(time:string,utc:string)=>{
+      entry.config.time=time;
+      const start=Date.parse(utc);
+      const card=(minutes:number)=>({...view(entry,start+minutes*60000,{}),id:swim.id,displayKey:swim.displayKey});
+      const display=widgetDisplay({storage:store()});
+      assert.equal(card(-1).active,false);
+      display.update([card(0)]);
+      assert.equal(display.current()?.reason,"due");
+      assert.equal(display.dismiss(swim.id),true);
+      for(let minute=1;minute<120;minute++){
+        const item=card(minute);
+        assert.equal(item.active,minute<60,utc+" + "+minute);
+        display.update([item]);
+        assert.equal(display.current(),null);
+      }
+    };
+    // First 1:30 in autumn. A skipped 2:15 in spring moves with the clock.
+    window("01:30","2026-11-01T05:30Z");
+    window("01:00","2026-11-01T05:00Z");
+    window("01:30","2026-03-08T06:30Z");
+    window("02:15","2026-03-08T07:15Z");
+  }finally{
+    if(zone===undefined)delete process.env.TZ;
+    else process.env.TZ=zone;
   }
 });

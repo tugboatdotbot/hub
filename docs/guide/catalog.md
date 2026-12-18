@@ -30,6 +30,8 @@ The [widget service](../../src/core/hub-widgets.ts) checks permission for each s
 
 The [display rules](../../src/shell/hub-widget-display.js) put timed reminders first in start-time order, then active conditions, then the favorite. **Hide** lasts until the condition ends or the day changes. The [home](../../src/core/library-runtime.ts) checks the schedule and readings. Rain needs at least a 50% chance. Sunset runs from 45 minutes before to 15 minutes after sunset. A geomagnetic storm needs Kp 5 or higher between 6 pm and 6 am.
 
+A timed reminder lasts up to one hour or until local midnight. When clocks go back, Hub uses the first occurrence of the scheduled time. When clocks skip forward an hour, a reminder set for 2:15 am in the skipped hour starts at 3:15 am.
+
 ## Revise a draft
 
 On the home PC, choose **Today → Widgets → Create with AI**. In the sample home, choose **More templates** instead. Create widgets on the sample PC. The sample phone cannot create them.
