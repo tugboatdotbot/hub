@@ -239,6 +239,7 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise,
             " The installed list starts fresh.";
         });
         toggle.setAttribute("role","checkbox");
+        toggle.setAttribute("aria-label",item);
         toggle.setAttribute("aria-checked","false");
         row.append(toggle);
         list.append(row);
