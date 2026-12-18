@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.47 · Choose a template or describe an applet
+
+- On a saved PC home, **Today → Widgets → Create with AI** shows whether AI is available before you start. If setup or generation fails, Hub keeps your words so you can try again.
+- On a linked kitchen screen, review your idea before sending it to the home PC. Open **More → Applet ideas** there to continue. Hub no longer guesses a template from a description.
+- For offline use, choose **New checklist** or **New counter** under **Today → Widgets**. You can still edit the preview by voice. [See the steps](docs/guide/README.md#make-a-widget-by-voice).
+
 ## v0.2.0-preview.46 · Add several groceries at once
 
 - With **ChatGPT for Ask** on, try “Add brown rice and pears to my shopping list.” With **Keep talking** on, follow up with “And add a dozen eggs and green beans too.”
