@@ -27,7 +27,7 @@
     <div id="utilities" hidden>
       <button id="wake-stop" hidden>Stop listening</button>
       <button id="speak" hidden>Speak</button>
-      <button id="tools-button" aria-label="More" data-open="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1m6.9 0h.1m6.9 0h.1" stroke-width="3.4"/></svg></button>
+      <button id="tools-button" data-open="tools" aria-controls="tools" aria-expanded="false" title="More &amp; settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>More</button>
     </div>
     <div id="stage">
       <div id="messages">
@@ -85,7 +85,7 @@
             <button id="open-widgets" data-open="widgets" class="more-link" hidden></button>
             <p id="awaiting" hidden></p>
             <div id="extras" class="bar" hidden></div>
-            <button data-open="tools" class="more-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg> More &amp; settings</button>
+            <button data-open="tools" class="more-link" aria-controls="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg> More &amp; settings</button>
           </section>
           <section id="notes" class="panel" aria-live="polite" hidden></section>
           <section id="widgets" class="panel" aria-live="polite" hidden></section>
@@ -112,15 +112,21 @@
             <button id="setup-done" class="primary">Back to the wall</button>
           </section>
           <section id="tools" class="panel" hidden>
-            <div class="line"><strong id="identity"></strong><small id="connection"></small></div>
+            <div class="line home-info"><strong id="identity"></strong><small id="connection"></small></div>
             <p id="screen-access" hidden></p>
-            <button id="getting-started" class="line" data-open="setup" hidden>Set up home</button>
-            <button id="widget-ideas" class="line soft" hidden></button>
-            <nav class="bar" aria-label="Home tools">
-              <button id="access" hidden>Access</button><a href="/settings">Settings</a>
-              <a href="/catalog">Applets</a><a href="/" id="back">Wall</a>
+            <nav aria-label="Home tools">
+              <a href="/settings" id="home-settings">Home settings<small>Town, people, calendars &amp; PIN</small></a>
+              <button id="access" aria-label="Access" aria-describedby="access-hint" hidden>Access<small id="access-hint">Link screens &amp; set permissions</small></button>
+              <a href="/settings#picture-title">Appearance<small>Painting, colors &amp; type</small></a>
+              <a href="/catalog">Applet catalog<small>Browse, create &amp; manage</small></a>
             </nav>
-            <h3>Voice</h3>
+            <div class="bar home-shortcuts">
+              <button id="getting-started" data-open="setup" hidden>Set up home</button>
+              <a href="/" id="back">Wall</a>
+              <button id="widget-ideas" hidden></button>
+            </div>
+            <small id="draft-links" hidden>Your draft stays here. Links open in a new tab.</small>
+            <h3 id="voice-title" tabindex="-1">Voice</h3>
             <div id="voice-tools">
               <div id="recognition" hidden>
                 <div role="status">
@@ -138,12 +144,12 @@
               <div class="bar" id="voice-options">
                 <button type="button" id="wake" aria-pressed="false" class="soft" hidden>Hey Tugboat</button>
                 <label><input type="checkbox" id="read-replies"> Read voice replies aloud</label>
-                <select id="reply-voice" aria-label="Reply voice" hidden></select>
+                <label class="voice-choice">Reply voice<select id="reply-voice" aria-label="Reply voice" hidden></select></label>
                 <button type="button" id="hear-voice" class="soft" hidden>Hear voice</button>
               </div>
               <small id="reply-state" role="status"></small>
               <details id="interpretation" hidden>
-                <summary>Understanding requests with ChatGPT</summary>
+                <summary>Understanding requests with ChatGPT <span id="interpret-current"></span></summary>
                 <strong id="interpret-status" role="status"></strong>
                 <p>Every Ask request and follow-up goes to ChatGPT using the PC owner’s plan. This includes nearby speech during Keep talking. Usage limits apply.</p>
                 <p>Hub sends text with up to five recent turns. It keeps audio and saved records out of these requests. Anyone using an approved screen can ask. This choice survives restarts.</p>
@@ -160,12 +166,15 @@
                 <button type="button" class="soft" id="voice-forget" hidden>Clear timings</button>
               </details>
             </div>
+            <h3>This screen</h3>
+            <p id="tablet-help" hidden></p>
             <details id="calendar-defaults" hidden>
               <summary>New events <span></span></summary>
               <label>Default calendar<select aria-label="Default calendar"></select></label>
               <small role="status"></small>
             </details>
             <label id="motion-setting" hidden><input type="checkbox" id="motion"> Moving painting</label>
+            <small id="motion-state"></small>
             <small id="art-note" role="status"></small>
             <footer><button type="button" id="history-open">What’s new</button><span id="version"></span></footer>
           </section>

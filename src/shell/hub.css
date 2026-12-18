@@ -48,7 +48,7 @@ body.open #painting { background:#0c1a1440 }
 #utilities { position:absolute; top:var(--inset); right:max(var(--inset),env(safe-area-inset-right)); display:flex; gap:9px }
 #utilities button,#dock,#moment { border:1px solid var(--rim); color:var(--air); background:var(--frost); border-radius:99px; backdrop-filter:blur(16px); box-shadow:0 2px 16px #122e271a }
 #utilities button { display:flex; align-items:center; justify-content:center; min-height:48px; min-width:48px; gap:8px; padding:10px 16px }
-#utilities #tools-button { padding:8px }
+#utilities #tools-button[aria-expanded=true] { color:#263b30; background:var(--air) }
 #speak::before { content:""; width:20px; height:20px; background:currentColor; mask:url("/icons/hub-mic.svg") center / contain no-repeat }
 #utilities #speak.listening { display:none }
 #utilities #wake-stop,#utilities #speak[aria-pressed=true] { color:#41170d; background:#ffe4d6 }
@@ -186,16 +186,24 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 #extras button { background:var(--paper); padding:10px 13px }
 .more-link { display:flex; align-items:center; gap:8px; margin-top:12px; padding:8px 0 }
 .more-link svg { width:19px }
-#tools nav { margin:14px 0; gap:5px }
+#tools { overflow-wrap:anywhere }
+.panel>.line.home-info { flex-wrap:wrap; gap:2px 12px; margin:0 0 12px; min-height:0; color:var(--ink-quiet) }
+#tools nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:8px }
+#tools nav>* { display:grid; gap:4px; text-align:left; align-content:start; padding:13px 15px }
+#tools nav small { display:block; font-weight:400; font-size:.9rem; line-height:1.35 }
+#tools .home-shortcuts { gap:4px 16px; margin-top:6px }
+#tools .home-shortcuts>* { display:flex; align-items:center; padding:8px 0; text-decoration:underline; text-underline-offset:4px }
+#draft-links,#motion-state { display:block; margin:6px 0 }
 #tools nav:has(>a[hidden]):not(:has(>button:not([hidden]))) { display:none }
-#tools nav a { display:flex; align-items:center }
-#calendar-defaults { margin-top:14px; border-top:1px solid var(--rule) }
+#calendar-defaults { margin-top:4px }
 #calendar-defaults summary { width:100%; padding-block:13px; overflow-wrap:anywhere }
 #calendar-defaults span { font-weight:400; color:var(--ink-quiet); margin-left:8px }
 #calendar-defaults select { margin:6px 0 }
 #calendar-defaults small { display:block; padding-bottom:8px }
-#tools h3,#motion-setting { border-top:1px solid var(--rule); padding-top:15px }
-#motion-setting { display:flex; gap:10px; align-items:center; cursor:pointer; margin-top:16px }
+#tools h3 { border-top:1px solid var(--rule); padding-top:16px; margin:12px 0 6px; font-size:1.15rem }
+#motion-setting { display:flex; gap:10px; align-items:center; cursor:pointer; min-height:46px }
+#tablet-help { font-size:.95rem }
+#interpret-current { margin-left:6px; color:var(--ink-quiet); font-weight:400 }
 #motion { width:20px; min-height:20px; height:20px; accent-color:var(--action) }
 #art-note,#voice { margin-top:10px }
 #voice-tip:not([hidden]) { display:block; margin-top:6px; color:var(--action) }
@@ -251,7 +259,6 @@ footer button { text-decoration:underline; text-underline-offset:4px }
 .permission-set .connection span { flex:1 1 145px; font-size:1rem }
 .permission-set .connection button { font-size:.96rem; max-width:100%; white-space:normal }
 #inside li { margin-bottom:12px }
-#getting-started { flex-wrap:wrap; gap:5px; padding:10px 15px; background:var(--soft); border-radius:16px; margin-top:14px; font-size:1rem }
 #welcome span { display:inline-block; font:normal 1.25rem var(--font-heading); padding-right:14px }
 #messages #welcome { padding:10px 12px 10px 20px }
 #first-actions { margin-top:14px; border-radius:18px; background:var(--soft); padding:14px 16px }
@@ -264,7 +271,6 @@ footer button { text-decoration:underline; text-underline-offset:4px }
 #setup-steps small { display:block; font-weight:400; margin-top:4px; line-height:1.4; font-size:.96rem }
 #setup-steps>* span+span { font-size:1.6rem; font-weight:400 }
 #screen-access,#awaiting { margin:12px 0; font-size:1rem }
-#tools #getting-started { display:flex; width:100%; min-height:46px }
 .pairing { text-align:center }
 .pairing meadow-qr { display:block; margin:10px auto; width:min(230px,78%) }
 .pairing strong { font-size:2rem; letter-spacing:.1em }
@@ -284,9 +290,11 @@ footer button { text-decoration:underline; text-underline-offset:4px }
 #reply-state:empty { display:none }
 #reply-state { color:var(--action) }
 #voice-options { gap:6px 12px; min-width:0 }
-#voice-options button, #reply-voice { width:auto; max-width:100%; min-height:40px; padding:7px 10px; font-size:.91rem }
+#voice-options button, #reply-voice { width:auto; max-width:100%; min-height:46px; padding:7px 10px; font-size:.95rem }
 #reply-voice { max-width:min(100%,230px) }
-#voice-tools label { display:inline-flex; width:fit-content; align-items:center; gap:8px; min-height:40px; font-size:.91rem; color:var(--ink-quiet); cursor:pointer }
+#voice-tools label { display:inline-flex; width:fit-content; align-items:center; gap:8px; min-height:46px; font-size:.98rem; color:var(--ink); cursor:pointer }
+#voice-tools .voice-choice { flex-wrap:wrap; min-width:0; max-width:100%; width:auto }
+#voice-tools .voice-choice:has(select[hidden]) { display:none }
 #read-replies { width:19px; height:19px; min-height:0; margin:0; accent-color:var(--action) }
 #wake-info p { margin-top:14px; line-height:1.45 }
 .follow-option { display:flex; align-items:flex-start; gap:10px; border-radius:14px; background:var(--soft); padding:14px; margin:16px 0; line-height:1.4; cursor:pointer }
@@ -440,5 +448,25 @@ body.open #glance { pointer-events:none }
   body.open #dock { display:none }
   #surface { max-height:100%; border-radius:18px }
   #messages>* { padding:6px 14px }
+}
+/* More has one position across rotation and the two-column wall breakpoint.
+   Notices keep their own space, including during an active timer. */
+body.open:has(#tools:not([hidden])) #stage { align-items:center }
+body.open:has(#tools:not([hidden])) #messages { position:static; max-width:min(100%,592px) }
+body.open:has(#tools:not([hidden])) #surface { max-width:100%; max-height:100% }
+body.open:has(#tools:not([hidden])) #hero { visibility:hidden }
+@media(max-width:540px) {
+  #utilities #tools-button svg { display:none }
+  #hero { top:calc(var(--inset) + 54px) }
+  #tools nav { grid-template-columns:1fr 1fr }
+  #tools nav>* { padding:11px 10px }
+}
+@media(max-height:420px) {
+  #hero { top:var(--inset); max-width:50% }
+  #tools nav small { display:none }
+}
+@media(max-width:540px) and (max-height:420px) {
+  #hero { top:calc(var(--inset) + 48px); max-width:95% }
+  #clock { font-size:38px }
 }
 @media(prefers-reduced-motion:reduce){ *,*::before,*::after { animation:none!important; transition:none!important } }

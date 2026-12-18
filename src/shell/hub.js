@@ -170,11 +170,11 @@ function setupGuide(setup) {
   step("Link a screen",setup.encrypted?"Scan a one-use code in the Android app, then approve each permission.":
     setup.paired?"See connection options for this home.":"Enable encrypted Android screens in the Windows launcher first.",
     ()=>act(setup.paired?showPairing:()=>manage()));
-  step("Voice","Check speech recognition and choose a separate voice for replies.",()=>wall.open("tools"));
+  step("Voice","Check speech recognition and choose a separate voice for replies.",()=>wall.voice());
 }
 function calendar() {
   $("date").textContent=date(data.today).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
-  $("identity").textContent=[data.sample?"Sample home":"Home",data.member].filter(Boolean).join(" · ");
+  $("identity").textContent=[data.sample?"Sample home":localHome?"Tablet home":host?"Home PC":protectedScreen?"Linked tablet":"Linked screen",data.member].filter(Boolean).join(" · ");
   if(data.demo){
     const box=$("sample");
     box.hidden=false;
@@ -673,7 +673,7 @@ async function showIdeas(id){
 $("widget-ideas").onclick=()=>act(()=>showIdeas());
 $("close").onclick=()=>{ $("inside").replaceChildren(); sheet.close(); };
 sheet.onclose=()=>{adminGeneration++;$("inside").replaceChildren();};
-$("back").textContent=phone?"Home":"All wall applets";
+$("back").textContent=phone?"Phone home":"All wall applets";
 const spoken=$("read-replies");
 const displayReplies=setupReplies(spoken);
 const displayTiming=setupTiming();
