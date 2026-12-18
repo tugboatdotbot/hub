@@ -79,6 +79,14 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await $("dismiss").click();
     const today=()=>page.locator('#dock [data-open="today"]').click();
     const button=name=>page.getByRole("button",{name,exact:true});
+    const idea="Make a packing checklist with keys and phone";
+    await page.locator('#dock [data-open="request"]').click();
+    await $("words").fill(idea);
+    await page.locator("#ask .primary").click();
+    await $("voice").filter({hasText:"Today → Widgets"}).waitFor();
+    t.check("standalone explains how to start a template and keeps the idea",
+      await $("words").inputValue()===idea&&await $("widget-draft").isHidden()&&!actions.includes("widgetExample"));
+    await $("words").fill("");
     await today();
     await $("open-widgets").click();
     await t.shot("first-widget",page);
@@ -125,6 +133,8 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
       await kitchen.getAttribute("aria-pressed")==="true"&&await porch.getAttribute("aria-pressed")==="false");
     await kitchen.click();
     await sample.locator('#demo-kitchen[aria-pressed="false"]').waitFor();
+    // The test WebView has no Android speaker to finish a spoken reply.
+    await sample.evaluate(()=>document.getElementById("read-replies").checked=false);
     await sample.evaluate(()=>hubVoice.receive(hubVoice.begin(true),"Hey Tugboat, turn on the porch lights"));
     await sample.locator('#demo-porch[aria-pressed="true"]').waitFor();
     t.check("the same lights work by touch and an Android wake turn",await kitchen.getAttribute("aria-pressed")==="false"&&

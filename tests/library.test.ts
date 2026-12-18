@@ -32,106 +32,31 @@ function house(t: any, cfg: any = {}) {
   });
   return home;
 }
-test("offline requests yield editable, deterministic, tested plans", async () => {
-  assert.equal((await draft("When is it a good time to open the windows?")).recipe.tool, "windows");
-  assert.equal((await draft("Did we feed the dog?")).recipe.topic, "pets");
-  assert.equal((await draft("Remind me to water my plants at 6 pm")).config.time, "18:00");
-  assert.deepEqual((await draft("Out the door checklist: cap, shoes, bag")).config.items, ["cap", "shoes", "bag"]);
-  assert.equal((await draft("Build a garden applet")).recipe.topic, "garden");
-  await assert.rejects(draft("invent a spaceship"), /offline template/i);
-  await assert.rejects(draft("turn on the lights"), /cannot operate/);
+test("a description never selects a template, even for a previously recognized phrase", async t => {
+  const home = house(t);
+  for (const prompt of [
+    "Make a shopping list for milk and eggs", "Show train times", "Make me a gardening applet",
+    "Make a packing checklist with keys and wallet", "Count rainy days", "Did we feed the dog?",
+    "Remind me to water my plants at 6 pm", "Swim on Tuesdays at 4 pm: goggles, towel",
+  ]) {
+    await assert.rejects(draft(prompt), { code: "ai-unavailable" });
+    await assert.rejects(home.request("draft", { prompt }), { code: "ai-unavailable" });
+    await assert.rejects(home.request("draft", { prompt, offline: true }), /choose a template/i);
+  }
   await assert.rejects(draft("Make a widget to control the lights"), /cannot operate/);
   await assert.rejects(draft("Make a checklist: https://private.example"), /private/);
-});
-test("offline drafts recognize everyday wording and distinguish a miss from a blocked request", async (t) => {
-  const reminder = await draft("Make a reminder to stretch at 4 pm");
-  assert.deepEqual(reminder, await draft("Remind me to stretch at 4 pm"));
-  assert.deepEqual(reminder.config, { title: "Stretch", time: "16:00", items: ["Stretch"] });
-  const todo = await draft("Make a to-do with floss and stretch");
-  assert.deepEqual(todo.config.items, ["floss", "stretch"]);
-  assert.deepEqual(todo.recipe.feeds, []);
-
-  const home = house(t);
-  await assert.rejects(home.request("draft", { prompt: "Show live train arrivals", offline: true }), (err: any) => {
-    assert.equal(err.code, "no-template");
-    assert.match(err.message, /offline template/i);
-    assert.doesNotMatch(err.message, /connect|model|train/i);
-    return true;
-  });
-  await assert.rejects(draft("Set a reminder to turn on the lights at 4 pm"), /cannot operate/);
   assert.deepEqual(home.live(Date.now()).cards, []);
 });
-test("an ordinary list keeps the supplied entries instead of a stock routine", async () => {
-  for (const [prompt, expected] of [
-    ["Make a shopping list for milk and eggs", ["milk", "eggs"]],
-    ["Make a shopping list for eggs", ["eggs"]],
-    ["Make a shopping checklist for eggs", ["eggs"]],
-    ["Make a grocery check list for oat milk", ["oat milk"]],
-    ["Put milk and eggs on a shopping list", ["milk", "eggs"]],
-    ["Add apples to the grocery list", ["apples"]],
-    ["Make me a list of milk, eggs, and bread", ["milk", "eggs", "bread"]],
-    ["Create a grocery list with milk", ["milk"]],
-    ["Make a checklist for travel with my passport and tickets", ["my passport", "tickets"]],
-    ["School packing list\nLunch\nThursday folder", ["Lunch", "Thursday folder"]],
-    ["Bedtime checklist with read and check calendar", ["read", "check calendar"]],
-    ["Make a to do list with water plants and check lights", ["water plants", "check lights"]],
-  ] as const) {
-    const { config, recipe } = await draft(prompt);
-    assert.deepEqual(config.items, expected, prompt);
-    assert.equal(recipe.tool, "check");
-    assert.equal(recipe.when, "manual");
-    assert.deepEqual(recipe.feeds, []);
-  }
-  assert.equal((await draft("Count rainy days")).recipe.tool, "count");
-  assert.equal((await draft("How many times did we practice?")).recipe.tool, "count");
-  const early = await draft("Set a reminder for 8 am to stretch");
-  assert.deepEqual(early.config, { title: "Stretch", time: "08:00", items: ["Stretch"] });
+
+test("the weekly schedule on a manually edited template stays private", async t => {
+  const home = house(t);
+  const { item } = await home.request("starter", { id: "reminder" });
+  item.config = { title: "Tuesday bins", items: ["Bins"], time: "19:00", days: [2] };
+  await home.request("install", item);
+  assert.deepEqual(home.data.installs[item.id].config, item.config);
+  assert.doesNotMatch(JSON.stringify(pack(item.recipe)), /Tuesday|days|19:00/);
 });
-test("a quick checklist never buries days, times or requested readings inside task labels", async () => {
-  for (const prompt of [
-    "Make a swim checklist with goggles and a towel for Tuesdays and Thursdays at 4:15 pm and show the weather and sunset",
-    "Make a list with milk and eggs at 5 pm",
-    "Make a checklist for keys and wallet every day at 4pm",
-    "Make a packing list with keys and wallet. Show tomorrow's weather.",
-    "Make a checklist with sunglasses, towel and weather at 4pm",
-    "Make a checklist with goggles and show sunset",
-  ]) await assert.rejects(draft(prompt), /offline template/i, prompt);
-});
-test("unavailable travel data and one-off reminders never become unrelated recurring drafts", async () => {
-  for (const prompt of ["Show train times", "Show live train arrivals tomorrow morning",
-    "Make a checklist for bus times", "Build a widget showing weather in London",
-    "Make a widget that shows sunrise for Paris",
-    "Show live train arrivals\nfor the station", "Remind me tomorrow at 4 pm to stretch",
-    "Remind me to check dinner in five minutes"]) {
-    await assert.rejects(draft(prompt), { code: "no-template" });
-  }
-});
-test("spoken widgets keep their own names and tasks without inferring feeds from list items",async()=>{
-  const packing=await draft("Make me a packing checklist with keys, wallet and phone.");
-  assert.deepEqual(packing.config.items,["keys","wallet","phone"]);
-  assert.equal(packing.config.title,"Packing checklist");
-  assert.deepEqual(packing.recipe.feeds,[]);
-  const home=await draft("Create a checklist called home with check the calendar, get cards, and water plants");
-  assert.deepEqual(home.config.items,["check the calendar","get cards","water plants"]);
-  assert.equal(home.config.title,"Home");
-  assert.equal(home.recipe.kind,"applet");
-  assert.deepEqual(home.recipe.feeds,[]);
-  const drinks=await draft("Build a widget that counts cups of coffee");
-  assert.equal(drinks.recipe.tool,"count");
-  assert.equal(drinks.config.title,"Cups of coffee");
-});
-test("weekly requests stay private, respect the brain clock and ignore days in task labels", async () => {
-  const bin = await draft("Bins every Tuesday at 7 pm");
-  assert.deepEqual(bin.config.days, [2]);
-  assert.equal(bin.config.time, "19:00");
-  assert.equal(bin.recipe.topic, "pickup");
-  assert.doesNotMatch(JSON.stringify(pack(bin.recipe)), /Tuesday|days|19:00/);
-  assert.deepEqual((await draft("School bag every weekday at 7 am: Lunch, Thursday folder")).config.days, [1, 2, 3, 4, 5]);
-  assert.equal((await draft("My list: Saturday paper, lunch")).config.days, undefined);
-  assert.deepEqual((await draft("Check plants Tuesday through Friday")).config.days, [2, 3, 4, 5]);
-  assert.deepEqual((await draft("Remind me to check plants Tuesday and Friday")).config.days, [2, 5]);
-  assert.deepEqual((await draft("Check plants Friday to Monday")).config.days, [0, 1, 5, 6]);
-});
+
 test("template selection has no language or model dependency and cannot include user text", async t => {
   const home = house(t, { model: { chatgpt: true } });
   for (const [id, tool] of Object.entries({ checklist:"check", reminder:"check", counter:"count", morning:"brief", windows:"windows", plants:"check" })) {
@@ -216,9 +141,10 @@ test("only the saved host can enable ChatGPT, and its choice stays out of the ho
   assert.equal((await host({ enabled: true })).enabled, true);
   assert.match((await list()).provider, /ChatGPT via Codex/);
   assert.equal((await c.request("list")).provider, "Offline templates");
-  const offline = await c.request("draft", { prompt: "Make a checklist with pen and paper", offline: true }, true);
-  assert.equal(offline.library.chatGptSetup, true);
-  assert.match(offline.why, /offline/);
+  await assert.rejects(c.request("draft", { prompt: "Make a checklist with pen and paper", offline: true }, true), /template/);
+  const local = await c.request("starter", { id: "checklist" }, true);
+  assert.equal(local.library.chatGptSetup, true);
+  assert.match(local.why, /Local template/);
   await assert.rejects(c.request("draft", { prompt: "Idea", via: "chatgpt", localHost: true }, false), /off/);
   await assert.rejects(c.request("draft", { prompt: "Idea" }, true), /host PC/);
   assert.equal(calls, 6);
@@ -264,8 +190,8 @@ test("model transport sends only the prompt and recipe contract, refuses executa
   const model = configuredModel({ MEADOW_AI_BASE: base + "/v1", MEADOW_AI_MODEL: "fake", MEADOW_AI_KEY: "local-fixture" })!;
   const c = house(t, { model });
   await c.request("install", { id: identity(picks[5]), recipe: picks[5], config: { title: "Secret household title" } });
-  const fallback = await c.request("draft", { prompt: "Did someone feed the dog?", offline: true });
-  assert.match(fallback.why, /offline/);
+  await assert.rejects(c.request("draft", { prompt: "Did someone feed the dog?", offline: true }), /template/);
+  await c.request("starter", { id: "checklist" });
   assert.equal(calls, 0);
   const result = await c.request("draft", { prompt: "Did someone feed the dog?" });
   assert.equal(path, "/v1/chat/completions");
@@ -350,8 +276,8 @@ test("refusals, partial responses and invalid or unsupported edits cannot replac
   const model = configuredModel({ MEADOW_AI_MODEL: "fixture", MEADOW_AI_BASE: await listen(s) })!;
   t.after(() => s.close());
   const home = house(t);
-  const entry = await draft("Travel checklist at 8 am: Badge, Map");
-  const revise = { recipe: entry.recipe, config: entry.config };
+  const revise = { recipe: recipe("routine", "check", [], "automation", "daily"),
+    config: { title: "Travel checklist", items: ["Badge", "Map"], time: "08:00" } };
   const prompt = "Add a pencil";
   const orig = structuredClone(revise);
   const edit = { supported: true, addItems: ["Pencil"], time: "", keepPeriod: false, days: [], addFeeds: [] };
@@ -415,10 +341,12 @@ test("catalog lifecycle is durable and preserves private progress across updates
 });
 test("local contribution queue stays local, opt-in is forward only, withdrawal is explicit", async (t) => {
   const c = house(t);
-  const a = await c.request("draft", { prompt: "Remind me to call Lucy at 4 pm" });
+  const a = await c.request("starter", { id: "reminder" });
+  a.item.config.items = ["Call Lucy"];
   await c.request("install", a.item);
   assert.equal((await c.request("autoShare", { enabled: true })).queue.length, 0);
-  const b = await c.request("draft", { prompt: "Packing list: Lucy, books" });
+  const b = await c.request("starter", { id: "plants" });
+  b.item.config.items = ["Lucy", "books"];
   // A built-in template has no new contribution.
   const catalog = await c.request("install", b.item);
   assert.equal(catalog.queue.length, 0);
@@ -428,7 +356,8 @@ test("local contribution queue stays local, opt-in is forward only, withdrawal i
   assert.doesNotMatch(JSON.stringify(await c.request("review", queue[0])), /Lucy|16:00|books/);
   assert.equal((await c.request("submit", { id })).queue.length, 1);
   assert.equal((await c.request("withdraw", queue[0])).queue.length, 0);
-  const d = await c.request("draft", { prompt: "Weekend checklist: peaches, pears" });
+  const d = await c.request("starter", { id: "checklist" });
+  d.item.config.items = ["peaches", "pears"];
   assert.equal((await c.request("install", d.item)).queue[0].status, "pending");
 });
 test("assistant drafts are checked and only generic task codes cross households", async (t) => {
@@ -510,12 +439,12 @@ test("automatic retries never send manual drafts or revive cancelled consent", a
   t.after(() => s.close());
   const config = { catalog: remote(base, key) };
   const c = house(t, config);
-  const a = (await c.request("draft", { prompt: "Routine: Monday, Tuesday" })).item;
+  const a = (await c.request("starter", { id: "checklist" })).item;
   await c.request("install", a);
   await c.request("submit", a);
   await c.request("autoShare", { enabled: true });
   await c.request("install", { ...a, config: { ...a.config, title: "A different setup" } });
-  const b = (await c.request("draft", { prompt: "Count how many cups" })).item;
+  const b = (await c.request("starter", { id: "counter" })).item;
   await c.request("install", b);
   assert.equal(requests, 1);
   await c.request("autoShare", { enabled: false });
@@ -608,7 +537,8 @@ test("sharing failure leaves the applet usable, changing servers requires fresh 
   t.after(() => s.close());
   const c = house(t, { catalog: remote(base, key) });
   await c.request("autoShare", { enabled: true });
-  const d = await c.request("draft", { prompt: "Weekend checklist: peaches, pears" });
+  const d = await c.request("starter", { id: "checklist" });
+  d.item.config.items = ["peaches", "pears"];
   const result = await c.request("install", d.item);
   assert.equal(result.queue[0].status, "pending");
   assert.equal(c.live(Date.now()).cards.length, 1);

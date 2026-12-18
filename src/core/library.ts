@@ -427,10 +427,12 @@ export class Library {
     if (action === "garden")
       return offer(modelEntry(garden), "An example created in an AI chat. Check the steps and pick a time for your home.");
     if (action === "draft") {
-      const model = p.offline === true ? undefined : this.model(localHost);
+      // Older screens requested local interpretation. Never forward those words to a model.
+      if (p.offline === true) throw new Refusal(409, "Choose a template to work offline. To describe an applet, use Create with AI.", "ai-unavailable");
+      const model = this.model(localHost);
       if (p.via === "ai" && !model) throw new Refusal(409, "AI is unavailable. Check the connection and try again.", "ai-unavailable");
       if (model && "chatgpt" in model) {
-        ensure(localHost && p.via === "chatgpt", "Use the ChatGPT button on the host PC, or choose offline templates.");
+        ensure(localHost && p.via === "chatgpt", "Use the ChatGPT button on the host PC, or choose a template.");
       } else if (p.via === "chatgpt") {
         throw Error("ChatGPT is off. Reopen the catalog on the host PC.");
       }

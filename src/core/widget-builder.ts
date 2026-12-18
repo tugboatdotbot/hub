@@ -1,9 +1,9 @@
 // One short-lived, server-owned preview per screen. Editing rotates the
 // confirmation token. Screens can supply labels, never a recipe or a feed.
 import { randomBytes } from "node:crypto";
-import { recipe, type Entry } from "./blueprint.ts";
+import { type Entry } from "./blueprint.ts";
 import { checkEntry } from "./library-runtime.ts";
-import { checkIdea, offlinePreview } from "./studio.ts";
+import { checkIdea, starterEntry } from "./studio.ts";
 import { WALL, type Asker } from "./lock.ts";
 import { Refusal } from "./refusal.ts";
 import type { Wall } from "./wall.ts";
@@ -49,26 +49,12 @@ function preview(wall:Wall,from:Asker,entry:Entry){
   const {title,items,time,days}=entry.config;
   return {kind:"widgetDraft",token,title,items,time,days,tool:entry.recipe.tool,feeds:entry.recipe.feeds};
 }
-export function startWidget(wall:Wall,from:Asker,text:string){
+export function startWidget(wall:Wall,from:Asker,example:unknown){
   access(wall,from);
-  try{
-    const entry=offlinePreview(text);
-    // A checklist can stand on its own. Do not grant access to a calendar
-    // from a stock packing list, or use a sample town for a tablet home.
-    const offline=from===WALL&&!wall.opts.weather;
-    if(entry.recipe.tool==="check"&&(!screenSafe(entry)||offline&&entry.recipe.feeds.length)){
-      const r=recipe(entry.recipe.topic,"check",[],"applet",entry.recipe.when==="daily"?"daily":"manual");
-      return preview(wall,from,checkEntry({recipe:r,config:entry.config}));
-    }
-    if(offline&&entry.recipe.feeds.length)
-      throw new Refusal(400,"Live feeds aren’t available in this offline home. Try a checklist or counter.");
-    return preview(wall,from,entry);
-  }catch(e){
-    if(e instanceof Refusal)throw e;
-    const msg=(e as Error).message;
-    throw new Refusal(400,msg.startsWith("Offline templates")?
-      "Try a checklist or counter. For example, make a travel checklist with keys and wallet.":msg);
-  }
+  if(example!=="checklist"&&example!=="counter")throw new Refusal(400,"Choose New checklist or New counter.");
+  const entry=starterEntry(example);
+  entry.config.title=example==="checklist"?"Packing checklist":"Cups of coffee";
+  return preview(wall,from,entry);
 }
 function current(wall:Wall,from:Asker,token:unknown){
   const draft=previews(wall).get(from.device);

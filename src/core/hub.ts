@@ -15,6 +15,7 @@ import { durationSeconds, durationWords, relativeTimer, timerLabel, timerRequest
 import { listRecords } from "./records.ts";
 import { CALENDAR_RULES } from "./calendar.ts";
 import { forgetIdeas, reviewIdea, suggestWidget, visibleWidgets, widgetIdeas, widgetOptions, widgetTap } from "./hub-widgets.ts";
+import { checkIdea } from "./studio.ts";
 import { startWidget, changeWidget, installWidget } from "./widget-builder.ts";
 import { addDays, dayOf, dayNumber, dayText, weekdayOf } from "../shared/days.js";
 
@@ -84,8 +85,8 @@ export function understand(raw:unknown, today:string, t?:number) {
   if(/^(?:make|create|build|design)\b.*\bapp live\b/i.test(text))
     throw new Refusal(400,"Did you mean an applet? Try “Build a widget for my garden.”","unrecognized");
   // Keep the complete idea for review, including details after the noun.
-  if(/^(?:(?:make|create|build|design)(?: me| us)?|give me|i(?: want| would like|'d like))(?: [\p{L}\p{N}'-]+){0,10} (?:app ?let|widget|app|check ?list|counter|habit tracker)\b/iu.test(text))
-    return {kind:"applet",text} as const;
+  if(/^building (?:a )?widget\b/i.test(text)||/^(?:(?:make|create|build|design)(?: me| us)?|give me|i(?: want| would like|'d like))(?: [\p{L}\p{N}'-]+){0,10} (?:app ?let|widget|app|check ?list|counter|habit tracker)\b/iu.test(text))
+    return {kind:"applet",text:raw.trim()} as const;
   const m=/^add (.+) to (?:the |our )?(shopping|grocery|groceries) list$/i.exec(text);
   if(m) return {kind:"list",text:m[1]} as const;
   if(/\bcount down\b/i.test(text)||/^give .+ \b(?:seconds?|minutes?|hours?)$/i.test(text))
@@ -299,11 +300,7 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
       if(!text||text.length>500||(mode==="list"&&/[\r\n]/.test(text)))fail("Check the text and try again.");
       c={kind:mode,text};
     }else{
-      // Common dictation split of “build a widget”. This rewrite can only
-      // produce a preview, never a confirmation or a household action.
-      const text=p.widgetBuilder===true&&typeof p.text==="string"?
-        p.text.replace(/^building (?:a )?widget\b/i,"build a widget"):p.text;
-      c=understand(text,dayOf(now()),now());
+      c=understand(p.text,dayOf(now()),now());
     }
   }
   catch(e){
@@ -372,10 +369,17 @@ export function runHubIntent(wall:Wall,from:Asker,c:HubIntent,p:Record<string,un
     if(suggestion)return {kind:"review",suggestion,message:"Did you mean "+suggestion+"? Check the item before adding it."};
   }
   if(c.kind==="help")return {kind:c.kind,message:"Try “Will it rain tonight?” or “What time is it?” Open Ask for more examples."};
-  if(c.kind==="applet"&&p.widgetBuilder==="resume")return {kind:"widgetPending"};
-  if(c.kind==="applet"&&p.widgetBuilder===true)return startWidget(wall,from,c.text);
-  if(c.kind==="applet"&&p.quick===true)return {kind:"review",message:
-    from.phone&&kitchen?"Check your idea, then choose Go to preview it.":"Check your idea, then choose Go to open Applets."};
+  // An idea can open the AI editor or be reviewed for the PC inbox. Only
+  // widgetExample can create a local widget preview.
+  if(c.kind==="applet"){
+    if(p.widgetBuilder==="resume")return {kind:"widgetPending"};
+    if(wall.lock.isChild(from,wall.settings.people))throw new Refusal(403,"Ask a grown-up.");
+    if(p.quick===true&&p.widgetBuilder!==true)return {kind:"review",message:
+      from.phone&&kitchen?"Check your idea, then choose Go to review it for the home PC.":"Check your idea, then choose Go to open Applets."};
+    if(from.phone&&(p.widgetBuilder===true||kitchen||wall.phone?.identity))return reviewIdea(wall,from,c.text);
+    try{checkIdea(c.text);}catch(e){fail((e as Error).message);}
+    return c;
+  }
   if(p.quick===true && !simple) return {kind:"review",message:"Check the words, then choose Go."};
   if(c.kind==="notes"){
     if(from!==WALL&&!canReadNotes)throw new Refusal(403,"Notes aren’t shared with this screen.");
@@ -398,11 +402,6 @@ export function runHubIntent(wall:Wall,from:Asker,c:HubIntent,p:Record<string,un
     const open=shoppingAccess(wall,from).items.filter(x=>!x.done);
     const first=open.slice(0,5).map(x=>x.text).join(", ");
     return {kind:"shopping",message:open.length?first+(open.length>5?" and "+(open.length-5)+" more.":"."):"Your shopping list is empty."};
-  }
-  if(c.kind==="applet") {
-    if(wall.lock.isChild(from,wall.settings.people))throw new Refusal(403,"Ask a grown-up.");
-    if(from.phone&&(kitchen||wall.phone?.identity))return reviewIdea(wall,from,c.text);
-    return c;
   }
   if(from.phone && !member && !(kitchen && simple) && !(canShop && c.kind==="list"))
     throw new Refusal(403,"Ask the host to approve this request under Access.");
@@ -490,10 +489,8 @@ export function hubRequest(wall:Wall,from:Asker,action:string,p:Record<string,un
   if(action==="addItem")return command(wall,from,p,"list");
   if(action==="postNote")return command(wall,from,p,"note");
   if(action==="widgetExample"){
-    const text=p.example==="checklist"?"Make a packing checklist with keys and wallet":
-      p.example==="counter"?"Build a widget that counts cups of coffee":"";
-    if(!text)throw new Refusal(400,"Choose a widget example.");
-    return startWidget(wall,from,text);
+    if(Object.keys(p).some(key=>key!=="example"))fail("Choose just the template.");
+    return startWidget(wall,from,p.example);
   }
   if(action==="voiceShortcut")return command(wall,from,{...p,quick:true});
   if(action==="followUp")return command(wall,from,{text:p.text,quick:true},"follow");

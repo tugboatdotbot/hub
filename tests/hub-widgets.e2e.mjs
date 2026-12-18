@@ -70,7 +70,8 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
     !await tablet.evaluate(()=>hubVoice.canFollow())&&await host.locator("#widget-ideas").isHidden());
   await button(tablet,"Go").click();
   await button(tablet,"Edit words").waitFor();
-  t.check("local preview has three items without installing",await tablet.locator(".widget li").count()===3&&!(await t.state()).library.cards.length);
+  t.check("the idea is reviewed verbatim without creating a local widget",await tablet.locator("#inside").getByText(prompt,{exact:true}).isVisible()&&
+    !await tablet.locator(".widget li").count()&&!(await t.state()).library.cards.length);
   await t.shot("preview",tablet);
   await button(tablet,"Edit words").click();
   await field.fill(prompt+" charger");
@@ -179,11 +180,22 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   await preview.waitFor({state:"hidden"});
   await tablet.locator("#dismiss").click();
   t.check("a current linked tablet can preview its first widget without a PC editor",(await t.state()).library.cards.length===2);
+  const choose=async name=>{
+    await today(tablet);
+    await tablet.locator("#open-widgets").click();
+    await button(tablet,name).click();
+    await preview.waitFor();
+  };
   await say("Hey Tugboat, "+prompt,false);
-  await preview.waitFor();
-  t.check("the first spoken request previews immediately and keeps listening",await tablet.evaluate(()=>hubVoice.canFollow())&&
-    await preview.locator("li").count()===3&&await tablet.locator("#words").inputValue()==="");
-  await say("Call it Beach day",true);
+  await button(tablet,"Edit words").waitFor();
+  t.check("a spoken idea needs review before leaving this screen",await preview.isHidden()&&
+    await tablet.locator("#inside").getByText(prompt,{exact:true}).isVisible()&&(await t.state()).library.cards.length===2);
+  await button(tablet,"Edit words").click();
+  t.check("the exact words remain editable",await tablet.locator("#words").inputValue()===prompt);
+  await tablet.locator("#words").fill("");
+  await choose("New checklist");
+  await say("Hey Tugboat, Call it Beach day",false);
+  await say("Add phone",true);
   await say("Add sunscreen",true);
   await say("Replace wallet with towel",true);
   await say("Remove phone",true);
@@ -204,13 +216,9 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   await today(tablet);
   await tablet.locator("#open-widgets").click();
   t.check("installed widget keeps progress after reloading",await tablet.getByRole("checkbox",{name:"sunscreen"}).isChecked());
-  await say("Hey Tugboat, make a gardening widget",false);
-  await preview.waitFor();
-  await tablet.locator("#dismiss").click();
-  await say("Hey Tugboat, build a widget that counts cups of coffee",false);
+  await button(tablet,"New counter").click();
   await preview.locator("h3").filter({hasText:"Cups of coffee"}).waitFor();
-  t.check("closing an untouched spoken preview starts fresh",await field.count()===0&&await preview.isVisible());
-  await say("Call it Morning coffee",true);
+  await say("Hey Tugboat, Call it Morning coffee",false);
   await tablet.locator("#dismiss").click();
   await say("Hey Tugboat, make a gardening widget",false);
   await preview.waitFor();
@@ -230,20 +238,19 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
       const encoded=readFileSync(join(audio,name+".pcm")).toString("base64");
       await tablet.evaluate(({encoded,follow})=>hubVoice.audio(hubVoice.begin(true,follow),encoded,!follow),{encoded,follow});
     };
-    await clip("create",false);
-    await preview.waitFor();
-    await clip("name");
+    await choose("New checklist");
+    await clip("name",false);
     await clip("add");
     await clip("negative");
     t.check("generated negation is not approval",await preview.isVisible()&&(await t.state()).library.cards.length===3);
     await clip("install");
     await tablet.locator("#widgets h3").filter({hasText:/summer trip/i}).waitFor();
-    t.check("five generated phrases install the correct list through encrypted speech",
+    t.check("four generated phrases install the correct list through encrypted speech",
       await tablet.getByRole("checkbox",{name:/sunscreen/i}).count()===2&&(await t.state()).library.cards.length===4);
   }
   await t.call("lock.setPin",{pin:"4821"});
-  await say("Hey Tugboat, make a gardening widget",false);
-  await preview.waitFor();
+  await choose("New counter");
+  await say("Hey Tugboat, Call it Garden visits",false);
   const pad=tablet.locator("dialog.pinpad[open]");
   const confirmation=say("Install this widget",true);
   await pad.waitFor();
@@ -256,6 +263,6 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   await tablet.keyboard.type("1111");
   await pad.getByText("Check the PIN and try again.").waitFor();
   await tablet.keyboard.type("4821");
-  await tablet.locator("#widgets h3").filter({hasText:"Garden round"}).waitFor();
+  await tablet.locator("#widgets h3").filter({hasText:"Garden visits"}).waitFor();
   t.check("a correct PIN finishes the installation here",await preview.isHidden()&&await pad.count()===0);
 });

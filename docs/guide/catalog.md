@@ -12,15 +12,15 @@ The catalog at `/catalog` is a settings page. The brain checks the local screen 
 
 ## Spoken ideas and shared widgets
 
-Follow the [widget walkthrough](README.md#make-a-widget-by-voice). The [widget builder](../../src/core/widget-builder.ts) uses validated local templates. Each screen can keep one draft for 15 minutes. Every edit replaces its confirmation token. A configured PIN authorizes one installation. The home saves the widget and grants access to the creating screen together. This flow uses no external model and sends nothing to a community catalog.
+Follow the [widget walkthrough](README.md#make-a-widget-by-voice). The [widget builder](../../src/core/widget-builder.ts) starts only from **New checklist** or **New counter**. A spoken or typed description never chooses a template. Each screen can keep one draft for 15 minutes. Every edit replaces its confirmation token. A configured PIN authorizes one installation. The home saves the widget and grants access to the creating screen together. Template buttons need no AI and send nothing to a community catalog. If [Ask with ChatGPT](README.md#ask-with-chatgpt) is on, it still processes spoken and typed Ask turns, including edits.
 
-Older linked apps can still **Send idea to PC** for review in **More → Applet ideas**. The inbox holds four ideas per screen and twelve in total. Ideas expire after an hour or a restart. Stopping kitchen access clears that screen’s suggestions.
+Linked kitchen screens can choose **Send idea to PC** for review in **More → Applet ideas**. The inbox holds four ideas per screen and twelve in total. Ideas expire after an hour or a restart. Stopping kitchen access clears that screen’s suggestions.
 
 The [widget service](../../src/core/hub-widgets.ts) checks permission for each screen and widget. Installation, sharing with a screen and publishing a reusable recipe are separate choices. Editing, disabling or reinstalling a widget requires a new sharing decision. Checklists and counters without feeds can be shared. Only weather, daylight and space feeds are eligible. Calendar, lighting and indoor readings stay on the home computer.
 
 ## Revise a draft
 
-On the home PC, choose **Today → Widgets → Create from an idea**. Pick how to start.
+On the home PC, choose **Today → Widgets → Create with AI**. Pick how to start.
 
 - **Create with AI** checks the local Codex sign-in. If it’s ready, try “Make a swimming checklist with goggles and a towel.” Select **Create with ChatGPT** to send it.
 - **Start from a template** opens a checklist, daily reminder, counter, plant routine, morning briefing or window check. Edit the example by hand. A template uses only the button you picked. It leaves any separate idea in this tab.
@@ -53,7 +53,7 @@ The [interpreter](../../src/core/library-runtime.ts) checks each draft with samp
 
 ## Optional AI on the home computer
 
-**On the PC running your saved home**, open **Today → Widgets → Create from an idea**. Each time you open the creator, Hub checks the local [Codex sign-in](https://developers.openai.com/codex/auth/). Opening and typing make no model request. If setup needs attention, follow the message before writing an idea. Sign in to the Codex CLI with ChatGPT on this PC and select **Check again**. An API key cannot enable this option.
+**On the PC running your saved home**, open **Today → Widgets → Create with AI**. Each time you open the creator, Hub checks the local [Codex sign-in](https://developers.openai.com/codex/auth/). Opening and typing make no model request. If setup needs attention, follow the message before writing an idea. Sign in to the Codex CLI with ChatGPT on this PC and select **Check again**. An API key cannot enable this option.
 
 **Create with ChatGPT** sends your idea and Hub’s recipe instructions and format. **Revise with ChatGPT** sends only your new words and the edit instructions and format. Each request uses the ChatGPT plan signed in to Codex on this PC. Leave private details out. Hub checks sign-in each time, runs Codex in a separate read-only session and validates the JSON reply. Review the result before choosing **Install**.
 

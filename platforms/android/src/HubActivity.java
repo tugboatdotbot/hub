@@ -354,7 +354,7 @@ public final class HubActivity extends Activity {
                 else{read("Hello. Your kitchen speaker is ready.");checkResult.setText("Using the offline tablet voice.");}
             });
         }));
-        controls.addView(label(tabletHome()?"Try “Make a gardening widget.” Practice stays on this tablet and never runs the request.":"Try “Add milk to the shopping list.” Practice sends one recording to the home PC. It never runs the request.",15,INK));
+        controls.addView(label(tabletHome()?"Try “What time is it?” Practice stays on this tablet and never runs the request.":"Try “Add milk to the shopping list.” Practice sends one recording to the home PC. It never runs the request.",15,INK));
         meter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         controls.addView(meter);
         controls.addView(button("Practice with microphone",INK,PAPER,v->{

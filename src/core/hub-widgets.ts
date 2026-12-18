@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { WALL, type Asker } from "./lock.ts";
 import { Refusal } from "./refusal.ts";
-import { checkIdea, offlinePreview } from "./studio.ts";
+import { checkIdea } from "./studio.ts";
 import type { Wall } from "./wall.ts";
 import { forgetWidget, widgetOptions } from "./widget-builder.ts";
 export { widgetOptions };
@@ -38,12 +38,7 @@ function allowIdea(wall:Wall,from:Asker,text:string){
 }
 export function reviewIdea(wall:Wall,from:Asker,text:string){
   allowIdea(wall,from,text);
-  let preview;
-  try{
-    const {config,recipe}=offlinePreview(text);
-    preview={title:config.title,items:config.items,tool:recipe.tool,feeds:recipe.feeds};
-  }catch{ /* An unmatched idea can still be edited by the owner. */ }
-  return {kind:"idea",text,preview};
+  return {kind:"idea",text};
 }
 export function suggestWidget(wall:Wall,from:Asker,text:string,key:unknown){
   allowIdea(wall,from,text);

@@ -32,7 +32,8 @@ if(demo){
     hubRequest(wall,WALL,"addItem",{text,requestId:"example-food-"+i});
   for(const [i,text] of ["Water the kitchen herbs","Pack the picnic blanket"].entries())
     wall.household.change("add",{text,requestId:"example-task-"+i},WALL,people);
-  const preview=hubRequest(wall,WALL,"voiceShortcut",{text:"Make a picnic checklist with sandwiches and lemonade and napkins",widgetBuilder:true});
+  const first=hubRequest(wall,WALL,"widgetExample",{example:"checklist"});
+  const preview=hubRequest(wall,WALL,"changeWidget",{token:first.token,title:"Picnic checklist",items:["sandwiches","lemonade","napkins"]});
   hubRequest(wall,WALL,"installWidget",{token:preview.token,confirmed:true});
   wall.refresh(false);
 }
@@ -51,7 +52,10 @@ function request(line){
   }
   if(!actions.has(action)||!params||typeof params!=="object"||Array.isArray(params))
     throw new Refusal(403,"This control isn’t available in a tablet home.");
-  const result=hubRequest(wall,WALL,action,{...params,widgetBuilder:params.widgetBuilder==="resume"?"resume":true});
+  const asking=["command","voiceShortcut","conversation"].includes(action);
+  const result=hubRequest(wall,WALL,action,asking?{...params,widgetBuilder:params.widgetBuilder==="resume"?"resume":true}:params);
+  if(asking&&result.kind==="applet")return {kind:"review",needsEdit:true,
+    message:"This tablet home has no AI applet builder. Clear this request and open Today → Widgets for templates, or use Create with AI in a saved home on a PC."};
   if(action==="home"){
     // Use the tablet presentation and native controls, without PC launchers.
     return {...result,screen:"local",kitchen:true,display:true,canReadNotes:true,

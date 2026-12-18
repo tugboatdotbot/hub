@@ -55,7 +55,7 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
     wall.start();
     const pc=await (await t.newContext({viewport:{width:1240,height:800}})).newPage();
     const ctx=await t.newContext({ignoreHTTPSErrors:true,viewport:{width:686,height:1097},hasTouch:true,
-      userAgent:"Android TugboatHubScreen/3 HubPainting/1 HubConversation/2"});
+      userAgent:"Android TugboatHubScreen/3 HubPainting/1 HubConversation/2 HubWidget/1"});
     const tab=await ctx.newPage();
     for(const p of [pc,tab]){
       p.setDefaultTimeout(8000);
@@ -200,8 +200,15 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       /nothing ran/i.test(await tab.locator("#voice").textContent()));
     await tab.locator("#dismiss").click();
     await say("Hey Tugboat, Make a garden checklist with water and shovel");
+    await click(tab,"Edit words");
+    t.check("Ask can recognize an idea without turning it into a guessed widget",
+      await tab.locator("#widget-draft").isHidden()&&await tab.locator("#words").inputValue()==="Make a garden checklist with water and shovel");
+    await tab.locator("#words").fill("");
+    await tab.locator('#dock [data-open="today"]').click();
+    await tab.locator("#open-widgets").click();
+    await click(tab,"New checklist");
     await tab.locator("#widget-draft").waitFor();
-    await say("Add mulch",true);
+    await say("Hey Tugboat, Add mulch");
     t.check("a spoken widget edit also reaches AI and edits the preview only",
       contexts.at(-1).preview&&/mulch/i.test(await tab.locator("#widget-draft").textContent())&&items().length===3);
     await say("Discard this widget",true);

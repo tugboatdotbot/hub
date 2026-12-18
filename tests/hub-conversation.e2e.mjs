@@ -276,9 +276,14 @@ await runCheck({id:"hub-conversation",shots:"previews/v0.2/hub-conversation",bra
   t.check("unsupported speech ends without visible text, a draft or pending receipt",!await waiting()&&
     !await current.evaluate(()=>sessionStorage.getItem("hub.pending")||document.body.innerText.includes("private letter")));
   await speak("Hey Tugboat, make a packing checklist with keys and wallet",false);
-  t.check("the PC home can build a spoken widget without leaving the conversation",
-    await waiting()&&await current.locator("#widget-draft li").count()===2);
-  await speak("Add milk to the shopping list.");
+  t.check("a spoken idea waits for review without creating a widget",!await waiting()&&
+    await current.locator("#widget-draft").isHidden()&&/keys and wallet/.test(await current.locator("#words").inputValue()));
+  await current.locator("#dismiss").click();
+  await current.locator('#dock [data-open="today"]').click();
+  await current.locator("#open-widgets").click();
+  await current.getByRole("button",{name:"New checklist"}).click();
+  await current.locator("#widget-draft").waitFor();
+  await speak("Hey Tugboat, Add milk to the shopping list.",false);
   t.check("a grocery request during preview changes neither list",await current.locator("#widget-draft li").count()===2&&
     !/Added milk/.test(await current.locator("#reply").innerText()));
   await speak("Discard this widget");

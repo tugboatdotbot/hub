@@ -169,7 +169,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
     await widgets.getByText(/Sample.*°C/).isVisible());
   await t.shot("widget", page);
   const opened = ctx.waitForEvent("page", {timeout: 5000});
-  await widgets.getByRole("link", { name: "Create from an idea" }).click();
+  await widgets.getByRole("link", { name: "Create with AI" }).click();
   const editor = await opened;
   await editor.waitForURL("**/catalog#create", {timeout: 5000});
   t.check("the full editor opens separately without changing the widget or starting a model request",

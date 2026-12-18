@@ -137,7 +137,8 @@ test("the portable wall starts from its own files and keeps a separate household
     const blocked = await pairedRequest("draft", {prompt, via: "chatgpt", localHost: true});
     assert.equal(blocked.ok, false);
     assert.match(blocked.error, /host PC/);
-    assert.match((await pairedRequest("draft", {prompt, offline: true})).result.why, /offline/);
+    assert.match((await pairedRequest("draft", {prompt, offline: true})).error, /template/);
+    assert.match((await pairedRequest("starter", {id: "checklist"})).result.why, /Local template/);
     await stop();
     // Only the small renderer should appear even if both builds exist.
     if (existsSync(join(OS, "..", "build/meadow/tablet/meadow2.html"))) {

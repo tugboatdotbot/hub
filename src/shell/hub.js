@@ -826,10 +826,9 @@ function submit(id,field,action) {
         if(!follow)input.dataset.pending=requestId;
         if(quick||field==="grocery")track(requestId);
         // Local mode and direct form controls stay available without AI.
-        const inline=buildsWidgets||host&&(builder.has()||quick&&/\b(?:widget|check ?list|counter)\b/i.test(text));
         try{result=await api(follow?"conversation":quick?"voiceShortcut":action,{text,requestId,
           ...(quick&&localHome?{tabletSpeech:true}:{}),
-          ...(field==="words"?{reviewShared:true,widgetBuilder:!!inline&&(builder.has()?"resume":true)}:{})});}
+          ...(field==="words"?{reviewShared:true,widgetBuilder:builder.has()?"resume":!!buildsWidgets}:{})});}
         catch(e){
           if(!(e instanceof TypeError||e.name==="TimeoutError")&&uncertain===requestId)track(null);
           if(!quick&&field==="words"&&requestId===key&&e.code==="unrecognized"){
@@ -947,6 +946,12 @@ function submit(id,field,action) {
       if(result.kind==="applet"||result.kind==="idea"){
         if(requestId!==key||document.hidden||sheet.open)return;
         if(result.kind==="applet"){sendIdea(result.text);return;}
+        if(follow){input.value=result.text;dictated=true;}
+        if(quick)input.dataset.voiceReview="true";
+        delete input.dataset.pending;
+        // A wake phrase can start on any panel. Keep the reviewed words
+        // visible behind the dialog, including after Edit words or Close.
+        wall.open("request",false);
         previewIdea({box:dialog("Applet idea"),el,button,result,
           edit:()=>{sheet.close();input.focus();},
           send:()=>act(async()=>{
@@ -1023,7 +1028,7 @@ const renderWidgets=mountWidgets({el,button,api,act,host,create(example){
   }
   act(async()=>{
     const result=await api("widgetExample",{example});
-    if(result.kind!=="widgetDraft")throw Error("Could not start a widget. Try Ask.");
+    if(result.kind!=="widgetDraft")throw Error("Could not open the template. Try again.");
     builder.show(result,wall.current()==="widgets"&&!document.hidden);
   });
 }});
@@ -1075,7 +1080,7 @@ function suggestions(d){
   if(d.shopping||d.kitchen)examples.push("Add milk to the shopping list");
   if(host||d.member)examples.push("Add a task to pack the swim bag");
   if(host)examples.push("Make me a gardening applet");
-  if(d.kitchen)examples.push("Make a packing checklist with keys, wallet and phone");
+  if(d.kitchen&&!localHome)examples.push("Make a packing checklist with keys, wallet and phone");
   if(window.hubKitchen&&has("timer"))examples.push("Set a five minute timer");
   if(host&&has("note"))examples.push("Leave a note: Back by six");
   $("examples").parentElement.hidden=!examples.length;
@@ -1084,7 +1089,7 @@ function suggestions(d){
     $("words").dispatchEvent(new Event("input"));
     $("words").focus();
   })));
-  if(protectedScreen&&!builder.has())$("words").placeholder=d.kitchen?"Set a timer, add a grocery or create a widget":d.shopping?"Add an item to the shopping list":
+  if(protectedScreen&&!builder.has())$("words").placeholder=d.kitchen?"Set a timer or add a grocery":d.shopping?"Add an item to the shopping list":
     d.canBook?"Ask about the calendar":"Ask about the weather";
 }
 document.addEventListener("visibilitychange",()=>{
