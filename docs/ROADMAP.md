@@ -16,6 +16,8 @@ Work through these in order on a disposable home. Keep the painting clear, ask b
 
 The [paired kitchen test](../tests/hub-kitchen.e2e.mjs) covers rotation, reconnection and revoked access with a draft. The [Ask check](../tests/hub-ask.e2e.mjs) uses a simulated provider for known commands, follow-ups, cancellation and confirmation. For the next [ChatGPT kitchen trial](guide/README.md#ask-with-chatgpt), restart the PC home, check approved screens, switch forecast days and try 15 versus 50 minutes. Time the whole reply and check that a failed request leaves the home unchanged.
 
+Use the [feedback plan](feedback.md) to turn missed requests and bug reports into reproducible checks during the kitchen trial.
+
 ## More questions for testing
 
 - Can someone on a clean computer get from a download to the sample without help?
