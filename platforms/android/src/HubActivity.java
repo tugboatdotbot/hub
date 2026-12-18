@@ -49,6 +49,7 @@ public final class HubActivity extends Activity {
         });
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         setContentView(root);
+        if(Build.VERSION.SDK_INT>=33)SystemBack.register(this);
         direct=DirectUpdates.create(this,this::updateBadge);
         reconnect();
     }
@@ -1058,12 +1059,24 @@ public final class HubActivity extends Activity {
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
         old.destroy();
     }
-    @Override public void onBackPressed(){
+    // Android 16 no longer calls onBackPressed for apps targeting API 36.
+    // Keep the platform callback type out of classes loaded on older tablets.
+    private static final class SystemBack {
+        static void register(HubActivity activity){
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,activity::navigateBack);
+        }
+    }
+    @Override public void onBackPressed(){navigateBack();}
+    private void navigateBack(){
         if(browser==null){super.onBackPressed();return;}
-        if(usingMic){endListening();return;}
+        // Back cancels push-to-talk. Navigating while listening for the wake
+        // word must not act like Stop and forget the household's choice.
+        if(usingMic&&!wake){endListening();return;}
         final WebView page=browser;
+        final int current=document;
         page.evaluateJavascript("window.hubScreen?.back()",closed->{
-            if(page!=browser||"true".equals(closed))return;
+            if(!foreground||page!=browser||current!=document||"true".equals(closed))return;
             if(page.canGoBack())page.goBack();else HubActivity.super.onBackPressed();
         });
     }

@@ -87,6 +87,26 @@ public final class WidgetCheck extends Instrumentation {
             prefs.edit().remove("handsFreeHome").remove("handsFreeFollow").commit();
         }
     }
+    // Exercise Android's actual dispatch as well as the legacy entry point.
+    // Calling hubScreen.back() from a browser test alone misses OS regressions.
+    private void menuBack(Activity activity)throws Exception{
+        SharedPreferences prefs=activity.getSharedPreferences("screen",0);
+        String remembered=prefs.getString("handsFreeHome","");
+        boolean follow=prefs.getBoolean("handsFreeFollow",false);
+        js("document.getElementById('later')?.click();document.getElementById('shop').click();"+
+            "document.getElementById('grocery').value='Rosemary';true");
+        String shopping="!document.getElementById('shopping').hidden&&document.getElementById('grocery').value==='Rosemary'";
+        waitFor(shopping);
+        for(boolean legacy:new boolean[]{false,true}){
+            runOnMainSync(()->toolbarButton(activity.getWindow().getDecorView(),"More").performClick());
+            waitFor("!document.getElementById('tools').hidden");
+            if(legacy)runOnMainSync(activity::onBackPressed);
+            else sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            waitFor("!document.hidden&&"+shopping);
+            if(!remembered.equals(prefs.getString("handsFreeHome",""))||follow!=prefs.getBoolean("handsFreeFollow",false))
+                throw new IOException("Back changed the remembered voice mode");
+        }
+    }
     private String js(String code)throws Exception{
         BlockingQueue<String> out=new ArrayBlockingQueue<>(1);
         runOnMainSync(()->view.evaluateJavascript(code,v->out.offer(v==null?"null":v)));
@@ -206,6 +226,10 @@ public final class WidgetCheck extends Instrumentation {
                     report("First prepared phrase in "+(SystemClock.elapsedRealtime()-start)+" ms: "+words);
                     if(!words.contains("checklist"))throw new IOException("Test phrase missed");
                     result.putString("stream","\nPASS offline prepare\n");finish(Activity.RESULT_OK,result);return;
+                }
+                if(step.equals("back")){
+                    menuBack(activity);
+                    result.putString("stream","\nPASS offline back\n");finish(Activity.RESULT_OK,result);return;
                 }
                 if(step.equals("resume")){
                     wakeResume(activity);

@@ -1,7 +1,8 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
-# Build the app with build.ps1's default development key, never a release key.
+# Use the same development key directory as build.ps1, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume")][string]$Step='check',[string]$Voice='heart',[string]$Samples)
+      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume","back")][string]$Step='check',[string]$Voice='heart',[string]$Samples,
+      [string]$SigningDirectory="$PSScriptRoot\..\..\..\build\android")
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
 if($Emulator -notmatch '^emulator-[0-9]+$' -or
@@ -14,7 +15,7 @@ $bin="$env:JAVA_HOME\bin"
 $tools="$env:ANDROID_HOME\build-tools\36.0.0"
 $platform="$env:ANDROID_HOME\platforms\android-36\android.jar"
 $work=Join-Path $dir ('widget-test-'+[Guid]::NewGuid().ToString('N').Substring(0,6))
-$key=(Resolve-Path -LiteralPath "$PSScriptRoot\..\..\..\build\android").Path
+$key=(Resolve-Path -LiteralPath $SigningDirectory).Path
 function Invoke-WidgetTool([string]$exe,[string[]]$parameters){
   & $exe @parameters
   if($LASTEXITCODE){throw "Tool failed $exe"}
@@ -24,7 +25,7 @@ Push-Location $work
 try{
   $xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.tugboathub.widgetcheck"><application android:hasCode="true"/><instrumentation android:name="org.tugboathub.preview.WidgetCheck" android:targetPackage="org.tugboathub.preview"/></manifest>'
   [IO.File]::WriteAllText("$work\AndroidManifest.xml",$xml)
-  if($Step -in 'seed','restore','reopen','resume'){
+  if($Step -in 'seed','restore','reopen','resume','back'){
     New-Item -ItemType Directory -Path "$work\assets" | Out-Null
   }elseif($Samples){
     # Reuse only the named synthetic clips from widget-audio.mjs.
