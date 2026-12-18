@@ -13,6 +13,7 @@ import { runningTimers } from "../src/core/timers.ts";
 import { hubRequest } from "../src/core/hub.ts";
 import { askAction, askState, offerInterpretation, updateScreens } from "../src/core/ask.ts";
 import { expandPreviewChoice, intentPrompt, validateIntent } from "../src/core/ask-intent.ts";
+import {turnObservation} from "../src/core/ask-outcome.ts";
 import { chatGptStructured } from "../src/core/codex-draft.ts";
 
 const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
@@ -776,4 +777,75 @@ test("kitchen additions respect live access without exposing previous shopping d
   access("showShopping");
   undo("kitchen-batch-2",tablet);
   assert.deepEqual(names(),[]);
+});
+
+test("feedback distinguishes what failed without storing plans, history, answers or credentials",async t=>{
+  const {wall,ai,enable,access,grant}=home(t);
+  let idea:unknown;
+  offerInterpretation(wall,{ready:async()=>"ready",propose:async()=>idea});
+  await enable();access("allowKitchen");await grant();
+  let seq=0;
+  async function check(text:string,raw:unknown,reason?:string,user:Asker=WALL){
+    idea=raw;
+    const mode=user===WALL?"typed":"conversation",requestId="fixture-feedback-"+ ++seq;
+    const p={text,requestId,mode,key:askState(wall,user)?.key};
+    const result=await ai("interpretAsk",p,user);
+    const turn=turnObservation("interpretAsk",p,result);
+    if(reason==="denied")assert.equal(turn,undefined);
+    else {
+      assert.ok(turn);
+      assert.equal(turn.reason,reason);
+      assert.deepEqual(turn,{text,mode,requestId,kind:(raw as any)?.kind??"",reason});
+    }
+    assert.equal(JSON.stringify(result).includes('"reason"'),false);
+    return result;
+  }
+  await check("Is there a thing tomorrow?",proposal("clarify"),"clarify");
+  await check("Paint the moon",proposal("decline"),"declined",tablet);
+  await check("What happened?",{private:"do not store"},"invalid",tablet);
+  await check("Please pencil that in",proposal("appointment"),"appointment");
+  await check("Add pairs to my shopping list",proposal("grocery","","pairs"),"shopping");
+  const swim="Can you add an appointment at 11 a.m. on Sunday for swimming?";
+  await check(swim,proposal("appointment"),"denied",tablet);
+  access("allowBooking");
+  assert.equal((await check(swim,proposal("appointment"),undefined,tablet)).kind,"appointment");
+  assert.equal((await check("Set a timer for fifteen minutes",proposal("timer","","fifteen minutes"),undefined,tablet)).auto,false);
+  assert.equal(runningTimers(wall.db).length,0);
+});
+
+test("feedback distinguishes provider failures from Stop and an interrupted reply",async t=>{
+  const {wall,ai,enable}=home(t);
+  let fail=true;
+  offerInterpretation(wall,{ready:async()=>"ready",propose:async()=>{
+    if(fail)throw Error("private service details");
+    return new Promise<never>(()=>{});
+  }},40);
+  const {key}=await enable();
+  const p={key,text:"Which direction?",requestId:"test-feedback-101"};
+  const ask=()=>ai("interpretAsk",p).then(result=>turnObservation("interpretAsk",p,result));
+  assert.equal((await ask())?.reason,"unavailable");
+  fail=false;
+  assert.equal((await ask())?.reason,"unavailable");
+  const working=ask();
+  await ai("cancelAsk",{key,requestId:p.requestId});
+  assert.equal(await working,undefined);
+});
+
+test("feedback sees only addressed local Ask, never an ignored follow-up or another field",t=>{
+  const {wall}=home(t);
+  const text="Could you fold the clouds?",p={text,requestId:"local-feedback-01"};
+  const run=(a:string)=>{
+    let result,error;
+    try{result=hubRequest(wall,WALL,a,p);}catch(e){error=e;}
+    return turnObservation(a,p,result,error);
+  };
+  assert.deepEqual(run("command"),{...p,kind:"",reason:"unknown",mode:"typed"});
+  assert.deepEqual(run("voiceShortcut"),{...p,kind:"",reason:"unknown",mode:"speech"});
+  assert.equal(run("conversation"),undefined);
+  assert.equal(run("followUp"),undefined);
+  for(const action of ["home","postNote","addItem","lock.unlock","draftWidget","feedbackReport","commitAsk"]){
+    assert.equal(turnObservation(action,p,{kind:"review",needsEdit:true}),undefined);
+  }
+  assert.equal(turnObservation("command",p,undefined,Error("storage")),undefined);
+  assert.equal(turnObservation("interpretAsk",p,{kind:"review",needsEdit:true}),undefined);
 });

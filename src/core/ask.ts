@@ -4,6 +4,7 @@ import {randomUUID} from "node:crypto";
 import {readFileSync,renameSync,unlinkSync,writeFileSync} from "node:fs";
 import type {Wall} from "./wall.ts";
 import {WALL,type Asker} from "./lock.ts";
+import {identified,interpreted} from "./ask-outcome.ts";
 import {Refusal} from "./refusal.ts";
 import {getKV,setKV} from "./db.ts";
 import {now} from "./clock.ts";
@@ -366,7 +367,8 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
   s.active.set(key,{id,stop:controller});
   const cancel=()=>controller.abort();
   signal?.addEventListener("abort",cancel,{once:true});
-  const timer=setTimeout(cancel,s.timeout);
+  let timedOut=false;
+  const timer=setTimeout(()=>{timedOut=true;cancel();},s.timeout);
   let raw:unknown;
   try{
     if(signal?.aborted)return unavailable();
@@ -374,7 +376,11 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
     raw=await Promise.race([aborted,s.provider.propose(text,context,controller.signal)]);
   }catch{
     if(homes.get(wall)!==s||access(wall,from,s)!==key)throw denied();
-    return unavailable();
+    // An explicit Stop and a disconnected or revoked tablet aren't misses.
+    if(closed()||signal?.aborted||(controller.signal.aborted&&!timedOut)||s.cancelled.has(turnId))return unavailable();
+    const current=who();
+    if(current.device!==from.device||access(wall,current,s)!==key)throw denied();
+    return identified(unavailable(),"","unavailable");
   }finally{
     clearTimeout(timer);
     signal?.removeEventListener("abort",cancel);
@@ -384,7 +390,7 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
   const current=who();
   if(homes.get(wall)!==s||current.device!==from.device||access(wall,current,s)!==key)throw denied();
   const intent=validateIntent(text,raw,context);
-  if(!intent)return review("I couldn’t verify that request. Nothing ran. Edit the words or ask again.");
+  if(!intent)return identified(review("I couldn’t verify that request. Nothing ran. Edit the words or ask again."),"","invalid");
   if(mode==="follow"&&!["time","date","weather","rain","rainTime","temperature","timers","help"].includes(intent.kind))
     return {kind:"ignored"};
   const history={key,turns:[...turns.slice(-4),{text,...intent}],expires:Date.now()+60000};
@@ -395,11 +401,11 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
       if(current.phone&&next.action.kind==="agenda"&&!view.booking)return review("This screen can’t read the calendar.");
       if(current.phone&&next.action.kind==="shopping"&&!view.canShop)return review("This screen can’t read the shopping list.");
       const ticket=hold(s.tickets,{key,requestId:id,plan:next,expires:history.expires,history});
-      return {kind:"review",needsEdit:true,proposal:next.label,auto:next.auto,ticket,
-        message:"Did you mean “"+next.label+"”? Confirm on screen or edit your words."};
+      return identified({kind:"review",needsEdit:true,proposal:next.label,auto:next.auto,ticket,
+        message:"Did you mean “"+next.label+"”? Confirm on screen or edit your words."},intent.kind);
     }
     const result=answer(wall,current,intent,text,context.preview,p.hasWidget===true);
-    if(context.preview||intent.kind==="widget")return result;
-    return {...result,continuation:continuation(s,history)};
+    if(context.preview||intent.kind==="widget")return interpreted(result,intent.kind);
+    return interpreted({...result,continuation:continuation(s,history)},intent.kind);
   }catch(e){return e instanceof Refusal?review(e.message):review("I couldn’t prepare that request. Try again.");}
 }
