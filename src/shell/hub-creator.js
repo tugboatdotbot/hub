@@ -87,6 +87,9 @@ export function widgetCreator({api,act,wall,builder,interpreter,busy,refresh,rep
     const stop=()=>control.abort();
     const auth={key,widgetKey};
     const send=(action,p)=>api(action,{...auth,...p},undefined,control.signal);
+    // The Android bridge drops an aborted response locally. Give the PC a
+    // way to stop the request even before it returns the generation ID.
+    const cancelId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
     let id;
     const label=progress.querySelector("span"),before=label.textContent;
     label.textContent=token?"Revising with ChatGPT…":"Creating a preview with ChatGPT…";
@@ -97,7 +100,7 @@ export function widgetCreator({api,act,wall,builder,interpreter,busy,refresh,rep
     field.readOnly=submit.disabled=again.disabled=$("widget-back").disabled=true;
     try{
       if(signal?.aborted||document.hidden)stop();
-      ({id}=await send("draftWidget",{text,token}));
+      ({id}=await send("draftWidget",{text,token,cancelId}));
       // Never replay generation. Each poll reads only this screen's job.
       for(let n=0;n<100;n++){
         if(control.signal.aborted)break;
@@ -108,12 +111,13 @@ export function widgetCreator({api,act,wall,builder,interpreter,busy,refresh,rep
       }
       throw Error("Stopped.");
     }catch(e){
+      if(!id&&e.status)id=null;
       if(control.signal.aborted)throw Error(message()||"Stopped. Your words are still here.");
       if(e.code==="unsupported-idea")throw Error("Hub can’t build that applet here. Try a checklist, counter or briefing with weather, daylight or space readings.");
       if(e.status)throw e;
       throw Error("No preview received. Check the home PC connection and try again.");
     }finally{
-      if(id)api("cancelWidgetDraft",{...auth,id}).catch(()=>{});
+      if(id!==null)api("cancelWidgetDraft",{...auth,id,cancelId}).catch(()=>{});
       cancel.removeEventListener("click",stop);
       signal?.removeEventListener("abort",stop);
       words.removeEventListener("input",stop);

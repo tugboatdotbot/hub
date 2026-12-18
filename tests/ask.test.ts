@@ -386,6 +386,25 @@ test("revoking the screen before generation or collection invalidates the reques
   }
 });
 
+test("a linked screen can cancel before the PC has returned a generation ID",async t=>{
+  const {provider,allow,call,sent}=await creator(t);
+  await allow();
+  const gate=Promise.withResolvers<string>();
+  provider.ready=()=>gate.promise;
+  const cancelId="1".repeat(32);
+  const pending=call("draftWidget",{text:"Make a gardening applet",cancelId});
+  await assert.rejects(call("widgetResult",{cancelId}),{status:409});
+  const early={cancelId:"2".repeat(32)};
+  await call("cancelWidgetDraft",early);
+  const cancelled=assert.rejects(pending,/cancelled/);
+  assert.deepEqual(await call("cancelWidgetDraft",{cancelId}),{cancelled:true});
+  await cancelled;
+  gate.resolve("ready");
+  await assert.rejects(call("draftWidget",{text:"Make a second garden applet",...early}),/cancelled/);
+  assert.deepEqual(await call("widgetAIStatus"),{ready:true});
+  assert.deepEqual(sent,[]);
+});
+
 test("revocation during a local sign-in check prevents generation",async t=>{
   const {provider,allow,start,sent}=await creator(t);
   await allow();
