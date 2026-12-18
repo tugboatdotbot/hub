@@ -173,6 +173,7 @@ export function mountWidgets({el,button,api,act,host,create,linked,wall,reply}) 
         for(const item of tasks){
           const b=control(item.text,"toggle",item.index);
           b.setAttribute("role","checkbox");
+          b.setAttribute("aria-label",item.text);
           b.setAttribute("aria-checked",String(item.done));
           card.append(b);
         }
