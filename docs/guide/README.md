@@ -71,6 +71,16 @@ Tap the painting for **Today**. Check **Calendar** for the day, start a **Timer*
 
 Treat timers and alerts as experimental, especially if a screen can sleep.
 
+### Keep a widget on the painting
+
+Open **Today → Widgets** and choose **Pin on this screen** beside a checklist, counter or briefing. Close the panel with **×**. Tap the card on the painting to go straight to that widget. Choose **Unpin** to remove the shortcut. The widget and its progress stay in **Today**.
+
+- Each screen has one favorite. Pinning another replaces it on this screen only. Pick a title everyone nearby can see. The painting shows the title and progress. Open the widget to read the items or readings.
+- **Due now** takes the spot first. Timed reminders last up to an hour and end at midnight or when the checklist is complete. Weather, space and sunset reminders appear while their conditions hold.
+- **Hide** skips this reminder on this screen. It leaves the checklist unchanged. The next reminder or your favorite takes its place. A hidden favorite returns when its reminder ends.
+
+If you don’t see **Pin**, check that the widget uses only [supported data](catalog.md#spoken-ideas-and-shared-widgets) and is shared with this screen. After the owner edits or replaces it, you may need to share and pin it again.
+
 ## Link an Android screen
 
 Build the [Android app](../../CONTRIBUTING.md#hub-packaging) from the same source version as the home computer. The app links to a running home on a trusted home network. Keep the computer awake. Do not expose the service to the internet. This source preview has no signed app download.
@@ -90,12 +100,13 @@ This screen still controls your real household. Keep Tailscale connected while a
 
 ## Show an offline demo
 
-On a supported Android tablet, choose **Menu → Offline demo → Start demo**. From the first setup screen choose **Try offline demo**. Look for **Offline demo** below the date. This is a fictional household. No PC, account, Wi-Fi or Tailscale connection is needed.
+On a supported Android tablet, choose **Tablet Menu → Offline demo → Start demo**. From the first setup screen choose **Try offline demo**. Look for **Offline demo** below the date. This is a fictional household. No PC, account, Wi-Fi or Tailscale connection is needed.
 
 - Open **Today** to see the example forecast, calendar, shopping, tasks and picnic checklist. The demo starts with a still meadow. To animate it, choose **More & settings → Moving painting**.
+- Open **Today → Widgets**. Beside **Picnic checklist**, choose **Pin on this screen**. Close with **×**, tap the new card and check an item. **New checklist** and **New counter** also work offline. A demo reset clears the pin and progress.
 - Tap **Speak** and say “Turn on the porch light” or “Add apples to the shopping list.” The two lights are simulated. English speech runs on the tablet.
 - For hands-free use, choose **Menu → Listen for Hey Tugboat** in the demo. Turn on **Keep talking** to continue without repeating the name. Keep Hub visible while using demo timers.
-- Choose **Menu → Reset demo** to start over. Restarting Hub also starts a fresh demo. **Menu → Exit demo** discards changes and returns to setup or your saved home, including its listening preferences.
+- Choose **Tablet Menu → Reset demo** to start over. Restarting Hub also starts a fresh demo. **Tablet Menu → Exit demo** discards changes and returns to setup or your saved home, including its listening preferences.
 
 Demo mode keeps your pairing and home data separate. Anyone holding the tablet can exit it. Stay with the tablet when showing it to others.
 
@@ -185,7 +196,7 @@ Try “Add brown rice and pears to my shopping list,” then “And add a dozen 
 3. Review the items. Say “Install this widget” or tap **Install widget**. Enter any PIN on the screen. Never speak it. Say “Discard this widget” to cancel.
 4. Find it under **Today → Widgets**. Progress resets at midnight. The PC and creating screen share a linked widget. [How sharing works](catalog.md#spoken-ideas-and-shared-widgets)
 
-To continue later, choose **Resume widget preview**. Previews expire after 15 minutes or a host restart.
+Try a checkmark or a count in the preview. The installed widget starts fresh. To come back, choose **Resume widget preview**. Previews expire after 15 minutes or a host restart. Copy edits before discarding an expired preview. **Reload with drafts** cannot transfer widget edits or a bug report.
 
 Standalone tablets have templates only. On the PC, open **More → Applet ideas** for any ideas a linked screen sent for review. [How to create and revise an applet](catalog.md#revise-a-draft)
 

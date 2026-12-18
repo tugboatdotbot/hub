@@ -24,9 +24,15 @@ Linked kitchen screens without applet permission can choose **Send idea to PC** 
 
 The [widget service](../../src/core/hub-widgets.ts) checks permission for each screen and widget. Installation, sharing with a screen and publishing a reusable recipe are separate choices. Editing, disabling or reinstalling a widget requires a new sharing decision. Checklists and counters without feeds can be shared. Only weather, daylight and space feeds are eligible. Calendar, lighting and indoor readings stay on the home computer.
 
+### What appears on the painting
+
+[Pin a favorite](README.md#keep-a-widget-on-the-painting) from **Today → Widgets**. A screen can pin only an eligible widget it can already see. The home supplies a different display key for each screen and installed version. The browser stores only the favorite key and the keys and dates of hidden reminders. Demos and screens without browser storage keep these choices in memory. A disconnected screen hides its card until the home confirms access again.
+
+The [display rules](../../src/shell/hub-widget-display.js) put timed reminders first in start-time order, then active conditions, then the favorite. **Hide** lasts until the condition ends or the day changes. The [home](../../src/core/library-runtime.ts) checks the schedule and readings. Rain needs at least a 50% chance. Sunset runs from 45 minutes before to 15 minutes after sunset. A geomagnetic storm needs Kp 5 or higher between 6 pm and 6 am.
+
 ## Revise a draft
 
-On the home PC, choose **Today → Widgets → Create with AI**. Pick how to start.
+On the home PC, choose **Today → Widgets → Create with AI**. In the sample home, choose **More templates** instead. Create widgets on the sample PC. The sample phone cannot create them.
 
 - **Create with AI** checks the local Codex sign-in. If it’s ready, try “Every Tuesday and Thursday at 4:15 pm remind us to pack a green towel, goggles and a bottle for swimming. Show weather and sunset.” Select **Create with ChatGPT** to send it.
 - **Start from a template** opens a checklist, daily reminder, counter, plant routine, morning briefing or window check. Edit the example by hand. A template uses only the button you picked. It leaves any separate idea in this tab.
