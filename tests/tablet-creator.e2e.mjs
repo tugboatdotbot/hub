@@ -139,6 +139,8 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     const edited=await preview.innerText();
     t.check("revision keeps manual edits and days while updating tasks, time and readings",
       /Patio herbs/.test(edited)&&/Tue, Thu at 17:00/.test(edited)&&/daylight/.test(edited)&&edits.length===1&&!installed());
+    t.check("the spoken preview separates list items from the weekday schedule",
+      (await tab.locator("#reply").textContent()).includes("Water, Shovel, and Prune basil. Every Tuesday and Thursday at 5 PM."));
     await t.shot("revision",tab);
     await ask(tab,"Add bread to the shopping list");
     await tab.locator("#voice").filter({hasText:/verify/i}).waitFor();

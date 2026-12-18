@@ -129,9 +129,18 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
     actions.append(button("Install widget",touch("Install this widget"),"primary"),
       button("Edit details",editDetails,"soft edit-details"),button("Discard",touch("Discard")));
     box.append(el("small",help()),actions,el("small",window.HUB_TABLET_HOME?"Saved on this tablet after installation.":window.MEADOW_PHONE?"Once installed, visible here and on the home PC.":"Saved on this computer. Share with other screens in More → Access."));
-    const items=draft.items?.length?" with "+draft.items.slice(0,4).join(", ")+(draft.items.length>4?" and more":""):"";
-    const schedule=draft.time?" at "+draft.time+" "+(draft.days?.map(i=>["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][i]).join(", ")||"every day"):"";
-    return draft.title+items+schedule+". Say a change, or say, install this widget.";
+    const list=new Intl.ListFormat("en");
+    const labels=draft.items?.slice(0,4)??[];
+    if(draft.items?.length>4)labels.push((draft.items.length-4)+" more");
+    const items=labels.length?" with "+list.format(labels):"";
+    let schedule="";
+    if(draft.time){
+      const [hour,minute]=draft.time.split(":");
+      const days=draft.days?.map(i=>["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][i]);
+      const time=(hour%12||12)+(minute==="00"?"":":"+minute)+(Number(hour)<12?" AM":" PM");
+      schedule="Every "+(days?.length&&days.length<7?list.format(days):"day")+" at "+time+". ";
+    }
+    return draft.title+items+". "+schedule+"Say what to change, or say “Install this widget”.";
   }
   async function run(words,operation,signal){
     if(!visible())return {message:"Open Ask to review the widget."};
