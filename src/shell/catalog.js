@@ -295,6 +295,43 @@ function chatInstructions() {
   });
 }
 import { dictation, takeIdea } from "/shell/hub-voice.js";
+let signInStatus;
+function chatGptSetup(enabled) {
+  const help = {
+    missing: "Hub couldn’t find Codex on this PC. Install Codex and sign in with ChatGPT, then check again.",
+    "signed-out": "Open Codex on this PC and sign in with ChatGPT, then check again.",
+    "api-key": "Codex is using an API key. Sign in to Codex with ChatGPT to use your plan here.",
+    unavailable: "Hub couldn’t check Codex. Make sure Codex opens on this PC, then check again.",
+  };
+  const problem = help[signInStatus];
+  const update = (turnOn) => {
+    void run(turnOn === false ? "Turning off ChatGPT…" : "Checking Codex sign-in on this PC…", async current => {
+      // No idea, draft or chat history belongs in a sign-in check.
+      const result = await request("chatGptSetup", turnOn === undefined ? {} : { enabled: turnOn });
+      data.provider = result.provider;
+      signInStatus = result.status;
+      if (!current()) return;
+      render(false);
+      const status = $("chatgpt-status");
+      status.focus({ preventScroll: true });
+      if (status.getBoundingClientRect().bottom > innerHeight) status.scrollIntoView({ block: "center" });
+    });
+  };
+  const title = enabled ? "ChatGPT is on until you stop this home"
+    : problem ? "ChatGPT is off"
+    : signInStatus === "ready" ? "Signed in to Codex with ChatGPT" : "Create with your ChatGPT plan";
+  return el("section", "chatgpt-setup",
+    attr(el("div", "", el("strong", "", title),
+      problem && text(problem + " You can still create offline.", "prompt-note"),
+      !enabled && !problem && text("Setup only checks Codex sign-in on this PC. ChatGPT stays on until you stop this home.", "prompt-note")),
+      { id: "chatgpt-status", role: "status", tabindex: -1 }),
+    !enabled && !problem && text("Only Create or Revise with ChatGPT sends your words and Hub’s instructions. Each request counts toward your plan’s limits.", "prompt-note"),
+    el("div", "actions",
+      enabled && button("Turn off ChatGPT", () => update(false)),
+      !enabled && !problem && button("Use ChatGPT", () => update(true), "spark", "secondary"),
+      (enabled || problem) && button("Check again", () => update(), "refresh", enabled ? "plain" : "secondary")));
+}
+
 function compose(importing) {
   if (!importing) promptText = takeIdea() || promptText;
   const provider = providerName();
@@ -369,6 +406,7 @@ function compose(importing) {
   }, null, "plain");
   const local = attr(el("button"), { type: "submit", hidden: "" });
   controls.append(...[offline, submit, local].filter(Boolean));
+  if (!importing && data.chatGptSetup && !window.MEADOW_PHONE) form.append(chatGptSetup(chatgpt));
   form.onsubmit = (e) => {
     e.preventDefault();
     const value = field.value.trim();
@@ -623,7 +661,8 @@ function revision(item, config) {
         } else undo();
       }, "undo", "plain")));
   }
-  if (!provider.startsWith("Offline")) {
+  const offline = provider.startsWith("Offline");
+  if (!offline || draft.followUp?.trim()) {
     const field = attr(el("textarea"), { rows: 2, maxlength: 1200, "aria-describedby": "change-note",
       placeholder: config.items ? "Add a hat and move it to 5 pm" : "Show sunset too" });
     field.value = draft.followUp || "";
@@ -632,9 +671,9 @@ function revision(item, config) {
     }, "spark", "secondary");
     field.oninput = () => { draft.followUp = field.value; send.disabled = !field.value.trim(); };
     send.disabled = !field.value.trim();
-    box.append(label("What would you change?", field),
-      attr(text("Hub sends only the change and edit instructions to " + provider + ". Leave out private details.", "prompt-note"), { id: "change-note" }),
-      send);
+    const note = offline ? "ChatGPT is off. Turn it on in the applet creator or clear this change before installing."
+      : "Hub sends only the change and edit instructions to " + provider + ". Leave out private details.";
+    box.append(label("What would you change?", field), attr(text(note, "prompt-note"), { id: "change-note" }), !offline && send);
   }
   box.append(manualRevision(apply));
   return box;

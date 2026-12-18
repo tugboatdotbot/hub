@@ -53,7 +53,7 @@ const api = `export async function request(action, params={}) {
 await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan: false } }, async (t) => {
   const { check } = t;
   const state = fixture(), calls = [], errors = [];
-  let fail, holdDraft, paired = true;
+  let fail, holdDraft, paired = true, login = "missing";
   const ctx = await t.newContext({ viewport: { width: 1366, height: 900 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(4500);
@@ -73,6 +73,11 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
     const chosen = state.items.find((i) => i.id === params.id);
     switch (action) {
       case "list": break;
+      case "chatGptSetup": {
+        const enabled = login === "ready" && (params.enabled ?? state.provider.includes("ChatGPT"));
+        state.provider = enabled ? "Cloud · ChatGPT via Codex on this PC" : "Offline templates";
+        return r.fulfill({ json: { enabled, provider: state.provider, status: params.enabled === false ? "off" : login } });
+      }
       case "draft": case "import":
         return r.fulfill({ json: { item: recipe, similar: ["plant"], checks: ["Uses local time", "No external access"], why: "A timed card fits your daily routine." } });
       case "install": {
@@ -340,10 +345,12 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await heading("Installed");
   check("standard card installs from its touch preview", calls.at(-1).params.id === "air" && state.items.find((i) => i.id === "air").installed);
   state.provider = "Cloud · ChatGPT via Codex on this PC";
+  state.chatGptSetup = true;
   await page.goto(t.brain.url + "catalog#create");
   await page.reload();
   await heading("Create an applet");
   check("a linked phone sees only templates for a personal PC connection", (await page.locator(".provider").innerText()).includes("Offline"));
+  check("a linked screen cannot see account setup", !await page.locator(".chatgpt-setup").count());
   await page.locator("textarea").fill("Make a garden checklist");
   await click("Create draft");
   await page.waitForURL("**#draft");
@@ -371,5 +378,46 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
     example.prompt === "Count cups of tea" && example.offline && !example.via);
   await link("Edit request").click();
   check("an example preserves the typed idea", await ideaField.inputValue() === "Another offline checklist");
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await click("Turn off ChatGPT");
+  const exact = "  Make a garden checklist\nfor Saturday  ";
+  await ideaField.fill(exact);
+  check("setup is optional and explains the session and plan before sending",
+    await button("Create draft").isVisible() && /until you stop this home/.test(await page.locator(".chatgpt-setup").innerText()) &&
+    /plan’s limits/.test(await page.locator(".chatgpt-setup").innerText()));
+  await t.shot("chatgpt-off", page);
+  const start = calls.length;
+  await click("Use ChatGPT");
+  check("missing Codex gives a local next step", /couldn’t find Codex/.test(await page.locator("#chatgpt-status").innerText()));
+  for (const [status, message] of [["api-key", /API key/], ["unavailable", /couldn’t check/], ["signed-out", /sign in with ChatGPT/]]) {
+    login = status;
+    await click("Check again");
+    check(status + " leaves offline creation and the exact idea available",
+      message.test(await page.locator("#chatgpt-status").innerText()) && await button("Create draft").isVisible() &&
+      await ideaField.inputValue() === exact && !await button("Create with ChatGPT").count());
+  }
+  await t.shot("chatgpt-help", page);
+  await page.setViewportSize({ width: 320, height: 650 });
+  await fit("ChatGPT sign-in help");
+  login = "ready";
+  await click("Check again");
+  check("a successful recheck waits for consent", await button("Use ChatGPT").isVisible() && !await button("Create with ChatGPT").count());
+  await click("Use ChatGPT");
+  await fit("ChatGPT controls");
+  await page.setViewportSize({ width: 1280, height: 850 });
+  check("one click enables a ready host without sending the idea", await button("Create with ChatGPT").isVisible() &&
+    await button("Use offline templates").isVisible() && await ideaField.inputValue() === exact &&
+    calls.slice(start).every(x => x.action === "chatGptSetup" && Object.keys(x.params).every(k => k === "enabled")));
+  await t.shot("chatgpt-on", page);
+  await click("Use offline templates");
+  await page.waitForURL("**#draft");
+  await page.getByLabel("What would you change?").fill("Add a pot");
+  await link("Edit request").click();
+  await click("Turn off ChatGPT");
+  check("turning off sends no idea and keeps the text", calls.at(-1).params.enabled === false &&
+    await ideaField.inputValue() === exact && await button("Create draft").isVisible());
+  await page.locator("a.resume").click();
+  check("an unsent revision is recoverable after turning off", await page.getByLabel("What would you change?").inputValue() === "Add a pot" &&
+    !await button("Revise with ChatGPT").count());
   check("no page errors", !errors.length, errors.join(" "));
 });
