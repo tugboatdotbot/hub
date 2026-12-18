@@ -76,6 +76,10 @@ test("weather phrasing survives natural word order on typed, spoken and conversa
       "Can you tell me if it's going to rain tomorrow?",
       "What does tomorrow look like weather wise?",
       "What will tomorrow's weather be like?",
+      "Tell me what tomorrow's weather is.",
+      "How's tomorrow looking for weather?",
+      "What do we have for weather tomorrow?",
+      "Is it going to be raining tomorrow?",
       "What about the weather for tomorrow?"
   ];
   for(const text of phrases){

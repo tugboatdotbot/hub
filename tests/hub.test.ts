@@ -33,6 +33,25 @@ test("tablet mishearings wait for review, including on a follow-up",t=>{
   assert.deepEqual(runningTimers(db).map(t=>t.durationMs).sort((a,b)=>a-b),[420000,900000]);
 });
 
+test("the named subject controls a day, forecast or list question and keeps the same privacy checks",t=>{
+  const db=openDatabase(":memory:");
+  t.after(()=>db.close());
+  const wall=new Wall(db,reg,{tickMs:30000,test:false,weather:false});
+  for(const [text,canonical] of [
+    ["What do we have on our shopping list?","Read the shopping list"],
+    ["What have we got on the grocery list?","Read the shopping list"],
+    ["What do I have on my calendar tomorrow?","Show my calendar tomorrow"],
+    ["What does my calendar look like tomorrow?","Show my calendar tomorrow"],
+    ["How is our day looking tomorrow?","Show our calendar tomorrow"],
+    ["What do we have tomorrow?","Show our calendar tomorrow"]]){
+    assert.deepEqual(understand(text,"2026-12-17"),understand(canonical,"2026-12-17"),text);
+    const result=hubRequest(wall,WALL,"voiceShortcut",{text}) as any;
+    assert.equal(result.kind,"review",text);
+    assert.ok(!result.needsEdit,text);
+    assert.deepEqual(hubRequest(wall,WALL,"conversation",{text}),{kind:"ignored"},text);
+  }
+});
+
 test("one clear spoken timer or shopping item runs immediately, other requests wait",t=>{
   const db=openDatabase(":memory:");
   t.after(()=>db.close());
