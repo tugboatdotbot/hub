@@ -102,9 +102,12 @@ test("Automatic verifies both packs offline, preserves pins and reports the runn
   assert.match(voiceSelection(env).status.reason,/Standard.*Fast English.*installed/);
   writeFileSync(fast.shared,"fake");
   assert.match(voiceSelection(env).status.reason,/Standard.*verification/);
+  const beforeRepair=localRecognition(env);
   await assert.rejects(pick("base.en"),/Offline/);
   assert.equal(saved(),"auto");
   writeFileSync(fast.shared,"base");
+  assert.equal(beforeRepair.recognition().active,"Standard");
+  assert.match(beforeRepair.recognition().pending!,/Restart.*Automatic.*Fast English/);
   await install();
   assert.equal(saved(),"auto");
   assert.equal(voiceFiles(env)?.model,fast.shared);
@@ -129,7 +132,11 @@ test("Automatic verifies both packs offline, preserves pins and reports the runn
   assert.equal(running.recognition().active,undefined);
   await assert.rejects(running.listen!(Buffer.alloc(6400),new AbortController().signal),/voice setup/);
   assert.equal(saved(),"base.en");
+  const missing=localRecognition(env);
   await pick("auto");
+  assert.equal(missing.recognition().active,undefined);
+  assert.match(missing.recognition().reason,/when Hub started/);
+  assert.match(missing.recognition().pending!,/Restart.*Automatic.*Standard/);
   assert.equal(localRecognition(env).recognition().active,"Standard");
   assert.equal(localRecognition({...env,HUB_VOICE:"off"}).listen,undefined);
   assert.equal(voiceSelection({...env,HUB_WHISPER_MODEL:seed}).status.active,"Custom");

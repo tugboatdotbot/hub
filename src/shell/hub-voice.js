@@ -71,7 +71,7 @@ export function setupReplies(checkbox){
     test.hidden=menu.hidden||menu.value==="tablet"||(restricted&&["heart","michael"].includes(menu.value));
   };
   if(android&&!neural){
-    if(fallback)soundStatus("PC voice unavailable. Using the tablet voice.");
+    if(fallback)soundStatus("PC reply voice unavailable. Using the tablet voice for replies.");
     return ()=>{};
   }
   function options(){
@@ -84,7 +84,7 @@ export function setupReplies(checkbox){
     if(android)menu.add(new Option("Tablet voice","tablet"));
     else for(const v of choices())menu.add(new Option(v.name,"device:"+v.voiceURI));
     if(Array.from(menu.options).some(o=>o.value===value))menu.value=value;
-    if(fallback)soundStatus(menu.length?"Voice pack unavailable. Using a local device voice.":"No local English voice available. Replies appear on screen.");
+    if(fallback)soundStatus(menu.length?"Reply pack unavailable. Using a local device voice.":"No local English voice available. Replies appear on screen.");
     display();
   }
   options();
@@ -191,7 +191,7 @@ export function readAloud(text,preview=false,signal) {
   const pcVoice=neural&&(voice==="heart"||voice==="michael");
   if(pcVoice&&navigator.userAgent.includes("TugboatHubScreen/3"))preparePlayback();
   if(android&&(!pcVoice||!window.hubKitchen||(!preview&&context?.state!=="running"&&!navigator.userAgent.includes("TugboatHubScreen/3")))){
-    if(pcVoice&&window.hubKitchen)soundStatus("Using the tablet voice. Tap Hear voice to enable the PC voice.");
+    if(pcVoice&&window.hubKitchen)soundStatus("Using the tablet for replies. Tap Hear voice to enable the PC reply voice.");
     return sendToTablet(words,mark);
   }
   if(pcVoice){
@@ -212,10 +212,10 @@ export function readAloud(text,preview=false,signal) {
       const native=android&&!preview&&sendToTablet(words,mark);
       const device=!android&&!preview&&choices()[0];
       if(device&&speakOnDevice(words,device,mark)){
-        soundStatus("PC voice unavailable. Using a local device voice.");
+        soundStatus("PC reply voice unavailable. Using a local device voice.");
         return playback;
       }
-      soundStatus(native?"PC voice unavailable. Using the tablet voice.":"Couldn’t play the PC voice. Check the connection and try Hear voice.");
+      soundStatus(native?"PC reply voice unavailable. Using the tablet voice for replies.":"Couldn’t play the PC voice. Check the connection and try Hear voice.");
       return native;
     }).finally(()=>{
       if(controller===download){download=null;if(!silence)stage("",true);}
@@ -270,7 +270,9 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   const canRecord=window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.AudioWorkletNode;
   let active,inserting=false,responding,paused=false,handsFree,offer=false,stopRequested=false;
   const help=onWords?"Simple timers and shopping additions run immediately. Review other requests before saving.":"Review the draft before sending.";
-  const source=window.HUB_TABLET_HOME?"Speech stays on this tablet.":local?"Speech stays on your home computer.":android?"Android may process audio online.":"Your browser may process audio online.";
+  const source=window.HUB_TABLET_HOME?"Speech stays on this tablet.":
+    local?(window.MEADOW_PHONE?"Audio goes to your home PC for recognition.":"Speech stays on this PC."):
+    android?"Android may process audio online.":"Your browser may process audio online.";
   const guide=android?"Menu → Listen for Hey Tugboat":"More → Hey Tugboat";
   const idle=(onWords?"Tap Speak and ask directly. ":"")+source+" "+help;
   hint.setAttribute("role","status");
@@ -279,7 +281,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   button.hidden=android;
   if(window.HUB_VOICE_LOCKED){
     button.hidden=true;
-    hint.textContent="Voice is off. Set up local speech on the home computer, then reload Hub. Typing still works.";
+    hint.textContent="Voice is off. Set up local speech on the home PC and restart Hub. See More for details. Typing still works.";
     return;
   }
   if(!android && (local?!canRecord:!window.isSecureContext||!Recognition)){
@@ -479,7 +481,8 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
       const out=await r.json();
       if(!r.ok||!out.ok)return {error:out.error||"Speech unavailable. Try again."};
       return {text:out.result.text,ms:performance.now()-start};
-    }catch{return {error:"Lost connection. Try again or type."};}
+    }catch{return {error:window.HUB_TABLET_HOME?"Tablet recognition unavailable. Try again or type.":
+      "Can’t reach the home PC for recognition. Reconnect or type."};}
   }
   // One speculative local transcription. No display, action, draft or
   // conversation state until the microphone confirms the end of the turn.

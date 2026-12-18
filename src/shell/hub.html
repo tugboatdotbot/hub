@@ -118,6 +118,19 @@
             </nav>
             <h3>Voice</h3>
             <div id="voice-tools">
+              <div id="recognition" hidden>
+                <div role="status">
+                  <strong id="recognition-now"></strong>
+                  <p id="recognition-why"></p>
+                  <p id="recognition-next"></p>
+                </div>
+                <details id="recognition-setup" hidden>
+                  <summary>Change speech recognition</summary>
+                  <p>Stop Hub on the home PC. Choose <b>Set up or repair voice</b> in the Windows launcher, then restart your home.</p>
+                  <p>Automatic prefers Fast English for short English requests and can use a verified Standard pack. Choosing either pack directly keeps that choice.</p>
+                  <p>In the portable menu, choose A for Automatic, B for Fast English or S for Standard.</p>
+                </details>
+              </div>
               <div class="bar" id="voice-options">
                 <button type="button" id="wake" aria-pressed="false" class="soft" hidden>Hey Tugboat</button>
                 <label><input type="checkbox" id="read-replies"> Read voice replies aloud</label>
@@ -128,7 +141,7 @@
               <details id="voice-speed" hidden>
                 <summary>Voice speed &amp; recommendations</summary>
                 <p id="voice-sample" role="status"></p>
-                <button type="button" class="soft" id="voice-measure" hidden>Check this PC</button>
+                <button type="button" class="soft" id="voice-measure" hidden>Check home PC</button>
                 <p id="voice-recent"></p>
                 <p id="voice-last"></p>
                 <p id="voice-advice"></p>

@@ -19,12 +19,28 @@ type Model = "base.en"|"small";
 type Mode = Model|"auto";
 const modelLabel = {"base.en":"Fast English",small:"Standard",auto:"Automatic",custom:"Custom"} as const;
 
+// The shared verifier caches successful hashes. A screen polls every four
+// seconds, so also avoid hashing an unchanged damaged pack on every poll.
+const rejected=new Map<string,string>();
+function verifiedModel(path:string,asset:typeof baseEnglish){
+  try{
+    const file=lstatSync(path,{bigint:true});
+    if(!file.isFile()||file.size!==BigInt(asset.bytes))return false;
+    const key=[asset.sha256,file.dev,file.ino,file.ctimeNs,file.mtimeNs].join(":");
+    if(rejected.get(path)===key)return false;
+    const ok=matches(path,asset);
+    if(ok)rejected.delete(path);
+    else rejected.set(path,key);
+    return ok;
+  }catch{return false;}
+}
+
 function modelFiles(env:NodeJS.ProcessEnv,name:Model){
   const paths=modelPaths(env);
   const asset=name==="base.en"?baseEnglish:DOWNLOADS.model;
   const shared=join(dirname(paths.shared),asset.sha256+".bin");
   const legacy=name==="small"?paths.legacy:undefined;
-  const model=matches(shared,asset)?shared:legacy&&matches(legacy,asset)?legacy:undefined;
+  const model=verifiedModel(shared,asset)?shared:legacy&&verifiedModel(legacy,asset)?legacy:undefined;
   return {name,asset,shared,legacy,model,damaged:!model&&(existsSync(shared)||!!legacy&&existsSync(legacy))};
 }
 
@@ -92,7 +108,8 @@ export function voiceSelection(env:NodeJS.ProcessEnv=process.env,requested?:stri
   const cli=env.HUB_WHISPER_BIN||(dir?checkEngine(dir):selected?.mode==="auto"?undefined:legacy);
   if(!cli||!regular(cli)){
     const reason=env.HUB_WHISPER_BIN?"The custom speech program is unavailable.":
-      dir?"The speech engine failed verification.":"Install the local speech engine on the home PC.";
+      dir?"The speech engine failed verification.":DOWNLOADS.program[target]?"Install the local speech engine on the home PC.":
+        "Hub has no packaged speech engine for this PC.";
     return {status:{choice,reason}};
   }
   const engineReady=()=>dir&&!env.HUB_WHISPER_BIN?checkEngine(dir)===cli:regular(cli);
@@ -103,7 +120,7 @@ export function voiceSelection(env:NodeJS.ProcessEnv=process.env,requested?:stri
   }
   const {model,name,reason,asset}=selected;
   if(!model)return {status:{choice,reason}};
-  return {files:{cli,model,name,valid:()=>engineReady()&&matches(model,asset)},status:{choice,active:modelLabel[name],reason}};
+  return {files:{cli,model,name,valid:()=>engineReady()&&verifiedModel(model,asset)},status:{choice,active:modelLabel[name],reason}};
 }
 
 export function voiceFiles(env:NodeJS.ProcessEnv=process.env){

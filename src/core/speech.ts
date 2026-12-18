@@ -62,14 +62,16 @@ export function localRecognition(env: NodeJS.ProcessEnv = process.env) {
   const {files,status}=voiceSelection(env);
   const listen=files?decoder(files):undefined;
   function recognition():RecognitionStatus{
-    const saved=voiceSelection(env).status;
-    const current=files&&!files.valid()?
+    const {status:saved,files:next}=voiceSelection(env);
+    const same=files&&files.model===next?.model&&files.cli===next.cli;
+    const current=files&&!same&&!files.valid()?
       {choice:status.choice,active:undefined,reason:"The speech files changed. Check voice setup on the home PC."}:status;
     if(current.choice===saved.choice&&current.active===saved.active)return saved;
     const pending=saved.active?"Restart Hub on the home PC to use "+saved.choice+
       (saved.choice===saved.active?"":" ("+saved.active+")")+".":
       "Saved choice · "+saved.choice+". "+saved.reason;
-    return {...current,pending};
+    const reason=!files&&saved.active?"Recognition wasn’t ready when Hub started.":current.reason;
+    return {...current,reason,pending};
   }
   return {listen,recognition};
 }

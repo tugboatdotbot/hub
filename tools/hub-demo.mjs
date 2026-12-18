@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { resolve, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { localSpeech } from "../src/core/speech.ts";
+import { localRecognition } from "../src/core/speech.ts";
 import { openDatabase } from "../src/core/db.ts";
 import { loadRegistry } from "../src/core/registry.ts";
 import { Wall, SAMPLE_FAMILY } from "../src/core/wall.ts";
@@ -44,7 +44,7 @@ export async function demo({hostPort=8880,phonePort=8881,sender,voice=false}={})
   wall.household.change("add",{text:"Water the kitchen herbs",requestId:"example-herbs"},WALL,people);
   wall.refresh(false);
   const tokens=tokenDefaults(readFileSync(join(os,"kit","tokens.css"),"utf8"));
-  const paths={listen:voice?localSpeech():undefined,shell:join(os,"shell"),extensions,sceneBuild:join(os,"..","build","meadow"),photo:true,
+  const paths={...(voice?localRecognition():{}),shell:join(os,"shell"),extensions,sceneBuild:join(os,"..","build","meadow"),photo:true,
     art:join(os,"..","assets"),theme:given=>themeCss(given===undefined?getSettings(db).theme:cleanTheme(given),tokens)};
   const token=screenToken(db);
   let host,device,bridge,timer,closed=false,inFlight=false;

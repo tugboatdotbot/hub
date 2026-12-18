@@ -45,6 +45,8 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     t.check("first steps explain local storage and require no permissions",
       /this tablet/.test(await $("home-location").innerText())&&!await page.locator("#setup a").count()&&
       actions.every(action=>action==="home"));
+    t.check("standalone recognition stays on the tablet with no PC setup controls",
+      /Vosk.*This tablet/.test(await $("recognition-now").textContent())&&await $("recognition-setup").evaluate(el=>el.hidden));
     await t.shot("welcome",page);
     await $("try-shop").click();
     await $("grocery").fill("Basil");

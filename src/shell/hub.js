@@ -1,4 +1,4 @@
-import { gotResult, setupTiming } from "/shell/hub-timing.js";
+import { gotResult, setupTiming, displayRecognition } from "/shell/hub-timing.js";
 import { drawing } from "/shell/cards.js";
 import { wallScreen } from "/shell/hub-wall.js";
 import { senderSettings, showSenderKey } from "/shell/hub-assistants.js";
@@ -84,6 +84,7 @@ async function api(action,params={},poll){
     throw Object.assign(new Error("Hub updated. Reload with drafts before sending."),{status:403});
   const obj=await res.json();
   if(!obj.ok)throw Object.assign(new Error(obj.error||"Please reload this screen."),{code:obj.code,status:res.status});
+  if(action==="home"&&poll===epoch)displayRecognition(obj.recognition,obj.result.kitchen);
   return obj.result;
 }
 const request=(action,p={})=>callWithPin(api,action,p,{modal:true});
@@ -162,8 +163,7 @@ function setupGuide(setup) {
   step("Link a screen",setup.encrypted?"Scan a one-use code in the Android app, then approve each permission.":
     setup.paired?"See connection options for this home.":"Enable encrypted Android screens in the Windows launcher first.",
     ()=>act(setup.paired?showPairing:()=>manage()));
-  step("Voice",window.HUB_LOCAL_SPEECH?"Recognition ready. Choose a reply voice or test the speaker.":
-    "Optional. Choose Set up or repair voice in the Windows launcher.",()=>wall.open("tools"));
+  step("Voice","Check speech recognition and choose a separate voice for replies.",()=>wall.open("tools"));
 }
 function calendar() {
   $("date").textContent=date(data.today).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
@@ -401,6 +401,7 @@ async function refresh(){
     if(current!==epoch)return;
     if(host&&sheet.open&&$("inside").querySelector("article[data-expires]"))sheet.close();
     window.hubKitchen=false;
+    displayRecognition(null,false,true);
     updateReplyAccess();
     if(phone)readAloud("");
     $("offline").hidden=host&&update.expired()&&e.status===403;
