@@ -6,7 +6,7 @@ await runCheck({id:"hub-feedback",shots:"previews/v0.2/hub-feedback",
   await t.openWall();
   const tab=await t.openPhone({size:{width:1097,height:686}});
   await tab.addInitScript(()=>{
-    Object.defineProperty(navigator,"userAgent",{value:"Android TugboatHubScreen/3 HubPainting/1 HubConversation/2"});
+    Object.defineProperty(navigator,"userAgent",{value:"Android TugboatHubScreen/3 HubPainting/1 HubVoice/1 HubConversation/2 HubStop/1"});
     window.HUB_LOCAL_SPEECH=true;
     localStorage.setItem("hub.spoken","off");
     localStorage.setItem("hub.welcome.linked","later");
@@ -68,8 +68,39 @@ await runCheck({id:"hub-feedback",shots:"previews/v0.2/hub-feedback",
     !calls.some(c=>c.p===tab&&c.action==="feedbackList"));
   await t.shot("linked-feedback",tab);
   await tab.evaluate(()=>{hubScreen.back();hubScreen.back();});
+  // Android ends quiet windows every six seconds. Inspect a rendered frame
+  // *between* fail and the next begin, when a brief banner used to appear.
+  const quiet=await tab.evaluate(async()=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    const visible=id=>!!document.getElementById(id).getClientRects().length;
+    const silence="No speech detected.";
+    let steady=true;
+    for(let i=0;i<3;i++){
+      const id=hubVoice.begin(true);
+      await frame();
+      steady&&=id>0&&hubVoice.busy()&&!visible("voice-live");
+      hubVoice.fail(id,silence);
+      await frame();
+      steady&&=!hubVoice.busy()&&!visible("voice-live")&&visible("feedback-notice");
+    }
+    hubVoice.fail(hubVoice.begin(false),silence);
+    await frame();
+    const manual=visible("voice-live")&&document.getElementById("voice-label").textContent===silence;
+    const error="Wake listening unavailable. Use Speak or Check voice.";
+    hubVoice.fail(hubVoice.begin(true),error);
+    await frame();
+    return {steady,manual,failure:visible("voice-live")&&document.getElementById("voice-label").textContent===error};
+  });
+  t.check("quiet hands-free retries leave the linked wall steady",quiet.steady&&!calls.some(c=>c.p===tab));
+  t.check("manual silence and actual hands-free errors remain visible",quiet.manual&&quiet.failure);
   await say("what time is it");
   await flag(tab).waitFor();
+  t.check("silence ends the follow-up without flashing or replacing the answer",await tab.evaluate(async()=>{
+    if(!hubVoice.canFollow())return false;
+    hubVoice.fail(hubVoice.begin(true,true),"No speech detected.");
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    return !hubVoice.busy()&&!hubVoice.canFollow()&&document.getElementById("voice-live").hidden;
+  })&&await flag(tab).isVisible());
   await t.shot("linked-voice",tab);
   const touch=await flag(tab).boundingBox();
   await flag(tab).tap();

@@ -377,7 +377,12 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     return session.id;
   }
   function fail(id,message) {
-    if(active?.id===id){endConversation();stop(message);}
+    if(!active||active.id!==id)return;
+    // Android restarts a quiet hands-free window after 100 ms. End this
+    // turn normally without flashing a failure between recording windows.
+    const quiet=android&&active.wake&&message==="No speech detected.";
+    endConversation();
+    stop(quiet?undefined:message);
   }
   // The next window belongs to the recorder, after the last spoken word.
   // A cancelled response must never arm the mic or clear a newer turn.
