@@ -193,6 +193,7 @@ Try “Add brown rice and pears to my shopping list,” then “And add a dozen 
 
 1. Choose **New checklist**. The example starts with keys and wallet.
 2. Tap **Speak** and say “Call it Summer Trip.” Tap **Speak** again and say “Add sunscreen.” You can also use **Edit details** and **Update preview**.
+   For a silent reminder, choose **Edit details → Schedule a reminder**, pick the time and days, then **Update preview**. It shows on the painting for up to an hour.
 3. Review the items. Say “Install this widget” or tap **Install widget**. Enter any PIN on the screen. Never speak it. Say “Discard this widget” to cancel.
 4. Find it under **Today → Widgets**. Progress resets at midnight. The PC and creating screen share a linked widget. [How sharing works](catalog.md#spoken-ideas-and-shared-widgets)
 

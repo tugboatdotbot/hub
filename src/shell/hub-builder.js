@@ -1,6 +1,8 @@
 import { enterPin } from "./pinpad.js";
 import { placement } from "./hub-placement.js";
 
+const canSchedule=d=>["check","count"].includes(d.tool)&&["manual","daily"].includes(d.when);
+
 // While previewing, "add milk" edits this checklist only. A broad yes, a
 // partial match or an edit followed by "install" never approves anything.
 function edit(d,line){
@@ -140,19 +142,36 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise,
       rows.append(items);
       form.append(rows);
     }
-    const time=el("input"),days=new Set(draft.days??[0,1,2,3,4,5,6]);
-    if(draft.time){
-      const when=el("label","Time"),week=el("div","","bar");
+    const daily=draft.when==="daily",optional=canSchedule(draft);
+    const reminder=el("input"),time=el("input"),days=new Set(draft.days??[0,1,2,3,4,5,6]);
+    reminder.type="checkbox";
+    reminder.checked=daily;
+    if(daily||optional){
+      const clock=el("div","","reminder-clock"),when=el("label","Time"),week=el("div","","bar");
+      if(optional){
+        const choice=el("label","","reminder-choice");
+        choice.append(reminder,"Schedule a reminder");
+        reminder.setAttribute("aria-describedby","reminder-hint");
+        reminder.onchange=()=>{clock.hidden=time.disabled=!reminder.checked;};
+        reminder.onchange();
+        form.append(choice);
+      }
+      const hint=el("small","Shows on the painting for up to an hour. No sound.");
+      hint.id="reminder-hint";
       time.type="time";
       time.required=true;
-      time.value=draft.time;
+      time.value=draft.time??"";
       when.append(time);
+      const summary=el("span");
       week.setAttribute("role","group");
       week.setAttribute("aria-label","Show on");
-      const update=()=>Array.from(week.children).forEach((b,i)=>{
-        b.setAttribute("aria-pressed",String(days.has(i)));
-        b.disabled=days.size===1&&days.has(i);
-      });
+      const update=()=>{
+        summary.textContent="Show on · "+(days.size===7?"Every day":days.size===1?"1 day a week":days.size+" days a week");
+        Array.from(week.children).forEach((b,i)=>{
+          b.setAttribute("aria-pressed",String(days.has(i)));
+          b.disabled=days.size===1&&days.has(i);
+        });
+      };
       ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].forEach((name,i)=>{
         const day=button(name.slice(0,3),()=>{
           if(busy())return;
@@ -163,7 +182,8 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise,
         week.append(day);
       });
       update();
-      form.append(when,el("span","Show on"),week);
+      clock.append(when,summary,week);
+      form.append(hint,clock);
     }
     const actions=el("div","","bar"),save=button("Update preview",null,"primary");
     save.type="submit";
@@ -179,16 +199,19 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise,
       if(!visible()||save.disabled||draft.token!==token)return;
       const change={token,title:title.value.trim()};
       if(draft.items)change.items=items.value.split("\n").map(item=>item.trim()).filter(Boolean);
-      if(draft.time)Object.assign(change,{time:time.value,days:[...days]});
+      // Only an explicit switch changes the trigger. Leave conditions and
+      // ordinary edits alone, and omit all clock fields when switching off.
+      if(optional&&reminder.checked!==daily)change.schedule=reminder.checked;
+      if(reminder.checked)Object.assign(change,{time:time.value,days:[...days].sort()});
       act(async()=>{
-        save.disabled=cancel.disabled=title.readOnly=items.readOnly=time.readOnly=true;
+        save.disabled=cancel.disabled=reminder.disabled=title.readOnly=items.readOnly=time.readOnly=true;
         try{
           const next=await api("changeWidget",change);
           if(draft?.token!==token)return;
           const active=visible();
           show(next,false);
           if(active)box.querySelector(".edit-details").focus();
-        }finally{save.disabled=cancel.disabled=title.readOnly=items.readOnly=time.readOnly=false;}
+        }finally{save.disabled=cancel.disabled=reminder.disabled=title.readOnly=items.readOnly=time.readOnly=false;}
       });
     };
     box.append(form);
@@ -260,7 +283,8 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise,
     location.append(el("strong","After install · Today → Widgets"));
     if(plan){
       if(draft.when!=="manual")location.append(el("div",plan.label));
-      location.append(el("small",plan.detail));
+      const timing=draft.when==="daily"?" No sound.":canSchedule(draft)?" For a timed reminder, choose Edit details.":"";
+      location.append(el("small",plan.detail+timing));
     }
     location.append(el("small",demo()?"This demo resets on restart.":window.HUB_TABLET_HOME?"Saved on this tablet.":
       window.MEADOW_PHONE?"Visible on this screen and the home PC.":"Only here until shared in More → Access."));

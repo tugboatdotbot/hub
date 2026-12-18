@@ -7,6 +7,17 @@
 #widget-draft .widget-placement { border-left:3px solid var(--action); margin:14px 0; padding-left:12px }
 #widget-draft .widget-placement small { margin:2px 0 }
 #widget-draft .widget-placement strong { color:var(--action) }
+#widget-editor .reminder-choice { display:flex; align-items:center; gap:10px; min-height:46px; font-weight:600; cursor:pointer }
+#widget-editor .reminder-choice input { flex:none; width:22px; height:22px; min-height:0; padding:0; margin:0; accent-color:var(--action) }
+#widget-editor #reminder-hint { margin:0 }
+#widget-editor .reminder-choice + #reminder-hint { margin-top:-12px }
+#widget-editor .reminder-clock:not([hidden]) { display:grid; gap:8px; min-width:0 }
+#widget-editor .reminder-clock .bar { margin:0; gap:6px; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)) }
+#widget-editor .reminder-clock button { min-width:0; padding-inline:0; cursor:pointer }
+#widget-editor .reminder-clock button:disabled { cursor:default; opacity:1 }
+@media(max-width:530px){
+  #widget-editor .reminder-clock .bar { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
 @media(max-width:440px){
   #widget-draft { padding:12px }
   #widget-draft .widget-placement strong { font-size:.92rem; text-wrap:balance }
