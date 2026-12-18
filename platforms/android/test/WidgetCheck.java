@@ -114,6 +114,20 @@ public final class WidgetCheck extends Instrumentation {
         field.setAccessible(true);
         return field.get(target);
     }
+    // Cancelling the Android dialog sends the page its reply before the
+    // underlying window can accept a second tap. Scripted clicks can race it.
+    private void tapReport(String id)throws Exception{
+        boolean[] focused={false};
+        for(int n=0;n<100;n++){
+            runOnMainSync(()->focused[0]=view.hasWindowFocus());
+            if(focused[0]){
+                js("byId('"+id+"').click();true");
+                return;
+            }
+            SystemClock.sleep(50);
+        }
+        throw new IOException("No Android window focus before "+id);
+    }
     private void reportPrompt(Activity activity,String label,boolean accept)throws Exception{
         String pcm=accept&&label.equals("Dictate")?Base64.encodeToString(sample("add"),Base64.NO_WRAP):null;
         for(int n=0;n<100;n++){
@@ -147,7 +161,7 @@ public final class WidgetCheck extends Instrumentation {
             if(handled[0])return;
             SystemClock.sleep(100);
         }
-        throw new IOException("No "+label+" prompt");
+        throw new IOException("No "+label+" prompt (accept="+accept+")");
     }
     private void feedback(Activity activity)throws Exception{
         // No microphone permission. A command-shaped transcription must stay in the form.
@@ -164,18 +178,18 @@ public final class WidgetCheck extends Instrumentation {
         waitFor("!byId('tools').hidden");
         js("byId('report-bug').click();true");
         waitFor("byId('hub-report').open&&!byId('report-dictate').disabled&&!byId('report-capture').hidden");
-        js("byId('report-dictate').click();true");
+        tapReport("report-dictate");
         reportPrompt(activity,"Dictate",false);
         waitFor("byId('report-dictate').textContent==='Dictate'&&!byId('report-text').value");
-        js("byId('report-dictate').click();true");
+        tapReport("report-dictate");
         reportPrompt(activity,"Dictate",true);
         waitFor("byId('report-text').value.length>0&&!byId('report-save').disabled");
         report("Offline dictation heard "+js("byId('report-text').value"));
-        js("byId('report-text').value='Check the fictional sunscreen label';byId('report-text').dispatchEvent(new Event('input'));"+
-           "byId('report-capture').click();true");
+        js("byId('report-text').value='Check the fictional sunscreen label';byId('report-text').dispatchEvent(new Event('input'));true");
+        tapReport("report-capture");
         reportPrompt(activity,"Capture",false);
         waitFor("byId('report-preview').hidden&&!byId('report-capture').disabled&&!byId('report-save').disabled");
-        js("byId('report-capture').click();true");
+        tapReport("report-capture");
         reportPrompt(activity,"Capture",true);
         waitFor("!byId('report-preview').hidden&&byId('report-preview').width>0&&!byId('report-save').disabled");
         js("dataHub('feedbackList').then(r=>window.unsaved=r.result.entries.length);true");
