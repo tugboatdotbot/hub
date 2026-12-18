@@ -24,9 +24,9 @@ export const askProvider:Provider={
 };
 type History={key:string;turns:Context["turns"];expires:number};
 type Ticket={key:string;requestId:string;plan:Plan;expires:number;history:History};
-type Build={id:string;stop:AbortController;result?:()=>unknown};
-type Grant={key:string;stop:AbortController;build?:Build};
-const widgetGrant=():Grant=>({key:randomUUID(),stop:new AbortController()});
+type Build={id:string;cancelId?:string;stop:AbortController;result?:()=>unknown};
+type Grant={key:string;stop:AbortController;build?:Build;cancelled:Map<string,number>};
+const widgetGrant=():Grant=>({key:randomUUID(),stop:new AbortController(),cancelled:new Map()});
 type State={
   widgets:Map<string,Grant>;
   provider:Provider;session:string;screens:Map<string,string>;revision:number;
@@ -143,9 +143,26 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
     if(closed()||permission.aborted||signal?.aborted||homes.get(wall)!==s||current.device!==from.device||
         access(wall,current,s)!==key||s.widgets.get(from.device)!==grant)throw deniedAccess();
   };
+  const cancelId=p.cancelId;
+  if(cancelId!==undefined&&(typeof cancelId!=="string"||!/^[a-f0-9]{32}$/.test(cancelId)))
+    throw new Refusal(400,"Start a new preview.");
+  const stopped=()=>new Refusal(409,"Preview cancelled. Your words are still here.");
+  // Android's port can deliver Cancel first. Remember it on this grant for
+  // longer than the bridge timeout, even if sign-in has not started yet.
+  if(cancelId){
+    const now=Date.now();
+    for(const [id,until] of grant.cancelled)if(until<=now)grant.cancelled.delete(id);
+    if(action==="cancelWidgetDraft"&&p.id===undefined){
+      if(grant.cancelled.size>=64)grant.cancelled.delete(grant.cancelled.keys().next().value!);
+      grant.cancelled.set(cancelId,now+30000);
+      if(grant.build?.cancelId!==cancelId)return {cancelled:true};
+    }
+    if(action==="draftWidget"&&grant.cancelled.has(cancelId))throw stopped();
+  }
   if(action==="widgetResult"||action==="cancelWidgetDraft"){
     const job=grant.build;
-    if(!job||job.id!==p.id)throw new Refusal(409,"This request expired. Review your words and try again.");
+    const early=action==="cancelWidgetDraft"&&p.id===undefined&&cancelId&&job?.cancelId===cancelId;
+    if(!job||(!early&&job.id!==p.id))throw new Refusal(409,"This request expired. Review your words and try again.");
     if(action==="cancelWidgetDraft"){
       job.stop.abort();
       delete grant.build;
@@ -157,7 +174,7 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
   }
   const statusOnly=action==="widgetAIStatus";
   if(!statusOnly&&grant.build&&!grant.build.result)throw new Refusal(409,"A preview is already being created.");
-  const allowed=statusOnly?["key","widgetKey"]:["key","widgetKey","text","token"];
+  const allowed=statusOnly?["key","widgetKey"]:["key","widgetKey","text","token","cancelId"];
   if(Object.keys(p).some(k=>!allowed.includes(k)))throw new Refusal(400,"Use only the words for this preview.");
   const text=typeof p.text==="string"?p.text.trim():"";
   if(!statusOnly){
@@ -167,20 +184,24 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
   }
   if(s.active.has(key))throw new Refusal(409,"Wait for the current request to finish.");
   const finish=statusOnly?undefined:prepareTabletDraft(wall,from,p.token,permission);
+  const job:Build|undefined=finish?{id:randomUUID(),cancelId,stop:new AbortController()}:undefined;
+  if(job)grant.build=job;
   s.active.add(key);
   const build=s.provider.build;
   let started=false;
   try{
-    const ready=await s.provider.ready().catch(()=>"unavailable");
+    const checking=s.provider.ready().catch(()=>"unavailable");
+    const ready=job?await Promise.race([checking,new Promise<never>((_,reject)=>{
+      job.stop.signal.addEventListener("abort",()=>reject(stopped()),{once:true});
+    })]):await checking;
     verify();
+    if(job?.stop.signal.aborted)throw stopped();
     if(ready!=="ready")throw new Refusal(503,ready==="missing"?
       "Install Codex on the home PC and sign in with ChatGPT. Then check again.":
       "Check that Codex opens on the home PC and sign in with ChatGPT. Then check again.","sign-in");
-    if(!finish)return {ready:true};
+    if(!finish||!job)return {ready:true};
     // Android's bridge allows 22 seconds per request. Run once, then let
     // that screen collect the preview in a short, authenticated request.
-    const job:Build={id:randomUUID(),stop:new AbortController()};
-    grant.build=job;
     started=true;
     const stop=AbortSignal.any([permission,job.stop.signal,AbortSignal.timeout(88000)]);
     const failed=()=>{throw new Refusal(503,"ChatGPT couldn’t finish. Check the home PC’s connection, Codex sign-in and plan limits, then try again.");};
@@ -196,7 +217,10 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
     })();
     return {id:job.id};
   }finally{
-    if(!started)s.active.delete(key);
+    if(!started){
+      if(job&&grant.build===job)delete grant.build;
+      s.active.delete(key);
+    }
   }
 }
 
