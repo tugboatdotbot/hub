@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { draft, remote, configuredModel } from "../src/core/studio.ts";
+import { draft, remote, configuredModel, reviseEntry, starterEntry } from "../src/core/studio.ts";
 import { Community, communityServer, ticket } from "../src/core/community.ts";
 import { Library } from "../src/core/library.ts";
 import type { ChatGptStatus } from "../src/core/codex-draft.ts";
@@ -301,6 +301,48 @@ test("model edits merge into the edited preview locally, keeping the original in
   assert.deepEqual((await home.request("import", { bundle: exported })).item.config, {
     title: "Night sky", time: "07:00", items: ["Bag"],
   });
+});
+test("named edits resolve locally and atomically, including manual imports", async t => {
+  const home = house(t);
+  const entry = starterEntry("reminder");
+  entry.config = {
+    title: "Edited kit", time: "16:15", days: [2, 4],
+    items: ["Green towel", "Pack goggles", "Water bottle", "Red towel", "Hat (small)"],
+  };
+  const original = structuredClone(entry);
+  const edit = {
+    supported: true, addItems: ["Snack"], addFeeds: [], time: "04:30", keepPeriod: true, days: [6, 1],
+    removeItems: ["BOTTLE"], renameItems: [{ from: "goggles", to: "Blue goggles" }],
+  };
+  const revised = reviseEntry(entry, edit);
+  assert.deepEqual(revised.config, {
+    title: "Edited kit", items: ["Green towel", "Blue goggles", "Red towel", "Hat (small)", "Snack"],
+    days: [1, 6], time: "16:30",
+  });
+  assert.deepEqual(revised.recipe, entry.recipe);
+  const { item } = await home.request("import", { revise: entry, bundle: edit });
+  assert.deepEqual({ recipe: item.recipe, config: item.config }, revised);
+  const change = (patch: object) => reviseEntry(entry, { ...edit, ...patch });
+  for (const [target, expected] of [
+    ["towel", /more than one/i], ["goggle", /no item/i], [".*", /no item/i], ["Pack goggles", /only once/i],
+  ] as const) assert.throws(() => change({ removeItems: [target] }), expected);
+  assert.throws(() => change({ addItems: [" green  towel "] }), /same name/);
+  assert.throws(() => change({ removeItems: entry.config.items, renameItems: [], addItems: [] }), /one to ten/);
+  assert.throws(() => reviseEntry(starterEntry("counter"), edit), /Only checklists/);
+  for (const patch of [
+    { removeItems: [null] }, { removeItems: undefined }, { renameItems: null }, { renameItems: [{}] },
+    { renameItems: [{ from: "Green towel", to: "Cap", execute: true }] },
+    ...["", "x".repeat(65), "<script>", "Turn the lights off", "https://example.com", "RED towel"]
+      .map(to => ({ renameItems: [{ from: "green towel", to }] })),
+  ]) assert.throws(() => change(patch));
+  assert.deepEqual(entry, original);
+  assert.deepEqual(change({
+    removeItems: ["Hat (small)"], addItems: ["Bottle"],
+    renameItems: [{ from: "Green towel", to: "Red towel" }, { from: "Red towel", to: "Green towel" }],
+  }).config.items, ["Red towel", "Pack goggles", "Water bottle", "Green towel", "Bottle"]);
+  const exact = { ...entry, config: { ...entry.config, items: ["Bottle", "Water bottle", "Green towel"] } };
+  assert.deepEqual(reviseEntry(exact, { ...edit, renameItems: [] }).config.items, ["Water bottle", "Green towel", "Snack"]);
+  assert.deepEqual(home.data.queue, {});
 });
 test("refusals, partial responses and invalid or unsupported edits cannot replace a preview", async (t) => {
   let response = "", calls = 0;

@@ -8,6 +8,7 @@ import {Pairing} from "../src/core/phone.ts";
 import {openDatabase} from "../src/core/db.ts";
 import {hubRequest} from "../src/core/hub.ts";
 import {starterEntry} from "../src/core/studio.ts";
+import {prepareTabletDraft} from "../src/core/widget-builder.ts";
 import {identity} from "../src/core/blueprint.ts";
 
 const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
@@ -160,6 +161,44 @@ test("the tablet installs just its last reviewed edition and retries safely",t=>
   call(WALL,"hideWidget",{id:card.id,device,edit:wall.library.data.installs[card.id].edit});
   assert.throws(()=>call(screen,"installWidget",yes),{status:409});
   assert.deepEqual(call(screen,"home").widgets,[]);
+});
+test("undo restores one local edition and checks device, token, AI access and installation",t=>{
+  const {wall,screen,other,device,call}=home(t);
+  call(WALL,"allowKitchen",{device});
+  call(WALL,"allowKitchen",{device:other.device});
+  const grant=new AbortController();
+  const first=prepareTabletDraft(wall,screen,undefined,grant.signal)({
+    supported:true,kind:"collection",topic:"garden",tool:"check",feeds:["weather"],when:"daily",scene:"meadow",
+    title:"Herbs",items:["Green pot","Blue pot","Hoe"],steps:["soil"],days:[2,4],time:"16:00"
+  });
+  const manual={token:first.token,title:"Patio",items:["Green pot","Blue pot","Small hoe"],time:"16:15",days:[1,5]};
+  for(const bad of [{time:"25:00"},{days:[]},{days:[9]},{days:[1,1]}])
+    assert.throws(()=>call(screen,"changeWidget",{...manual,...bad}),{status:400});
+  const edited=call(screen,"changeWidget",manual);
+  const revised=prepareTabletDraft(wall,screen,edited.token,grant.signal)({
+    supported:true,renameItems:[{from:"hoe",to:"Rake"}],removeItems:["green pot"],addItems:["Basil"],
+    time:"04:30",days:[4,6],keepPeriod:true,addFeeds:["daylight"]
+  });
+  assert.equal(revised.canUndo,true);
+  assert.doesNotMatch(JSON.stringify(revised),/Green pot|Small hoe|16:15/);
+  const undo={token:revised.token,undo:true};
+  assert.throws(()=>call(other,"changeWidget",undo),{status:409});
+  const restored=call(screen,"changeWidget",{...undo,previous:{title:"Forged"},feeds:["calendar"]});
+  assert.equal(restored.canUndo,undefined);
+  assert.notEqual(restored.token,edited.token);
+  assert.deepEqual({...restored,token:edited.token,canUndo:true},edited);
+  assert.throws(()=>call(screen,"changeWidget",undo),{status:409});
+  assert.throws(()=>call(screen,"changeWidget",{token:restored.token,undo:true}),/earlier/);
+  assert.throws(()=>call(screen,"installWidget",{token:revised.token,confirmed:true}),{status:409});
+  const next=call(screen,"changeWidget",{...manual,token:restored.token,time:"18:00"});
+  grant.abort();
+  assert.throws(()=>call(screen,"changeWidget",{token:next.token,undo:true}),{status:403});
+  assert.deepEqual(wall.library.data.installs,{});
+  const local=call(screen,"widgetExample",{example:"counter"});
+  assert.throws(()=>call(screen,"changeWidget",{token:local.token,title:"Count",days:[1],time:"18:00"}),{status:400});
+  const counter=call(screen,"changeWidget",{token:local.token,title:"Count"});
+  call(screen,"installWidget",{token:counter.token,confirmed:true});
+  assert.throws(()=>call(screen,"changeWidget",{token:counter.token,undo:true}),{status:409});
 });
 test("PIN approval only authorizes one preview, with no settings session",t=>{
   const {wall,screen,device,call}=home(t);

@@ -7,13 +7,13 @@ function edit(d,line){
   if(/^install (?:(?:this |the )?(?:widget|applet)|it)(?: please)?$/i.test(s))return "install";
   if(/^(?:cancel|discard)(?: (?:this |the )?(?:widget|preview))?$/i.test(s))return "discard";
   if(/\b(?:install|save)\b/i.test(s)||/\b(?:shopping|grocery|groceries) list\b/i.test(s))return;
-  const label=/^(?:call (?:it|this)|(?:rename|name)(?: it| this widget)?(?: to)?|change (?:the )?title to) (.+)$/i.exec(s);
+  const label=/^(?:call (?:it|this)|name(?: it| this widget)?(?: to)?|rename (?:it|(?:this |the )?(?:widget|applet|checklist|title))(?: to)?|change (?:the )?title to) (.+)$/i.exec(s);
   if(label)return {title:label[1],items:d.items};
   if(!d.items)return;
   const items=d.items.slice();
   const add=/^add (.+?)(?: to (?:this|the) (?:checklist|widget))?$/i.exec(s);
   const remove=/^(?:remove|delete) (.+)$/i.exec(s);
-  const replace=/^(?:change|replace) (.+?) (?:to|with) (.+)$/i.exec(s);
+  const replace=/^(?:change|replace|rename) (.+?) (?:to|with) (.+)$/i.exec(s);
   if(add)items.push(add[1]);
   else if(remove||replace){
     const at=items.findIndex(item=>item.toLowerCase()===(remove||replace)[1].toLowerCase());
@@ -42,14 +42,83 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
     input.readOnly=false;
     input.placeholder=placeholder;
   }
-  const help=()=>draft.ai?(draft.items?"Ask ChatGPT to add an item or change the schedule. ":"Ask ChatGPT to change the schedule. ")+
-    "Say “Install this widget” when ready.":draft.items?
+  const help=()=>draft.ai?"You can also say a change or “Install this widget”.":draft.items?
     "Say “Call it Weekend”, “Add sunscreen”, “Remove sunscreen” or “Install this widget”.":
     "Say “Call it Weekend” or “Install this widget”.";
-  function editDetails(){
-    if(busy())return;
-    if(input.value.trim()){reply("Finish or clear the change you typed first.",true);return;}
+  const revisionField=()=>$("widget-revision")?.querySelector("textarea");
+  const pending=()=>revisionField()?.value.trim();
+  input.addEventListener("input",()=>{
+    const form=$("widget-revision");
+    if(form&&!pending())form.hidden=!!input.value.trim();
+  });
+  function cancelVoice(){
     if(window.hubVoice?.busy()||window.hubVoice?.canFollow())window.hubVoice.cancel();
+  }
+  function ready(){
+    if(busy()||$("widget-editor"))return false;
+    if(input.value.trim()||pending()){
+      reply("Finish or clear the change you typed first.",true);
+      (pending()?revisionField():input).focus();
+      return false;
+    }
+    cancelVoice();
+    return true;
+  }
+  // The explicit revision form needs only a change, never an Ask action or
+  // an installation. Keep unsent text and the displayed edition together.
+  function revision(){
+    const form=el("form"),token=draft.token;
+    form.id="widget-revision";
+    const label=el("label","What would you change?"),field=el("textarea");
+    field.rows=2;
+    field.maxLength=1200;
+    field.required=true;
+    field.placeholder=draft.items?"Name items to add, rename or remove. You can change days and time too.":"Move it to Friday at 5 pm";
+    label.append(field);
+    const send=button("Revise with ChatGPT",null),clear=button("Clear change",()=>{
+      if(busy())return;
+      field.value="";
+      field.oninput();
+      field.focus();
+    },"");
+    send.type="submit";
+    const actions=el("div","","bar"),issue=el("small");
+    issue.setAttribute("role","alert");
+    actions.append(send,clear);
+    form.append(label,el("small","Only this change and the edit instructions go to ChatGPT. Uses the PC’s plan."),actions,issue);
+    const update=()=>{
+      input.readOnly=!!field.value.trim();
+      send.disabled=!input.readOnly;
+      clear.hidden=!field.value;
+      issue.textContent="";
+      if(input.readOnly)cancelVoice();
+    };
+    field.oninput=update;
+    update();
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(!visible()||busy()||draft.token!==token||!field.value.trim())return;
+      if(input.value.trim()){issue.textContent="Finish or clear the words in Ask first.";return;}
+      if(/\b(?:install|save|discard|cancel)\b/i.test(field.value)){
+        issue.textContent="Describe just the change here. Use the buttons below to install or discard.";
+        return;
+      }
+      act(async()=>{
+        field.readOnly=send.disabled=clear.disabled=true;
+        issue.textContent="";
+        try{
+          const next=await revise(field.value,token);
+          if(draft?.token===token)show(next,visible());
+        }catch(e){
+          issue.textContent=e.message;
+          if(visible())issue.scrollIntoView({block:"nearest"});
+        }finally{field.readOnly=send.disabled=clear.disabled=false;}
+      });
+    };
+    return form;
+  }
+  function editDetails(){
+    if(!ready())return;
     untouched=false;
     input.readOnly=true;
     const token=draft.token;
@@ -70,6 +139,31 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
       rows.append(items);
       form.append(rows);
     }
+    const time=el("input"),days=new Set(draft.days??[0,1,2,3,4,5,6]);
+    if(draft.time){
+      const when=el("label","Time"),week=el("div","","bar");
+      time.type="time";
+      time.required=true;
+      time.value=draft.time;
+      when.append(time);
+      week.setAttribute("role","group");
+      week.setAttribute("aria-label","Show on");
+      const update=()=>Array.from(week.children).forEach((b,i)=>{
+        b.setAttribute("aria-pressed",String(days.has(i)));
+        b.disabled=days.size===1&&days.has(i);
+      });
+      ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].forEach((name,i)=>{
+        const day=button(name.slice(0,3),()=>{
+          if(busy())return;
+          if(days.has(i))days.delete(i);else days.add(i);
+          update();
+        });
+        day.setAttribute("aria-label",name);
+        week.append(day);
+      });
+      update();
+      form.append(when,el("span","Show on"),week);
+    }
     const actions=el("div","","bar"),save=button("Update preview",null,"primary");
     save.type="submit";
     const cancel=button("Cancel edits",()=>{
@@ -84,15 +178,16 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
       if(!visible()||save.disabled||draft.token!==token)return;
       const change={token,title:title.value.trim()};
       if(draft.items)change.items=items.value.split("\n").map(item=>item.trim()).filter(Boolean);
+      if(draft.time)Object.assign(change,{time:time.value,days:[...days]});
       act(async()=>{
-        save.disabled=cancel.disabled=title.readOnly=items.readOnly=true;
+        save.disabled=cancel.disabled=title.readOnly=items.readOnly=time.readOnly=true;
         try{
           const next=await api("changeWidget",change);
           if(draft?.token!==token)return;
           const active=visible();
           show(next,false);
           if(active)box.querySelector(".edit-details").focus();
-        }finally{save.disabled=cancel.disabled=title.readOnly=items.readOnly=false;}
+        }finally{save.disabled=cancel.disabled=title.readOnly=items.readOnly=time.readOnly=false;}
       });
     };
     box.append(form);
@@ -105,7 +200,7 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
     if(!draft)placeholder=input.placeholder;
     draft=next;
     if(open){wall.open("request",false);input.blur();}
-    input.placeholder="Say or type a change";
+    input.placeholder=draft.ai?"Ask Hub":"Say or type a change";
     box.hidden=false;
     box.dataset.token=draft.token;
     box.replaceChildren();
@@ -120,14 +215,23 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
     if(draft.feeds.length)box.append(el("small","Uses "+draft.feeds.join(", ")));
     if(draft.time)box.append(el("small",(draft.days?.map(i=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]).join(", ")||"Daily")+" at "+draft.time));
     if(!draft.time&&draft.when&&draft.when!=="manual")box.append(el("small","Shows on the wall · "+draft.when));
+    if(draft.ai)box.append(revision());
     const actions=el("div","","bar");
     const touch=s=>()=>{
-      if(input.value.trim()){reply("Finish or clear the change you typed first.",true);return;}
-      if(window.hubVoice?.busy()||window.hubVoice?.canFollow())window.hubVoice.cancel();
+      if(!ready())return;
       act(async()=>reply((await run(s)).message));
     };
     actions.append(button("Install widget",touch("Install this widget"),"primary"),
-      button("Edit details",editDetails,"soft edit-details"),button("Discard",touch("Discard")));
+      button("Edit details",editDetails,"soft edit-details"));
+    if(draft.canUndo)actions.append(button("Undo change",()=>{
+      if(!ready())return;
+      const token=draft.token;
+      act(async()=>{
+        const next=await api("changeWidget",{token,undo:true});
+        if(draft?.token===token)show(next,visible());
+      });
+    }));
+    actions.append(button("Discard",touch("Discard")));
     box.append(el("small",help()),actions,el("small",window.HUB_TABLET_HOME?"Saved on this tablet after installation.":window.MEADOW_PHONE?"Once installed, visible here and on the home PC.":"Saved on this computer. Share with other screens in More → Access."));
     const list=new Intl.ListFormat("en");
     const labels=draft.items?.slice(0,4)??[];
@@ -144,13 +248,14 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
   }
   async function run(words,operation,signal){
     if(!visible())return {message:"Open Ask to review the widget."};
+    if($("widget-editor")||pending())return {keep:true,message:"Finish editing the preview first."};
     const op=edit(draft,words),token=draft.token;
     if(operation&&operation!==(op==="install"?"widgetInstall":op==="discard"?"widgetDiscard":"widgetEdit"))
       return {kind:"widgetDraft",keep:true,message:"Please check your preview. Nothing was changed."};
     // Installation and dismissal always require the exact local confirmation.
     // ChatGPT revisions use the PC's current token. A literal rename, removal
     // or replacement still uses the same checked fields as Edit details.
-    const literal=op&&typeof op==="object"&&!/^\s*(?:please[, ]+)?add\b/i.test(words)&&!/\b(?:and|then)\b/i.test(words);
+    const literal=op&&typeof op==="object"&&!/^\s*(?:please[, ]+)?add\b/i.test(words)&&!/\b(?:and|then)\b|[,;\n]/i.test(words);
     if(draft.ai&&operation==="widgetEdit"&&!literal&&!/\b(?:install|save|discard|cancel|shopping|grocer(?:y|ies))\b/i.test(words)){
       try{
         const next=await revise(words,token,signal);
@@ -158,7 +263,10 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
         return {kind:"widgetDraft",message:show(next)};
       }catch(e){
         if(visible()&&draft?.token===token){
-          if(!input.value)input.value=words;
+          if(!input.value){
+            input.value=words;
+            input.dispatchEvent(new Event("input"));
+          }
           return {keep:true,message:e.message};
         }
         return {};

@@ -1,5 +1,6 @@
 // One short-lived, server-owned preview per screen. Editing rotates the
-// confirmation token. Screens can supply labels, never a recipe or a feed.
+// confirmation token. Screens can supply labels and a daily schedule, never
+// a recipe, a feed or the contents to restore on undo.
 import { randomBytes } from "node:crypto";
 import { type Entry } from "./blueprint.ts";
 import { checkEntry } from "./library-runtime.ts";
@@ -8,7 +9,7 @@ import { WALL, type Asker } from "./lock.ts";
 import { Refusal } from "./refusal.ts";
 import type { Wall } from "./wall.ts";
 
-type Draft = { entry:Entry; permission?:AbortSignal; token:string; until:number; installed?:{id:string;edit:string} };
+type Draft = { entry:Entry; previous?:Entry; permission?:AbortSignal; token:string; until:number; installed?:{id:string;edit:string} };
 const homes=new WeakMap<Wall, Map<string,Draft>>();
 function previews(wall:Wall){
   let map=homes.get(wall);
@@ -42,12 +43,13 @@ function access(wall:Wall,from:Asker){
   }
   return devices;
 }
-function preview(wall:Wall,from:Asker,entry:Entry,permission?:AbortSignal){
+function preview(wall:Wall,from:Asker,entry:Entry,permission?:AbortSignal,previous?:Entry){
   if(!screenSafe(entry))throw new Refusal(400,"This screen supports checklists, counters and briefings with weather, daylight or space. For private readings, use the home PC.");
   const token=randomBytes(18).toString("hex");
-  previews(wall).set(from.device,{entry,permission,token,until:Date.now()+15*60_000});
+  previews(wall).set(from.device,{entry,previous,permission,token,until:Date.now()+15*60_000});
   const {title,items,time,days}=entry.config;
-  return {kind:"widgetDraft",token,title,items,time,days,tool:entry.recipe.tool,feeds:entry.recipe.feeds,when:entry.recipe.when,...permission?{ai:true}:{}};
+  return {kind:"widgetDraft",token,title,items,time,days,tool:entry.recipe.tool,feeds:entry.recipe.feeds,when:entry.recipe.when,
+    ...permission?{ai:true}:{},...previous?{canUndo:true}:{}};
 }
 export function startWidget(wall:Wall,from:Asker,example:unknown){
   access(wall,from);
@@ -76,10 +78,10 @@ export function prepareTabletDraft(wall:Wall,from:Asker,token:unknown,permission
       throw new Refusal(409,"The preview changed while ChatGPT was working. Check it before trying again.");
     try{
       const entry=base?reviseEntry(base.entry,raw):modelEntry(raw);
-      return preview(wall,from,entry,permission);
+      return preview(wall,from,entry,permission,base?.entry);
     }catch(e){
       if(e instanceof Refusal)throw e;
-      throw new Refusal(400,base?"Couldn’t apply this change. Try adding an item, changing days or moving the time. Your preview is unchanged.":
+      throw new Refusal(400,base?"Couldn’t apply this change. Your preview is unchanged. Try one change or use Edit details.":
         "ChatGPT didn’t return a usable preview. Try a simpler checklist, counter or briefing.");
     }
   };
@@ -92,6 +94,10 @@ export function changeWidget(wall:Wall,from:Asker,p:Record<string,unknown>){
     forgetWidget(wall,from.device);
     return {kind:"discarded"};
   }
+  if(p.undo===true){
+    if(!draft.previous)throw new Refusal(409,"There is no earlier preview to restore.");
+    return preview(wall,from,draft.previous,draft.permission);
+  }
   const entry=structuredClone(draft.entry);
   if(typeof p.title!=="string"||p.title.length>60||
     (entry.recipe.tool==="check" ? !Array.isArray(p.items)||p.items.length>10||
@@ -99,9 +105,17 @@ export function changeWidget(wall:Wall,from:Asker,p:Record<string,unknown>){
     throw new Refusal(400,"Use a short title and up to ten short items.");
   entry.config.title=p.title;
   if(Array.isArray(p.items))entry.config.items=p.items;
+  if(p.time!==undefined||p.days!==undefined){
+    if(entry.recipe.when!=="daily"||typeof p.time!=="string"||!Array.isArray(p.days))
+      throw new Refusal(400,"Choose a time and days for an existing reminder.");
+    entry.config.time=p.time;
+    entry.config.days=p.days;
+  }
   try{
     for(const label of [p.title,...(entry.config.items??[])])checkIdea(label);
-    return preview(wall,from,checkEntry(entry),draft.permission);
+    const next=checkEntry(entry);
+    const previous=JSON.stringify(next)===JSON.stringify(draft.entry)?draft.previous:draft.entry;
+    return preview(wall,from,next,draft.permission,previous);
   }catch(e){throw new Refusal(400,(e as Error).message);}
 }
 export function installWidget(wall:Wall,from:Asker,p:Record<string,unknown>,t:number){
@@ -121,6 +135,7 @@ export function installWidget(wall:Wall,from:Asker,p:Record<string,unknown>,t:nu
         if(from.phone)wall.household.manage("showWidget",{device:from.device,id,edit},wall.settings.people,
           devices,[{id,edit,title:d.entry.config.title,shareable:true},...widgetOptions(wall)]);
       });
+      delete d.previous;
     }catch(e){
       const msg=(e as Error).message;
       throw new Refusal(409,/^(Already added|Remove an unused)/.test(msg)?msg:"Could not save this widget. Please try again.");

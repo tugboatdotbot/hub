@@ -22,6 +22,9 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
   const servers=[],sent=[],edits=[],calls=[];
   let status="ready",hold;
   const prompt="Make a garden checklist with water and shovel";
+  const vague="Remove the can, add a trowel and move it to 4:30.";
+  const combined="Change shovel to small spade, remove the blue can, add a trowel and move it to Wednesday at 4:30.";
+  const privateItems="Water\nGarden shovel\nBlue can\nGreen can\nMint cuttings";
   const garden={supported:true,kind:"collection",topic:"garden",tool:"check",feeds:["weather"],when:"daily",scene:"meadow",
     title:"Kitchen herbs",items:["Water","Shovel"],steps:["soil","water"],days:[2,4],time:"16:00"};
   offerInterpretation(wall,{
@@ -38,6 +41,10 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
       if(signal.aborted)throw Error("cancelled");
       if(!revise)return garden;
       edits.push(text);
+      if(text===vague||text===combined)return {
+        supported:true,addItems:["Trowel"],addFeeds:[],time:"04:30",days:text===combined?[3]:[],keepPeriod:true,
+        removeItems:[text===combined?"blue can":"can"],renameItems:text===combined?[{from:"shovel",to:"Small spade"}]:[]
+      };
       return {supported:true,addItems:["Prune basil"],addFeeds:["daylight"],time:"17:00",days:[],keepPeriod:false};
     }
   });
@@ -183,7 +190,8 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     const poll=()=>tab.waitForResponse(r=>r.url().endsWith("/api/hub")&&r.request().postDataJSON().action==="widgetResult");
     const first=poll();
     await ask(tab,prompt);
-    await first;
+    t.check("a linked screen requests a bounded wait for the one pending preview",
+      (await first).request().postDataJSON().params.wait===true);
     await poll();
     hold.resolve();
     hold=undefined;
@@ -239,8 +247,79 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await preview.waitFor();
     await click(tab,"Edit details");
     await tab.getByLabel("Widget name").fill("Balcony care");
+    await tab.getByLabel("Items · One per line, up to 10").fill(privateItems);
+    await tab.locator('#widget-editor input[type="time"]').fill("16:15");
+    await click(tab,"Monday");
+    await click(tab,"Tuesday");
+    await tab.setViewportSize({width:360,height:720});
+    t.check("schedule controls fit a narrow editor",await tab.locator("#content").evaluate(c=>c.scrollWidth<=c.clientWidth+1));
     await click(tab,"Update preview");
     await preview.getByText("Balcony care").waitFor();
+    const items=async()=>(await preview.locator("li").allTextContents()).join("\n");
+    const before=async()=>await items()===privateItems&&await preview.getByText("Mon, Thu at 16:15").isVisible();
+    const changed=async()=>await items()==="Water\nSmall spade\nGreen can\nMint cuttings\nTrowel"&&
+      await preview.getByText("Wed at 16:30").isVisible()&&await preview.getByText("Balcony care").isVisible();
+    const change=tab.getByLabel("What would you change?");
+    const apply=()=>click(tab,"Revise with ChatGPT");
+    const undo=()=>click(tab,"Undo change");
+    const original=calls.length,classified=sent.length;
+    t.check("manual weekday, clock, item and title edits stay on the PC",await before()&&!calls.includes("Balcony care"));
+    await change.fill(vague);
+    await click(tab,"Install widget");
+    t.check("an unfinished revision blocks voice and installation",await change.inputValue()===vague&&
+      await tab.evaluate(()=>hubVoice.begin(true,false))===0&&installed()===1&&calls.length===original);
+    await apply();
+    await preview.getByRole("alert").filter({hasText:"More than one item matches"}).waitFor();
+    t.check("an ambiguous mixed change keeps all edits and its exact words",await before()&&
+      await change.inputValue()===vague&&calls.at(-1)===vague&&sent.length===classified);
+    t.check("revision and recovery fit a narrow screen",await tab.locator("#content").evaluate(c=>c.scrollWidth<=c.clientWidth+1)&&
+      await change.evaluate(f=>f.offsetWidth>=200));
+    await t.shot("correct",tab);
+    await tab.setViewportSize({width:686,height:1097});
+    await widgets();
+    await click(tab,"Resume widget preview");
+    t.check("resuming the preview keeps the unresolved change",await change.inputValue()===vague&&await before());
+    await change.fill(combined);
+    await apply();
+    await preview.getByText("Small spade",{exact:true}).waitFor();
+    t.check("the direct field repairs the request with one call, no Ask history and no install",
+      await changed()&&calls.length===original+2&&calls.at(-1)===combined&&sent.length===classified&&!await change.inputValue()&&installed()===1);
+    await undo();
+    await preview.getByText("Garden shovel",{exact:true}).waitFor();
+    t.check("undo restores the edited schedule and list without ChatGPT",await before()&&calls.length===original+2&&
+      !await preview.getByRole("button",{name:"Undo change"}).count());
+    await change.fill("Add tulips and install this widget");
+    await apply();
+    await preview.getByRole("alert").filter({hasText:"just the change"}).waitFor();
+    t.check("the change field cannot interpret installation",installed()===1&&calls.length===original+2);
+    await change.fill(combined);
+    hold=Promise.withResolvers();
+    const revision=tab.waitForResponse(r=>r.url().endsWith("/api/hub")&&r.request().postDataJSON().action==="draftWidget");
+    await apply();
+    await revision;
+    const cancelled=tab.waitForResponse(r=>r.url().endsWith("/api/hub")&&r.request().postDataJSON().action==="cancelWidgetDraft");
+    await tab.locator("#interpret-cancel").click();
+    await cancelled;
+    hold.resolve();hold=undefined;
+    await preview.getByRole("alert").filter({hasText:"Stopped"}).waitFor();
+    t.check("cancelling retains the exact change with the preview it belongs to",await before()&&await change.inputValue()===combined&&
+      sent.length===classified&&calls.length===original+3);
+    await click(tab,"Clear change");
+    await ask(tab,"Rename Garden shovel to Small spade");
+    await preview.getByText("Small spade",{exact:true}).waitFor();
+    t.check("Ask renames an exact task without overwriting the title",await preview.getByText("Balcony care").isVisible()&&
+      !await preview.getByText("Garden shovel",{exact:true}).count());
+    await undo();
+    await preview.getByText("Garden shovel",{exact:true}).waitFor();
+    await ask(tab,vague);
+    await tab.locator("#reply").filter({hasText:"More than one item matches"}).waitFor();
+    t.check("Ask keeps the unclear edit ready for correction",await before()&&await tab.locator("#words").inputValue()===vague);
+    await ask(tab,combined);
+    await preview.getByText("Small spade",{exact:true}).waitFor();
+    t.check("Ask applies the complete edit and keeps private labels out of requests",
+      await changed()&&sent.at(-1)===combined&&calls.at(-1)===combined&&installed()===1&&
+      ![...calls,...sent].some(text=>/Balcony care|Mint cuttings|Green can|16:15/.test(text)));
+    await t.shot("mixed",tab);
     wall.lock.setPin(WALL,[],"4628");
     const pad=tab.locator("dialog.pinpad[open]");
     await click(tab,"Install widget");
@@ -254,6 +333,14 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await tab.locator("#widgets h3").filter({hasText:"Balcony care"}).waitFor();
     t.check("a tap with the PIN installs the edited draft on this screen",installed()===2&&
       ![...sent,...calls].some(text=>text.includes("4628"))&&await preview.isHidden());
+    const task=tab.getByRole("checkbox",{name:"Trowel"});
+    await task.click();
+    await tab.getByRole("checkbox",{name:"Trowel",checked:true}).waitFor();
+    const saved=Object.values(wall.library.data.installs).find(x=>x.config.title==="Balcony care");
+    t.check("installed changes work, with the approved schedule and community sharing off",
+      saved.config.time==="16:30"&&saved.config.days.join()==="3"&&saved.config.items.includes("Small spade")&&
+      !saved.config.items.includes("Blue can")&&!Object.keys(wall.library.data.queue).length&&
+      hubRequest(wall,WALL,"home",{}).widgets.some(x=>x.tasks.some(t=>t.text==="Trowel"&&t.done)));
     await click(tab,"Create with AI");
     await field.waitFor();
     const beforeNew=calls.length;
