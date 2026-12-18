@@ -29,7 +29,7 @@ public final class HubActivity extends Activity {
     private Button speak, menuButton;
     private DirectUpdates direct;
     private void updateBadge(){
-        if(menuButton!=null)menuButton.setText(!demoMode()&&direct!=null&&direct.ready()?"Menu •":"Menu");
+        if(menuButton!=null)menuButton.setText(!demoMode()&&direct!=null&&direct.ready()?"Tablet Menu •":"Tablet Menu");
     }
     private boolean foreground, disconnected;
     private final Runnable retry=()->{if(foreground&&disconnected&&browser!=null)browser.reload();};
@@ -73,14 +73,7 @@ public final class HubActivity extends Activity {
             .setMessage(detail).setNegativeButton("Cancel",null)
             .setPositiveButton(action,(d,w)->{
                 if(demo||browser==null||disconnected){switchDemo(enter);return;}
-                // Also guard older paired PC builds which know nothing about demos.
-                WebView current=browser;
-                current.evaluateJavascript("!!(document.querySelector('dialog[open],#widget-draft:not([hidden]),#duration[data-draft]')"
-                    + "||['words','grocery','task'].some(id=>document.getElementById(id)?.value))",result->{
-                    if(current!=browser)return;
-                    if("false".equals(result))switchDemo(true);
-                    else notice("Finish your draft or close the open dialog first.");
-                });
+                whenClear(()->switchDemo(true));
             }).show();
     }
     private void switchDemo(boolean enter){
@@ -366,7 +359,7 @@ public final class HubActivity extends Activity {
         }));
         if(!tabletHome())controls.addView(button("Test wake word without microphone",PAPER,INK,v->{stopCheck();testWake(++practice);}));
         controls.addView(button("Stop",LIGHT,INK,v->{stopCheck();checkResult.setText("Stopped.");}));
-        checkResult=label("Choose a test. Choose a reply voice in Menu → More & settings.",16,INK);
+        checkResult=label("Choose a test. Choose a reply voice in More → Voice.",16,INK);
         controls.addView(checkResult);
         ScrollView scroll=new ScrollView(this);scroll.addView(controls);
         diagnostics=new AlertDialog.Builder(this).setTitle("Check voice").setView(scroll).setPositiveButton("Done",null).create();
@@ -439,6 +432,7 @@ public final class HubActivity extends Activity {
         b.setBackground(shape(0xe01b342b,0x70ffffff));
         b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         b.setTextSize(15);
+        if(Build.VERSION.SDK_INT>=26)b.setAutoSizeTextTypeUniformWithConfiguration(12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(width),dp(48));
         size.setMarginStart(dp(6));
         toolbar.addView(b,size);
@@ -452,7 +446,8 @@ public final class HubActivity extends Activity {
         toolbar=new LinearLayout(this);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         speak=tool("Speak",78,v->beginSpeech(false));
-        menuButton=tool("Menu",direct==null?68:78,v->menu(v));
+        menuButton=tool("Tablet Menu",direct==null?112:122,v->menu(v));
+        tool("More",68,v->more(true)).setContentDescription("More & settings");
         updateBadge();
         status=label("Connecting…",15,WARM);
         status.setGravity(Gravity.CENTER);status.setOnClickListener(v->{if(disconnected&&browser!=null)browser.reload();});
@@ -575,33 +570,49 @@ public final class HubActivity extends Activity {
         dialog.setNeutralButton("Turn off",(d,w)->{if(link==home)home.disableAway();});
         dialog.show();
     }
+    private void more(boolean toggle){
+        if(browser==null||disconnected||!pageReady){notice("Open your home to use More.");return;}
+        WebView current=browser;
+        current.evaluateJavascript("window.hubScreen?.more("+toggle+")",result->{
+            if(browser==current&&"false".equals(result))notice("Close the open dialog to use More.");
+        });
+    }
+    // Also guard older paired PCs. Read only a boolean, never the draft.
+    private void whenClear(Runnable action){
+        if(browser==null)return;
+        if(disconnected){action.run();return;}
+        WebView current=browser;
+        int page=document;
+        current.evaluateJavascript("!!(document.querySelector('dialog[open],#widget-draft:not([hidden]),#duration[data-draft]')"
+            + "||['words','grocery','task','widget-idea'].some(id=>document.getElementById(id)?.value))",result->{
+            if(current!=browser||page!=document||!foreground)return;
+            if("false".equals(result))action.run();
+            else notice("Finish your draft or close the open dialog first.");
+        });
+    }
     private void menu(View anchor){
         PopupMenu popup=new PopupMenu(this,anchor);
         boolean awake=prefs.getBoolean("awake",false);
         popup.getMenu().add(demoMode()?"Offline demo · Sample family":tabletHome()?"Home on this tablet":"Connected home · "+HomeLink.shortId(link.pin)).setEnabled(false);
-        if(demoMode()){
-            popup.getMenu().add("Reset demo").setOnMenuItemClickListener(v->{offerDemo(true);return true;});
-            popup.getMenu().add("Exit demo").setOnMenuItemClickListener(v->{offerDemo(false);return true;});
-        }else if(TabletHome.supported(this)){
-            popup.getMenu().add("Offline demo").setOnMenuItemClickListener(v->{offerDemo(true);return true;});
-        }
-        popup.getMenu().add("More & settings").setOnMenuItemClickListener(v->{
-            browser.evaluateJavascript("window.hubScreen?.more()",null);
-            return true;
-        });
+        popup.getMenu().add("More & settings").setEnabled(pageReady&&!disconnected)
+            .setOnMenuItemClickListener(v->{more(false);return true;});
         popup.getMenu().add("Check voice").setOnMenuItemClickListener(v->{checkVoice();return true;});
-        if(!demoMode())popup.getMenu().add(awake?"Allow sleep":"Keep screen awake").setOnMenuItemClickListener(v->{
-            prefs.edit().putBoolean("awake",!awake).apply();
-            if(awake)getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            return true;
-        });
         boolean stop=wake||remembered();
         popup.getMenu().add(stop?"Stop listening":"Listen for Hey Tugboat").setOnMenuItemClickListener(v->{
             if(stop)endListening();else beginSpeech(true);
             return true;
         });
-        if(demoMode()){popup.show();return;}
+        if(demoMode()){
+            popup.getMenu().add("Reset demo").setOnMenuItemClickListener(v->{offerDemo(true);return true;});
+            popup.getMenu().add("Exit demo").setOnMenuItemClickListener(v->{offerDemo(false);return true;});
+            popup.show();return;
+        }
+        popup.getMenu().add("Keep screen awake").setCheckable(true).setChecked(awake).setOnMenuItemClickListener(v->{
+            prefs.edit().putBoolean("awake",!awake).apply();
+            if(awake)getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            return true;
+        });
         if(!tabletHome())popup.getMenu().add(ScreenOffTrial.armed()?"Stop screen-off trial":"Screen-off trial (15 min)").setOnMenuItemClickListener(v->{offerTrial();return true;});
         String alerts=!TimerAlerts.enabled(this)?"Off":TimerAlerts.exact(this)?"On":"May be delayed";
         popup.getMenu().add("Timer alerts · "+alerts).setOnMenuItemClickListener(v->{
@@ -614,7 +625,10 @@ public final class HubActivity extends Activity {
             return true;
         });
         popup.getMenu().add(direct!=null&&direct.ready()?"About & updates · Update available":"About & updates").setOnMenuItemClickListener(v->{updates();return true;});
-        popup.getMenu().add("Reload").setOnMenuItemClickListener(v->{browser.reload();return true;});
+        popup.getMenu().add("Reload").setOnMenuItemClickListener(v->{whenClear(()->browser.reload());return true;});
+        if(TabletHome.supported(this)){
+            popup.getMenu().add("Offline demo").setOnMenuItemClickListener(v->{offerDemo(true);return true;});
+        }
         if(tabletHome()){
             popup.getMenu().add("Back up tablet home").setOnMenuItemClickListener(v->{
                 new AlertDialog.Builder(this).setTitle("Back up this tablet home?")
@@ -623,18 +637,20 @@ public final class HubActivity extends Activity {
                 return true;
             });
             popup.getMenu().add("Link a different home").setOnMenuItemClickListener(v->{
-                new AlertDialog.Builder(this).setTitle("Leave this tablet home?")
-                    .setMessage("Your installed widgets and data will stay here. Unfinished changes and timer alerts will close. A linked home is separate.")
-                    .setNegativeButton("Stay",null).setPositiveButton("Choose home",(d,w)->{
-                        forgetListening();prefs.edit().remove("tabletHome").apply();
-                        TimerAlerts.clear(this);connect(saved());
-                    }).show();
+                whenClear(()->{
+                    new AlertDialog.Builder(this).setTitle("Leave this tablet home?")
+                        .setMessage("Your installed widgets and data will stay here. Unfinished changes and timer alerts will close. A linked home is separate.")
+                        .setNegativeButton("Stay",null).setPositiveButton("Choose home",(d,w)->{
+                            forgetListening();prefs.edit().remove("tabletHome").apply();
+                            TimerAlerts.clear(this);connect(saved());
+                        }).show();
+                });
                 return true;
             });
         }else{
             popup.getMenu().add("Away from home").setOnMenuItemClickListener(v->{awaySettings();return true;});
-            popup.getMenu().add("Change home address").setOnMenuItemClickListener(v->{connect(saved());return true;});
-            popup.getMenu().add("Forget this home").setOnMenuItemClickListener(v->{forget();return true;});
+            popup.getMenu().add("Change home address").setOnMenuItemClickListener(v->{whenClear(()->connect(saved()));return true;});
+            popup.getMenu().add("Forget this home").setOnMenuItemClickListener(v->{whenClear(this::forget);return true;});
         }
         popup.show();
     }
