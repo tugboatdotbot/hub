@@ -649,7 +649,7 @@ function manualRevision(apply) {
       copy.disabled = false;
     });
   };
-  more.append(text("Paste these instructions into a chat you trust. Add only the change, such as “Move it to Friday at 5 pm.” Your draft stays here.", "prompt-note"),
+  more.append(text("Paste these instructions into a chat you trust. Add only your change, such as “Remove the bottle and move it to Friday at 5 pm.” Your draft stays here.", "prompt-note"),
     brief, copy, label("Paste the JSON change", reply), button("Preview imported change", () => {
       let bundle;
       try {
@@ -675,7 +675,7 @@ function revision(item, config) {
   const chatgpt = provider.includes("ChatGPT via Codex");
   const box = el("div", "revision");
   const failure = attr(el("div", "callout"), { role: "alert", hidden: "" });
-  const apply = params => {
+  const apply = (params, field) => {
     const importing = !!params.bundle;
     failure.hidden = true;
     void run(importing ? "Checking this change…" : "Revising the preview…", async current => {
@@ -685,17 +685,22 @@ function revision(item, config) {
       } catch (err) {
         if (!current()) return;
         if (importing) throw err;
+        const clarify = err.code === "edit-needed";
         failure.replaceChildren(el("strong", "", "Your draft is unchanged"),
           text(err.message || "The AI service is unavailable."),
-          el("div", "actions", button("Try again", () => apply(params), "refresh", "secondary"),
-            chatgpt && data.chatGptSetup && link("Check sign-in", "create", "locked", "plain")));
+          el("div", "actions", button("Edit change", () => field.focus(), null, "secondary"),
+            !clarify && button("Try again", () => apply(params, field), "refresh", "secondary"),
+            !clarify && chatgpt && data.chatGptSetup && link("Check sign-in", "create", "locked", "plain")));
         failure.hidden = false;
         failure.scrollIntoView({ block: "nearest" });
         return;
       }
       if (!current()) return;
       const next = result.item.config;
-      const changes = (next.items || []).slice(config.items?.length || 0).map(s => "Added “" + s + "”");
+      const before = config.items || [], after = next.items || [];
+      const changes = before.filter(s => !after.includes(s)).map(s => "Removed “" + s + "”");
+      for (const s of after) if (!before.includes(s)) changes.push("Added “" + s + "”");
+      if (!changes.length && JSON.stringify(before) !== JSON.stringify(after)) changes.push("Reordered items");
       if (next.time !== config.time) changes.push((config.time ? displayTime(config.time) + " → " : "Time ") + displayTime(next.time));
       if (String(next.days) !== String(config.days)) changes.push(repeatDays(next.days));
       for (const f of sourcesFor(result.item)) if (!item.requires.includes(f.id)) changes.push("Added " + f.name);
@@ -717,13 +722,20 @@ function revision(item, config) {
   const offline = provider.startsWith("Offline");
   if (!offline || draft.followUp?.trim()) {
     const field = attr(el("textarea"), { rows: 2, maxlength: 1200, "aria-describedby": "change-note",
-      placeholder: config.items ? "Add a hat and move it to 5 pm" : "Show sunset too" });
+      placeholder: config.items ? "Rename goggles to blue goggles, remove the bottle and move it to Friday at 5 pm" : "Show sunset too" });
     field.value = draft.followUp || "";
     const send = button(chatgpt ? "Revise with ChatGPT" : "Revise with AI", () => {
-      apply({ prompt: field.value.trim(), via: chatgpt ? "chatgpt" : "ai" });
+      apply({ prompt: field.value.trim(), via: chatgpt ? "chatgpt" : "ai" }, field);
     }, "spark", "secondary");
+    const clear = button("Clear change", () => {
+      field.value = "";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.focus();
+    }, "close", "plain");
+    clear.hidden = !field.value;
     field.oninput = () => {
       draft.followUp = field.value;
+      clear.hidden = !field.value;
       send.disabled = !field.value.trim();
       failure.hidden = true;
       error("");
@@ -731,7 +743,8 @@ function revision(item, config) {
     send.disabled = !field.value.trim();
     const note = offline ? "AI is unavailable. Open Create with AI to check setup or clear this change before installing."
       : "Hub sends only the change and edit instructions to " + provider + ". Leave out private details.";
-    box.append(label("What would you change?", field), attr(text(note, "prompt-note"), { id: "change-note" }), !offline && send, failure);
+    box.append(label("What would you change?", field), attr(text(note, "prompt-note"), { id: "change-note" }),
+      el("div", "actions", !offline && send, clear), failure);
   }
   box.append(manualRevision(apply));
   return box;

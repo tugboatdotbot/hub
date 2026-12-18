@@ -6,7 +6,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { runCheck } from "./harness.mjs";
 
 const idea = "Every Tuesday and Thursday at 4:15 remind us to pack the green towel, goggles and bottle for swimming, and show weather and sunset.";
-const followUp = "Add a snack and move it to 4:30.";
+const ambiguous = "Remove the towel, add a snack and move it to 4:30.";
+const followUp = "Change goggles to blue goggles, remove the bottle, add a snack and move it to Mondays and Fridays at 4:30.";
 const recipe = {
   supported: true, title: "Swim practice", kind: "collection", topic: "leaving", tool: "check",
   when: "daily", time: "16:15", days: [2, 4], feeds: ["weather", "daylight"], scene: "meadow",
@@ -21,9 +22,11 @@ const provider = createServer(async (req, res) => {
   const contract = body.response_format?.json_schema;
   calls.push({ body, path: req.url, method: req.method });
   const answer = body.messages.at(-1).content === "Show live train arrivals" ? { supported: false }
-    : contract?.name === "meadow_recipe" ? recipe : edit;
+    : contract?.name === "meadow_recipe" ? recipe
+    : body.messages.at(-1).content === ambiguous ? { ...edit, removeItems: ["towel"], renameItems: [] }
+    : { ...edit, days: [1, 5], removeItems: ["bottle"], renameItems: [{ from: "goggles", to: "Blue goggles" }] };
   // Model latency spans the existing 3-second guard between requests.
-  if (calls.length === 1) await delay(3050);
+  if (calls.length <= 2) await delay(3050);
   res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] }));
 });
 provider.listen(0, "127.0.0.1");
@@ -101,22 +104,41 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   t.check("undo keeps the manual edits", await clock.inputValue() === "16:15" &&
     (await tasks.inputValue()).includes("Blue goggles") && await label("Title").inputValue() === "Pool bag");
   await page.setViewportSize({ width: 1280, height: 900 });
+  const manualTasks = "Green towel\nSwim goggles\nWater bottle\nSpare towel";
+  const finalTasks = "Green towel\nBlue goggles\nSpare towel\nPack a snack";
+  await tasks.fill(manualTasks);
+  await change.fill(ambiguous);
+  await button("Revise with AI").click();
+  await page.getByRole("alert").filter({ hasText: "More than one item matches" }).waitFor();
+  await button("Edit change").click();
+  t.check("an ambiguous removal changes nothing and returns to the exact request without a retry",
+    await tasks.inputValue() === manualTasks && await clock.inputValue() === "16:15" && await change.inputValue() === ambiguous &&
+    await change.evaluate(f => f === document.activeElement) && !await button("Try again").count() && calls.length === 2);
+  await button("Clear change").click();
+  t.check("clearing the request keeps manual edits", !await change.inputValue() && await tasks.inputValue() === manualTasks);
   await change.fill(followUp);
   await button("Install").click();
   await page.getByRole("alert").waitFor();
-  t.check("pending changes require review before install", calls.length === 1 && !(await list()).items.some(x => x.installed && !x.builtin));
+  t.check("pending changes require review before install", calls.length === 2 && !(await list()).items.some(x => x.installed && !x.builtin));
   await button("Revise with AI").click();
   await sample.getByText("Pack a snack").waitFor();
-  t.check("follow-up preserves edits, weekdays, afternoon and readings",
-    await tasks.inputValue() === newTasks && await label("Title").inputValue() === "Pool bag" &&
-    await clock.inputValue() === "16:30" && await sample.getByText(/Tue Thu.*16:30/).isVisible() &&
+  t.check("a corrected mixed change preserves manual edits, afternoon and readings",
+    await tasks.inputValue() === finalTasks && await label("Title").inputValue() === "Pool bag" &&
+    await clock.inputValue() === "16:30" && await sample.getByText(/Mon Fri.*16:30/).isVisible() &&
     await sample.getByText(/Sunset at/).isVisible() && await sample.getByText("Forecast").isVisible());
-  t.check("both strict requests contain only the new words and public contract",
-    calls.length === 2 && calls.every(({ body, path, method }, i) =>
+  t.check("the change summary includes replacements, removals, additions and schedule",
+    /Removed “Swim goggles”.*Removed “Water bottle”.*Added “Blue goggles”.*Added “Pack a snack”.*4:30 PM.*Mon, Fri/.test(await page.locator(".revision strong").innerText()));
+  t.check("strict requests contain only the new words and public contract",
+    calls.length === 3 && calls.every(({ body, path, method }, i) =>
       path === "/v1/chat/completions" && method === "POST" && body.store === false && body.model === "synthetic" &&
-      body.messages.length === 2 && body.messages[1].content === [idea, followUp][i] &&
+      body.messages.length === 2 && body.messages[1].content === [idea, ambiguous, followUp][i] &&
       body.response_format.json_schema.strict && !body.response_format.json_schema.schema.additionalProperties) &&
-    !/Blue goggles|Pool bag|swimming|Swim practice|16:15|Sunset at|bottle/i.test(JSON.stringify(calls[1])));
+    calls.slice(1).every(({ body }) => {
+      const schema = body.response_format.json_schema.schema;
+      return schema.required.includes("removeItems") && schema.required.includes("renameItems") &&
+        schema.properties.renameItems.items.required.join() === "from,to" && !schema.properties.renameItems.items.additionalProperties &&
+        !/Spare towel|Swim goggles|Pool bag|swimming|Swim practice|16:15|Sunset at|Water bottle/i.test(JSON.stringify(body));
+    }));
   await t.shot("revised", page);
   await label("Title").fill("Pool bag for practice");
   await page.getByRole("link", { name: "Edit request" }).click();
@@ -126,7 +148,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   await sample.getByText("Pack a snack").waitFor();
   t.check("cancelling a template replacement restores the revised draft and its undo history",
     await label("Title").inputValue() === "Pool bag for practice" && await clock.inputValue() === "16:30" &&
-    await tasks.inputValue() === newTasks && await button("Undo revision").isVisible() && calls.length === 2);
+    await tasks.inputValue() === finalTasks && await button("Undo revision").isVisible() && calls.length === 3);
   await button("Undo revision").click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   t.check("undo protects subsequent edits", await label("Title").inputValue() === "Pool bag for practice");
@@ -139,7 +161,8 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   const widget = installed[0];
   t.check("explicit install creates one previously unlisted combination with sharing off",
     installed.length === 1 && !before.items.some(x => x.id === widget.id) && !after.autoShare && !after.queue.length &&
-    widget.config.days.join() === "2,4" && widget.config.time === "16:30" && widget.requires.join() === "daylight,weather");
+    widget.config.days.join() === "1,5" && widget.config.time === "16:30" && widget.config.items.join("\n") === finalTasks &&
+    widget.requires.join() === "daylight,weather");
   const bundle = await api("export", { id: widget.id });
   t.check("no prompts, edits or private schedule in exports",
     !/goggles|Pool bag|swimming|snack|towel|16:30|days|prompt/i.test(JSON.stringify(bundle)));
@@ -164,7 +187,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   await open();
   t.check("the installed widget saves a checkmark and identifies both sources after reload",
     await snack.isChecked() && await page.locator("#widgets").getByText(/Weather/).isVisible() &&
-    await page.locator("#widgets").getByText(/Daylight/).isVisible() && calls.length === 2);
+    await page.locator("#widgets").getByText(/Daylight/).isVisible() && calls.length === 3);
   const widgets = page.locator("#widgets");
   t.check("the home computer labels sample readings", await widgets.getByText(/Sample.*Sunset/).isVisible() &&
     await widgets.getByText(/Sample.*°C/).isVisible());
@@ -174,7 +197,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   const editor = await opened;
   await editor.waitForURL("**/catalog#create", {timeout: 5000});
   t.check("the full editor opens separately without changing the widget or starting a model request",
-    await editor.evaluate(() => !window.opener) && await snack.isChecked() && calls.length === 2);
+    await editor.evaluate(() => !window.opener) && await snack.isChecked() && calls.length === 3);
   await editor.close();
   // Incomplete custom settings must not look like a working connection
   // or silently switch this home to another provider.
@@ -188,10 +211,10 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   const invalid = await list();
   t.check("bad settings explain the fix before typing without exposing keys or contacting a model",
     invalid.modelIssue && !invalid.chatGptSetup && !JSON.stringify(invalid).includes("fictional-config-key") &&
-    /model name and key/.test(await setup.innerText()) && !await form.count() && calls.length === 2);
+    /model name and key/.test(await setup.innerText()) && !await form.count() && calls.length === 3);
   await button("Checklist Make a checklist with keys and wallet").click();
   await tasks.waitFor();
-  t.check("a setup problem leaves the templates usable", await tasks.inputValue() === "keys\nwallet" && calls.length === 2);
+  t.check("a setup problem leaves the templates usable", await tasks.inputValue() === "keys\nwallet" && calls.length === 3);
   delete process.env.MEADOW_AI_KEY;
   // An offline host can review a full chat reply and a second reply without
   // a connector, a shared transcript, or a change to the installed widget.
@@ -208,7 +231,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   await sample.getByText("Pack a snack").waitFor();
   const offline = await list();
   t.check("AI off supports both manual chat imports with no automatic requests or installs",
-    offline.provider === "Offline templates" && !await change.count() && calls.length === 2 &&
+    offline.provider === "Offline templates" && !await change.count() && calls.length === 3 &&
     await clock.inputValue() === "16:30" && offline.items.filter(x => x.installed && !x.builtin).length === 1);
   await page.goto("about:blank");
   process.env.MEADOW_AI_BASE = "http://127.0.0.1:" + provider.address().port + "/v1";
@@ -219,7 +242,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   await button("Create with AI").click();
   await button("Edit idea").click();
   t.check("an unsupported idea invites editing without retrying or offering an unrelated draft",
-    calls.length === 3 && await form.inputValue() === "Show live train arrivals" &&
+    calls.length === 4 && await form.inputValue() === "Show live train arrivals" &&
     await form.evaluate(field => field === document.activeElement) && !await button("Try again").count() &&
     !await page.locator("iframe").count());
   t.check("no page exceptions", !t.errors.length, t.errors.join(" "));

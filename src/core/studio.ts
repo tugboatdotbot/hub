@@ -234,6 +234,9 @@ export function modelEntry(raw: any): Entry {
   });
 }
 
+function editNeeded(message: string) {
+  return new Refusal(400, message, "edit-needed");
+}
 // Resolve every target against the same original list. An exact label wins,
 // otherwise the supplied words must occur together in just one label.
 function editTasks(items: string[], add: unknown[], remove: unknown[], rename: any[]) {
@@ -247,12 +250,12 @@ function editTasks(items: string[], add: unknown[], remove: unknown[], rename: a
       const words = key.replace(/[.*+?^${}|[\]\\]/g, "\\$&");
       const phrase = new RegExp("(?:^|[^\\p{L}\\p{N}\\p{M}])" + words + "(?:$|[^\\p{L}\\p{N}\\p{M}])", "u");
       const matches = labels.flatMap((s, i) => phrase.test(s) ? [i] : []);
-      if (matches.length !== 1) throw new Refusal(400, matches.length
-        ? "More than one item matches. Use the full item name. Your preview is unchanged."
-        : "No item matched. Use the name shown in the preview. Nothing changed.");
+      if (matches.length !== 1) throw editNeeded(matches.length
+        ? "More than one item matches. Use the full item name."
+        : "No item matched. Use the name shown in the preview.");
       index = matches[0];
     }
-    if (changes.has(index)) throw new Refusal(400, "Change each item only once. Your preview is unchanged.");
+    if (changes.has(index)) throw editNeeded("Change each item only once.");
     changes.set(index, value);
   }
   for (const name of remove) replace(name, null);
@@ -269,9 +272,9 @@ function editTasks(items: string[], add: unknown[], remove: unknown[], rename: a
     checkLabel(label);
     next.push(clean(label, 64));
   }
-  if (!next.length || next.length > 10) throw new Refusal(400, "Keep one to ten items. Your preview is unchanged.");
+  if (!next.length || next.length > 10) throw editNeeded("Keep one to ten items.");
   if (new Set(next.map(s => s.toLowerCase())).size !== next.length)
-    throw new Refusal(400, "Two items would have the same name. Give each a different name. Your preview is unchanged.");
+    throw editNeeded("Two items would have the same name. Give each a different name.");
   return next;
 }
 
@@ -280,7 +283,7 @@ function editTasks(items: string[], add: unknown[], remove: unknown[], rename: a
 export function reviseEntry(base: Entry, edit: any): Entry {
   fields(edit, Object.keys(changeFields));
   if (edit.supported !== true)
-    throw new Refusal(400, "Try naming an item to add, rename or remove, changing the schedule or adding a reading. Your preview is unchanged.");
+    throw editNeeded("Name an item in the preview to rename or remove. You can also add items or readings and change the schedule.");
   const { addItems, time, keepPeriod, days, addFeeds } = edit;
   // A change copied from an earlier manual brief has neither named operation.
   const legacy = !("removeItems" in edit || "renameItems" in edit);
@@ -291,7 +294,7 @@ export function reviseEntry(base: Entry, edit: any): Entry {
     "The change has an invalid format.");
   const { recipe, config } = structuredClone(base);
   if (addItems.length || remove.length || rename.length) {
-    if (!config.items) throw new Refusal(400, "Only checklists can change items. Your preview is unchanged.");
+    if (!config.items) throw editNeeded("Only checklists can change items.");
     config.items = editTasks(config.items, addItems, remove, rename);
   }
   if (keepPeriod) {
@@ -309,7 +312,7 @@ export function reviseEntry(base: Entry, edit: any): Entry {
   }
   recipe.feeds.push(...addFeeds);
   const next = checkEntry({ recipe, config });
-  if (JSON.stringify(next) === JSON.stringify(base)) throw new Refusal(400, "That change is already in the preview.");
+  if (JSON.stringify(next) === JSON.stringify(base)) throw editNeeded("That change is already in the preview.");
   return next;
 }
 // Only an explicit template choice can start a draft without AI.
