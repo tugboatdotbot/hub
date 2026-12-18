@@ -84,6 +84,8 @@ The sample uses a still painting. To explore the animated scene and build extens
 
 Try [hands-free conversation](docs/guide/README.md#voice) or [make a widget](docs/guide/README.md#make-a-widget-by-voice). With **Keep talking** enabled, anyone nearby can start a timer or add groceries during a follow-up. If you enable [Ask with ChatGPT](docs/guide/README.md#ask-with-chatgpt), every request and follow-up on approved screens goes to ChatGPT as text.
 
+To create and revise applets on a linked kitchen tablet, turn on **Allow ChatGPT for applets** for that screen in **More → Access** on the PC. This separate permission starts off. Anyone at the tablet can then use the ChatGPT plan signed in on the PC. Offline tablets can start from a checklist or counter and edit it by voice or touch.
+
 [Setup and privacy](docs/guide/README.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Find your way around

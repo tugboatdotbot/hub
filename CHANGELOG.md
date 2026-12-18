@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.48 · Create applets on a linked tablet
+
+- Give a kitchen screen its own **Allow ChatGPT for applets** permission under **More → Access** on the PC. It starts off. Anyone using that screen can use the PC owner’s ChatGPT plan for previews and revisions.
+- On an approved tablet, describe an applet by voice or open **Today → Widgets → Create with AI**. Review it, request changes, then say “Install this widget” or tap **Install widget**. [See the steps](docs/guide/README.md#make-a-widget-by-voice).
+- You can stop applet creation while leaving ChatGPT for Ask on. Manual templates still work without AI.
+
 ## v0.2.0-preview.47 · Choose a template or describe an applet
 
 - On a saved PC home, **Today → Widgets → Create with AI** shows whether AI is available before you start. If setup or generation fails, Hub keeps your words so you can try again.
