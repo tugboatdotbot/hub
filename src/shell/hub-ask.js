@@ -42,6 +42,10 @@ export function askHelper({api,request,act,host}){
     if(!consent||consent!==key||document.hidden||signal?.aborted)return;
     const control=pending=new AbortController();
     const cancel=()=>control.abort();
+    // The Android bridge cannot propagate a fetch abort to the PC. A
+    // separate, grant-bound cancellation releases the interpreter promptly.
+    const stopRemote=()=>{if(!host)api("cancelAsk",{key:consent,requestId}).catch(()=>{});};
+    control.signal.addEventListener("abort",stopRemote,{once:true});
     const options={signal:control.signal};
     progress.hidden=false;
     $("interpret-cancel").addEventListener("click",cancel,options);
@@ -65,6 +69,7 @@ export function askHelper({api,request,act,host}){
         "ChatGPT didn’t answer. Nothing ran. Check the connection and try again."};
     }finally{
       signal?.removeEventListener("abort",cancel);
+      control.signal.removeEventListener("abort",stopRemote);
       control.abort();
       pending=null;
       progress.hidden=true;

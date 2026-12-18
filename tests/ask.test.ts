@@ -86,6 +86,54 @@ test("Ask grants are screen specific and expire across revocation, regrant and h
   }
 });
 
+test("paired Cancel is scoped to one request, handles reordering and releases the next turn",async t=>{
+  const {wall,access,enable,grant,ai,items}=home(t);
+  const pending=Promise.withResolvers<unknown>();
+  const signals:AbortSignal[]=[];
+  offerInterpretation(wall,{ready:async()=>"ready",propose:async (text,_context,signal)=>{
+    signals.push(signal);
+    if(text===shopping)return pending.promise;
+    if(text==="Timer")return proposal("timer","","five minutes");
+    return proposal("time");
+  }});
+  const host=await enable();access("allowKitchen");await grant();
+  const key=askState(wall,tablet)!.key;
+  const requestId="paired-request-001";
+  const ask=(id:string,text:string)=>ai("interpretAsk",{key,requestId:id,text},tablet);
+  const cancel=(id:string)=>ai("cancelAsk",{key,requestId:id},tablet);
+  const held=ask(requestId,shopping);
+  await ai("cancelAsk",{key:host.key,requestId});
+  await cancel("paired-request-002");
+  assert.equal(signals[0].aborted,false);
+  await assert.rejects(ask("paired-request-002",shopping),{status:409});
+  await cancel(requestId);
+  assert.equal(signals[0].aborted,true);
+  assert.equal((await held).ticket,undefined);
+  assert.equal(signals.length,1);
+  assert.ok((await ask("paired-request-003","What time is it?")).continuation);
+  pending.resolve(proposal("grocery","","oat milk"));
+  const id="paired-request-004";
+  const plan=await ask(id,shopping);
+  assert.ok(plan.ticket);
+  await cancel(id);
+  await assert.rejects(ai("commitAsk",{key,requestId:id,ticket:plan.ticket},tablet),{status:409});
+  assert.equal(items().length,0);
+});
+
+test("revocation aborts an in-flight provider even if it never answers",async t=>{
+  const {wall,access,enable,grant,interpret}=home(t);
+  let aborted=false;
+  offerInterpretation(wall,{ready:async()=>"ready",propose:async(_text,_context,signal)=>{
+    signal.addEventListener("abort",()=>{aborted=true;});
+    return new Promise(()=>{});
+  }});
+  await enable();access("allowKitchen");await grant();
+  const pending=assert.rejects(interpret(shopping,tablet),{status:403});
+  access("stopKitchen");
+  assert.ok(aborted);
+  await pending;
+});
+
 test("slow, failed or malformed interpretations do not expose provider output or execute commands",async t=>{
   for(const proposed of [async()=>{throw Error("private error");},async()=>({command:"DELETE"}),
       async()=>new Promise(()=>{}),async()=>proposal("agenda","tomorrow")]){

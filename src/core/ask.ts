@@ -32,10 +32,14 @@ type Ticket={key:string;requestId:string;plan:Plan;expires:number;history:Histor
 type Build={id:string;cancelId?:string;stop:AbortController;wake?:()=>void;result?:()=>unknown};
 type Grant={key:string;stop:AbortController;build?:Build;cancelled:Map<string,number>};
 const widgetGrant=():Grant=>({key:randomUUID(),stop:new AbortController(),cancelled:new Map()});
+type Active="applet"|{id:string;stop:AbortController};
+function stopTurn(active?:Active){
+  if(active&&active!=="applet")active.stop.abort();
+}
 type State={
   widgets:Map<string,Grant>;
   provider:Provider;session:string;screens:Map<string,string>;revision:number;
-  active:Set<string>;timeout:number;file?:string;
+  active:Map<string,Active>;cancelled:Map<string,number>;timeout:number;file?:string;
   history:Map<string,History>;tickets:Map<string,Ticket>;
 };
 const homes=new WeakMap<Wall,State>();
@@ -62,8 +66,10 @@ function save(wall:Wall,s:State,enabled:boolean,screens:Map<string,string>,widge
 }
 export function offerInterpretation(wall:Wall,provider=askProvider,timeout=20000,file?:string){
   if(wall.demo||wall.opts.test)return;
-  for(const grant of homes.get(wall)?.widgets.values()??[])grant.stop.abort();
-  const s:State={provider,timeout,file,widgets:new Map(),session:"",screens:new Map(),revision:0,active:new Set(),history:new Map(),tickets:new Map()};
+  const old=homes.get(wall);
+  for(const grant of old?.widgets.values()??[])grant.stop.abort();
+  old?.active.forEach(stopTurn);
+  const s:State={provider,timeout,file,widgets:new Map(),session:"",screens:new Map(),revision:0,active:new Map(),cancelled:new Map(),history:new Map(),tickets:new Map()};
   homes.set(wall,s);
   if(!file)return;
   try{
@@ -88,6 +94,7 @@ function clear(s:State,key:string){
 function revoke(wall:Wall,s:State,id:string){
   const key=s.screens.get(id);
   if(!key)return;
+  stopTurn(s.active.get(key));
   clear(s,key);
   s.widgets.get(id)?.stop.abort();
   s.widgets.delete(id);
@@ -210,7 +217,7 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
   const finish=statusOnly?undefined:prepareTabletDraft(wall,from,p.token,permission);
   const job:Build|undefined=finish?{id:randomUUID(),cancelId,stop:new AbortController()}:undefined;
   if(job)grant.build=job;
-  s.active.add(key);
+  s.active.set(key,"applet");
   const build=s.provider.build;
   let started=false;
   try{
@@ -289,6 +296,8 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
     else{
       for(const grant of s.widgets.values())grant.stop.abort();
       s.widgets.clear();
+      s.active.forEach(stopTurn);
+      s.cancelled.clear();
       s.session="";s.screens.clear();s.history.clear();s.tickets.clear();
     }
     return askState(wall,from);
@@ -330,7 +339,22 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
     const result=runHubIntent(wall,from,ticket.plan.action,{requestId:id,reviewShared:true});
     return {...result,continuation:continuation(s,ticket.history)};
   }
+  // The Android port drops aborted responses, but its HTTP request can
+  // still be running. Cancel only this grant's exact turn. A second port
+  // worker can deliver Cancel before the original request.
+  const turnId=key+":"+id;
+  if(action==="cancelAsk"){
+    const active=s.active.get(key);
+    if(active&&active!=="applet"&&active.id===id)stopTurn(active);
+    for(const [token,ticket] of s.tickets)
+      if(ticket.key===key&&ticket.requestId===id)s.tickets.delete(token);
+    for(const [token,until] of s.cancelled)if(until<=Date.now())s.cancelled.delete(token);
+    if(s.cancelled.size>=64)s.cancelled.delete(s.cancelled.keys().next().value!);
+    s.cancelled.set(turnId,Date.now()+30000);
+    return {cancelled:true};
+  }
   if(action!=="interpretAsk")throw denied();
+  if((s.cancelled.get(turnId)??0)>Date.now())throw new Refusal(409,"Request cancelled.");
   const text=p.text,mode=(p.mode??"typed") as Mode;
   if(!eligibleWords(text)||!["typed","speech","conversation","follow"].includes(mode))
     throw new Refusal(400,"Use one request of up to 500 characters.");
@@ -338,8 +362,8 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
   const turns=p.preview!==true&&prior&&prior.key===key&&prior.expires>Date.now()?prior.turns:[];
   const context={turns,preview:p.preview===true};
   if(s.active.has(key))return review("ChatGPT is finishing another request on this screen. Try again shortly.");
-  s.active.add(key);
   const controller=new AbortController();
+  s.active.set(key,{id,stop:controller});
   const cancel=()=>controller.abort();
   signal?.addEventListener("abort",cancel,{once:true});
   const timer=setTimeout(cancel,s.timeout);
@@ -348,8 +372,10 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
     if(signal?.aborted)return unavailable();
     const aborted=new Promise<never>((_,reject)=>controller.signal.addEventListener("abort",()=>reject(),{once:true}));
     raw=await Promise.race([aborted,s.provider.propose(text,context,controller.signal)]);
-  }catch{return unavailable();}
-  finally{
+  }catch{
+    if(homes.get(wall)!==s||access(wall,from,s)!==key)throw denied();
+    return unavailable();
+  }finally{
     clearTimeout(timer);
     signal?.removeEventListener("abort",cancel);
     s.active.delete(key);

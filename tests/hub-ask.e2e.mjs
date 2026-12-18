@@ -175,6 +175,30 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       await pc.locator("#words").inputValue()==="keep this edit"&&await pc.locator("#use-item").isHidden()&&items().length===1);
     await pc.locator("#words").fill("");
     await pc.locator("#dismiss").click();
+    // Reproduce Android dropping a local response while its PC request
+    // remains open. No provider response is released until the next turn.
+    hold=Promise.withResolvers();
+    await tab.evaluate(()=>{
+      const original=window.fetch;
+      window.fetch=(url,options)=>{
+        if(url==="/api/hub"&&JSON.parse(options.body).action==="interpretAsk"){
+          window.fetch=original;
+          return original(url,{...options,signal:undefined});
+        }
+        return original(url,options);
+      };
+    });
+    const held=tab.waitForRequest(r=>r.url().endsWith("/api/hub")&&r.postDataJSON()?.action==="interpretAsk");
+    await ask(tab,oats);
+    await held;
+    await tab.locator("#interpret-cancel").click();
+    await tab.locator("#interpret-working").waitFor({state:"hidden"});
+    t.check("paired cancellation frees a PC request that cannot see the Android fetch abort",
+      routes.includes("cancelAsk")&&await tab.locator("#words").inputValue()===oats);
+    await ask(tab,"What time is it?");
+    await tab.locator("#words").waitFor({state:"hidden"});
+    hold.resolve();hold=null;
+    t.check("the next paired turn succeeds without waiting for the cancelled one",sent.at(-1)==="What time is it?"&&items().length===1);
     await ask(tab,"Could you pop grapes onto our grocery list?");
     await tab.locator("#use-item").waitFor();
     await pc.locator("#tools-button").click();
