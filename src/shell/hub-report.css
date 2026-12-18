@@ -1,0 +1,28 @@
+/* Keep the modal open (and voice paused) while capturing the surface below. */
+#hub-report.report-capturing,#hub-report.report-capturing::backdrop { opacity:0; pointer-events:none }
+body:has(#hub-report.report-capturing) :is(#messages,#next-event,#summary-list,#summary-tasks,#open-pinned,#open-notes,#awaiting,#extras) { visibility:hidden }
+#hub-report { overscroll-behavior:contain; overflow-wrap:anywhere; max-height:94dvh }
+@media (min-height:520px) {
+  #hub-report[open] { display:flex; flex-direction:column }
+  #report-body { overflow:auto; overscroll-behavior:contain; margin:-4px; padding:4px }
+}
+#hub-report label { font-weight:600 }
+#report-text {
+  display:block; width:100%; resize:vertical; margin:6px 0; padding:10px 12px;
+  color:var(--ink); font:inherit; background:var(--paper-raised); border:1px solid var(--edge); border-radius:14px;
+}
+#hub-report h3 { margin:16px 0 4px; font:600 1rem/1.4 var(--font-body) }
+#hub-report .bar { margin:8px 0; gap:6px }
+#hub-report #report-actions { border-top:1px solid var(--rule); margin:14px 0 0; padding-top:12px; flex:none }
+#hub-report .bar small { margin-left:auto }
+#hub-report small { display:block; color:var(--ink-quiet) }
+#hub-report button:not(.primary) { background:var(--soft) }
+#report-preview { display:block; max-width:100%; max-height:30dvh; margin:10px auto; border:1px solid var(--edge); border-radius:8px }
+#report-status { color:var(--ink); font-weight:600 }
+@media (max-width:440px), (max-height:620px) {
+  #hub-report { padding:14px }
+  #hub-report p { margin:6px 0 }
+  #hub-report h3 { margin-top:10px }
+  #hub-report button { padding-inline:10px; font-size:.94rem }
+  #hub-report #report-actions { margin-top:10px; padding-top:8px }
+}
