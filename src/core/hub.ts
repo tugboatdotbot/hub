@@ -465,11 +465,7 @@ export function hubRequest(wall:Wall,from:Asker,action:string,p:Record<string,un
   if(action==="widgetTap")return widgetTap(wall,from,p,now());
   if(action==="changeWidget")return changeWidget(wall,from,p);
   if(action==="installWidget")return installWidget(wall,from,p,now());
-  if(action==="suggestWidget"){
-    const idea=understand(p.text,dayOf(now()),now());
-    if(idea.kind!=="applet")fail("Start with “Build a widget” and describe your idea.");
-    return suggestWidget(wall,from,idea.text,p.requestId);
-  }
+  if(action==="suggestWidget")return suggestWidget(wall,from,p.text,p.requestId);
   if(action==="widgetIdeas"||action==="dismissIdea"){
     host(wall,from);
     return widgetIdeas(wall,action==="dismissIdea"?p.id:undefined);

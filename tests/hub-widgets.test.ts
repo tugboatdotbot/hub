@@ -41,6 +41,10 @@ test("spoken idea stays local and editable until a permitted screen explicitly s
   const result=call(screen,"command",idea);
   assert.deepEqual(result,{kind:"idea",text:idea.text});
   assert.equal(call(screen,"command",{text:"Build a spaceship widget"}).preview,undefined);
+  assert.throws(()=>call(screen,"suggestWidget",idea),/review/i);
+  call(screen,"command",idea);
+  call(WALL,"allowKitchen",{device:other.device});
+  assert.throws(()=>call(other,"suggestWidget",idea),/review/i);
   assert.equal(call(WALL,"home").ideaCount,0);
   assert.throws(()=>call(screen,"suggestWidget",{...idea,text:"Create an app for https://private.invalid"}),/private/);
   assert.throws(()=>call(screen,"suggestWidget",{...idea,text:"Add keys to my shopping list"}),/widget/);
@@ -59,6 +63,8 @@ test("spoken idea stays local and editable until a permitted screen explicitly s
   assert.equal(item.text,idea.text);
   assert.equal(item.screen,device.slice(-5));
   assert.deepEqual(call(WALL,"dismissIdea",{id:item.id}),[]);
+  assert.throws(()=>call(screen,"suggestWidget",idea),/review/i);
+  call(screen,"command",idea);
   call(screen,"suggestWidget",idea);
   wall.lock.setPin(WALL,[],"1234");
   assert.throws(()=>call(WALL,"widgetIdeas"),{status:403});
@@ -70,12 +76,18 @@ test("spoken idea stays local and editable until a permitted screen explicitly s
 test("the private inbox expires and limits submissions per screen",t=>{
   const {screen,device,call}=home(t);
   call(WALL,"allowKitchen",{device});
-  for(let i=0;i<4;i++)call(screen,"suggestWidget",{...idea,requestId:"some-display-idea-"+i});
+  for(let i=0;i<4;i++){
+    call(screen,"command",idea);
+    call(screen,"suggestWidget",{...idea,requestId:"some-display-idea-"+i});
+  }
+  call(screen,"command",idea);
   assert.throws(()=>call(screen,"suggestWidget",idea),{status:409});
   assert.equal(call(WALL,"widgetIdeas").length,4);
   const later=Date.now()+3600001;
   t.mock.method(Date,"now",()=>later);
   assert.deepEqual(call(WALL,"widgetIdeas"),[]);
+  assert.throws(()=>call(screen,"suggestWidget",idea),/review/i);
+  call(screen,"command",idea);
   call(screen,"suggestWidget",idea);
   assert.equal(call(WALL,"widgetIdeas").length,1);
   call(WALL,"unlinkScreen",{device});

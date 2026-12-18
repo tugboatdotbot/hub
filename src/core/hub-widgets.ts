@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { WALL, type Asker } from "./lock.ts";
 import { Refusal } from "./refusal.ts";
 import { checkIdea } from "./studio.ts";
@@ -11,6 +11,10 @@ export { widgetOptions };
 type Idea = {id:string; device:string; key:string; text:string; expires:number};
 const pending=new WeakMap<Wall,Idea[]>();
 const lifetime=60*60*1000;
+// Keep only a fingerprint of the last review on each screen. Sending must
+// match what was shown, even when Ask used wording outside the shortcuts.
+const reviews=new WeakMap<Wall,Map<string,{hash:string;expires:number}>>();
+const fingerprint=(text:string)=>createHash("sha256").update(text).digest("hex");
 function inbox(wall:Wall){
   const items=pending.get(wall);
   if(!items?.length)return [];
@@ -27,20 +31,26 @@ export function widgetIdeas(wall:Wall,dismiss?:unknown){
 }
 export function forgetIdeas(wall:Wall,device:unknown){
   forgetWidget(wall,device);
+  if(typeof device==="string")reviews.get(wall)?.delete(device);
   pending.set(wall,(pending.get(wall)??[]).filter(i=>i.device!==device));
 }
 
-function allowIdea(wall:Wall,from:Asker,text:string){
+function allowIdea(wall:Wall,from:Asker,text:unknown):asserts text is string{
   if(!from.phone||!wall.household.view(from,wall.settings.people).kitchen)
     throw new Refusal(403,"Ask the host to allow kitchen controls or open Applets on the home PC.");
+  if(typeof text!=="string"||!text.trim()||text.length>500||/[\r\n]/.test(text))
+    throw new Refusal(400,"Enter a short widget idea.");
   try{checkIdea(text);}
   catch(e){throw new Refusal(400,(e as Error).message);}
 }
 export function reviewIdea(wall:Wall,from:Asker,text:string){
   allowIdea(wall,from,text);
+  let devices=reviews.get(wall);
+  if(!devices)reviews.set(wall,devices=new Map());
+  devices.set(from.device,{hash:fingerprint(text),expires:Date.now()+lifetime});
   return {kind:"idea",text};
 }
-export function suggestWidget(wall:Wall,from:Asker,text:string,key:unknown){
+export function suggestWidget(wall:Wall,from:Asker,text:unknown,key:unknown){
   allowIdea(wall,from,text);
   if(typeof key!=="string"||!/^[a-zA-Z0-9_-]{12,80}$/.test(key))
     throw new Refusal(400,"Review the idea again.");
@@ -48,8 +58,12 @@ export function suggestWidget(wall:Wall,from:Asker,text:string,key:unknown){
   const same=items.find(i=>i.device===from.device && i.key===key);
   if(same&&same.text!==text)throw new Refusal(409,"Review the changed idea again.");
   if(!same){
+    const review=reviews.get(wall)?.get(from.device);
+    if(!review||review.expires<=Date.now()||review.hash!==fingerprint(text))
+      throw new Refusal(409,"Review the widget idea again before sending.");
     if(items.length>=12||items.filter(i=>i.device===from.device).length>=4)
       throw new Refusal(409,"Review the waiting ideas on the home PC first.");
+    reviews.get(wall)!.delete(from.device);
     pending.set(wall,[{id:randomBytes(12).toString("hex"),device:from.device,key,text,expires:Date.now()+lifetime},...items]);
   }
   return {message:"Idea sent. Open More, then Applet ideas on the home PC within an hour."};

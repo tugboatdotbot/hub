@@ -36,7 +36,7 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       if(text==="Add an apple to my shopping list")return idea("grocery","","an apple");
       if(text==="And add beans too")return idea("grocery","","beans");
       if(text==="Add bread to the shopping list")throw Error("provider unavailable");
-      if(text==="Make a garden checklist with water and shovel")return idea("widget");
+      if(text==="Make a garden checklist with water and shovel"||text==="I would love something to count the birds on my balcony")return idea("widget");
       if(text==="Add mulch")return idea("widgetEdit");
       if(text==="Discard this widget")return idea("widgetDiscard");
       if(hold)await hold.promise;
@@ -203,7 +203,14 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
     await click(tab,"Edit words");
     t.check("Ask can recognize an idea without turning it into a guessed widget",
       await tab.locator("#widget-draft").isHidden()&&await tab.locator("#words").inputValue()==="Make a garden checklist with water and shovel");
-    await tab.locator("#words").fill("");
+    const wording="I would love something to count the birds on my balcony";
+    await ask(tab,wording);
+    await tab.getByRole("button",{name:"Send idea to PC"}).waitFor();
+    const beforeSend=sent.length;
+    await click(tab,"Send idea to PC");
+    await tab.locator("#reply").filter({hasText:"Idea sent"}).waitFor();
+    t.check("sending the reviewed idea preserves unfamiliar phrasing without another interpretation",
+      sent.length===beforeSend&&hubRequest(wall,WALL,"widgetIdeas",{})[0].text===wording);
     await tab.locator('#dock [data-open="today"]').click();
     await tab.locator("#open-widgets").click();
     await click(tab,"New checklist");
