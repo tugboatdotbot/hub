@@ -221,38 +221,46 @@ function repeatOn(text: string) {
   }
   return days.length ? days : undefined;
 }
-// A spoken checklist rarely includes a literal colon. Accept a short
-// introduction and a list, keeping the individual labels editable. Never
-// infer feeds or reminders from a private item such as "check calendar".
-function spokenChecklist(text:string){
-  const parts=/^(.{1,100}?\b(?:check ?list|list|routine|to-?do)\b.{0,45}?)\s+(?:with(?: the following(?: items| steps)?)?|including|that includes|containing)[:, ]+(.+)$/i.exec(text);
-  if(!parts||parts[1].includes(":"))return text;
-  const tail=parts[2].replace(/[.!?]+$/,"");
-  const items=tail.split(/[,;]|\s+and\s+/i)
-    .map(item=>item.trim().replace(/^and\s+/i,"")).filter(Boolean);
-  if(items.length<2)return text;
-  return parts[1].replace(/,$/,"")+": "+items.join(", ");
+// Separate user-supplied tasks before looking for schedules or data sources.
+function checklistParts(input: string) {
+  const unchanged = { head: input, items: [] as string[] };
+  const [title, ...lines] = input.split(/:(?!\d)|\r?\n/);
+  const named = /\b(?:check ?list|list|routine|to[ -]?do)\b/i.test(title);
+  if (lines.length && (named || input.startsWith(title + ":"))) {
+    const items = lines.flatMap(line => line.split(/[,;]/))
+      .map(s => s.trim().replace(/^and\s+/i, "")).filter(Boolean);
+    return { head: title.trim(), items };
+  }
+  if (!named) return unchanged;
+  // Prefer "with" in "a checklist for travel with tickets and a passport".
+  const parts = /^(.{1,150}?)\s+(?:with(?: the following(?: items| steps)?)?|including|that includes|containing)[, ]+(.+)$/i.exec(input)
+    ?? /^(.{0,150}?\b(?:check ?)?list)\s+of\s+(.+)$/i.exec(input);
+  const list = parts ?? /^(.{0,150}?\b(?:check ?)?list)\s+for\s+(.+)$/i.exec(input);
+  if (!list) return unchanged;
+  const items = list[2].replace(/[.!?]+$/, "").split(/[,;]|\s+and\s+/i)
+    .map(s => s.trim().replace(/^and\s+/i, "")).filter(Boolean);
+  // "For school" names a list. "For milk and eggs" gives its contents.
+  if (items.length < (parts ? 1 : 2)) return unchanged;
+  return { head: list[1].replace(/,$/, ""), items };
 }
 
 const noTemplate = "Offline templates couldn’t match this idea. Try “Remind me to stretch at 4 pm”.";
 function offline(input: string): Entry | undefined {
-  const text=spokenChecklist(input);
-  const head = text.split(/:(?!\d)/)[0];
+  const { head, items: manualList } = checklistParts(input);
   const time = timeIn(head),
     days = repeatOn(head);
-  const match = text===input && intent.find(([re]) => re.test(head));
-  const tally = /\b(counts?|tally|times|how many|counter)\b/i.test(head);
-  const manualList = text.includes(":")
-    ? text
-        .split(/:(?!\d)/)
-        .slice(1)
-        .join(":")
-        .split(/[,;\n]/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
-  const explicit = /\b(checklist|list|remind|routine|habit|track|remember|check off)\b/i.test(text);
-  const reminder = time && /\breminder to\b/i.test(head);
+  const reminder = /\b(?:remind me|reminder)\b/i.test(head);
+  // A repeating wall card would misrepresent a one-off or relative reminder.
+  if (reminder && ((!time && !days) ||
+      /\b(?:today|tomorrow|tonight|once|next \w+|in \w+ (?:minutes?|hours?))\b/i.test(head))) return;
+  const tally = !manualList.length && /\b(counts?|tally|how many times|counter)\b/i.test(head);
+  const explicit = /\b(check ?list|list|routine|habit|track|remember|check off|to[ -]?do)\b/i.test(head);
+  // The catalog's "Packing list: ..." syntax customizes an existing checklist.
+  // Keep its identity so installing it cannot enqueue a new contribution.
+  const match = !tally && intent.find(([re, index]) => re.test(head) &&
+    (!manualList.length || (input.startsWith(head + ":") && picks[index].tool === "check")));
+  if (!manualList.length && !tally && !explicit && !reminder &&
+      /\b(train|bus|flight|transit)\s+(?:times?|schedule|arrivals?|departures?|status)\b/i.test(head)) return;
   if (!match && !tally && !explicit && !manualList.length && !reminder) return;
   const topic = /\b(?:trash|bin|recycling|garbage)\b/i.test(head)
     ? "pickup"
@@ -261,15 +269,7 @@ function offline(input: string): Entry | undefined {
       : tally
         ? "counter"
         : "routine";
-  let r: Recipe = match ? structuredClone(picks[match[1]]) : recipe(topic, tally ? "count" : "check");
-  if (tally && r.tool === "check") {
-    r.tool = "count";
-    r.kind = "applet";
-  }
-  if (manualList.length) {
-    r.tool = "check";
-    if (r.kind !== "collection") r.kind = "applet";
-  }
+  const r: Recipe = match ? structuredClone(picks[match[1]]) : recipe(topic, tally ? "count" : "check");
   if (time || days) {
     r.when = "daily";
     if (!match) r.kind = "automation";
@@ -282,15 +282,15 @@ function offline(input: string): Entry | undefined {
   if (days) c.days = days;
   if (manualList.length) c.items = manualList;
   if (!match || manualList.length) {
-    const label = text
-      .split(/:(?!\d)/)[0]
-      .replace(/^(?:(?:can|could|would) you )?(?:please[ ,]+)?(?:(?:make|build|create|design|give)(?: me| us)?|i(?: want| would like|'d like)) (?:an? )?/i, "")
+    const label = head
+      .replace(/^(?:(?:can|could|would) you )?(?:please[ ,]+)?(?:(?:make|build|create|design|give|add)(?: me| us)?|i(?: need| want| would like|'d like)) (?:an? )?/i, "")
       .replace(/^(?:custom )?(?:widget|app ?let|app) (?:for |with |to |that )?/i,"")
       .replace(/^(?:check ?list|counter|tally) (?:called|named|for|of) /i,"")
       .replace(/^(?:counts?|tracks?) (?:the number of )?/i, "")
       .replace(/ (?:counter|tally)$/i,"")
       .replace(/ (?:widget|app ?let|app)$/i,"")
-      .replace(/^(?:remind me to |(?:set )?(?:a )?reminder to |remember to |track |count )/i, "")
+      .replace(/^(?:remind me|(?:set )?(?:a )?reminder) (?:(?:at |for )?\d{1,2}(?::\d\d)?\s*(?:am|pm)? )?to /i, "")
+      .replace(/^(?:remember to |track |count )/i, "")
       .replace(/\s+at\s+\d.*$/i, "")
       .trim()
       .slice(0, 60);

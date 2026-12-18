@@ -57,6 +57,34 @@ test("offline drafts recognize everyday wording and distinguish a miss from a bl
   await assert.rejects(draft("Set a reminder to turn on the lights at 4 pm"), /cannot operate/);
   assert.deepEqual(home.live(Date.now()).cards, []);
 });
+test("an ordinary list keeps the supplied entries instead of a stock routine", async () => {
+  for (const [prompt, expected] of [
+    ["Make a shopping list for milk and eggs", ["milk", "eggs"]],
+    ["Make me a list of milk, eggs, and bread", ["milk", "eggs", "bread"]],
+    ["Create a grocery list with milk", ["milk"]],
+    ["Make a checklist for travel with my passport and tickets", ["my passport", "tickets"]],
+    ["School packing list\nLunch\nThursday folder", ["Lunch", "Thursday folder"]],
+    ["Bedtime checklist with read and check calendar", ["read", "check calendar"]],
+    ["Make a to do list with water plants and check lights", ["water plants", "check lights"]],
+  ] as const) {
+    const { config, recipe } = await draft(prompt);
+    assert.deepEqual(config.items, expected, prompt);
+    assert.equal(recipe.tool, "check");
+    assert.equal(recipe.when, "manual");
+    assert.deepEqual(recipe.feeds, []);
+  }
+  assert.equal((await draft("Count rainy days")).recipe.tool, "count");
+  assert.equal((await draft("How many times did we practice?")).recipe.tool, "count");
+  const early = await draft("Set a reminder for 8 am to stretch");
+  assert.deepEqual(early.config, { title: "Stretch", time: "08:00", items: ["Stretch"] });
+});
+test("unavailable arrival data and one-off reminders never become unrelated recurring drafts", async () => {
+  for (const prompt of ["Show train times", "Show live train arrivals tomorrow morning",
+    "Show live train arrivals\nfor the station", "Remind me tomorrow at 4 pm to stretch",
+    "Remind me to check dinner in five minutes"]) {
+    await assert.rejects(draft(prompt), { code: "no-template" });
+  }
+});
 test("spoken widgets keep their own names and tasks without inferring feeds from list items",async()=>{
   const packing=await draft("Make me a packing checklist with keys, wallet and phone.");
   assert.deepEqual(packing.config.items,["keys","wallet","phone"]);
