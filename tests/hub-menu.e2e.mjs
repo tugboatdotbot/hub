@@ -17,13 +17,16 @@ await runCheck({id:"hub-menu",brain:{lan:true,args:["--secure","--photo"]}},asyn
   await key("Enter");
   t.check("the labeled button opens one settings panel and announces it",await focus("heading")&&
     await tools.getAttribute("aria-expanded")==="true"&&await $("heading").innerText()==="More & settings");
+  t.check("a test home without feedback offers neither logging nor reports",
+    await $("feedback-open").isHidden()&&await $("report-bug").isHidden()&&await $("feedback-notice").isHidden());
   for(const [width,height] of [[1280,800],[850,540],[849,540],[686,1097],[390,844],[320,600],[640,320]]){
     await page.setViewportSize({width,height});
     const fits=await $("surface").evaluate(panel=>{
       const r=panel.getBoundingClientRect(),content=document.getElementById("content");
+      const controls=[...panel.querySelectorAll("nav>*:not([hidden])")];
       return Math.abs(r.x+r.width/2-innerWidth/2)<1&&r.top>=0&&r.bottom<=innerHeight+1&&
         content.scrollWidth<=content.clientWidth+1&&content.clientHeight>=80&&
-        [...panel.querySelectorAll("nav>*")].every(b=>b.offsetHeight>=44);
+        controls.length===4&&controls.every(b=>b.offsetHeight>=44);
     });
     t.check("stable, reachable menu at "+width+" × "+height,fits);
   }

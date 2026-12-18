@@ -9,11 +9,12 @@ const nativeVoice=android&&navigator.userAgent.includes("TugboatHubScreen/3");
 
 // Panels share one foreground. The forms stay mounted across updates and
 // navigation so an unfinished list item, question or task never vanishes.
-export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
+export function wallScreen({host,resetDate,busy,renderNotes,refresh,onNavigate}) {
   const art=painting();
   const space=$("workspace");
   let page="rest", resume, model, lastTouch=Date.now(), lastLaunchers="", replyTimeout, voiceTimeout;
-  const hasDraft=()=>!$("widget-draft").hidden||$("duration").hasAttribute("data-draft")||["words","task","grocery","widget-idea"].some(id=>$(id).value.length>0);
+  const hasDraft=()=>$("hub-report")?.hasAttribute("data-draft")||!$("widget-draft").hidden||
+    $("duration").hasAttribute("data-draft")||["words","task","grocery","widget-idea"].some(id=>$(id).value.length>0);
   const recording=()=>$("speak").getAttribute("aria-pressed")==="true"||$("wake").getAttribute("aria-pressed")==="true";
   const locked=()=>busy()||document.querySelector("dialog[open]")||recording()||window.hubVoice?.busy?.();
   document.body.classList.toggle("native",floating);
@@ -74,6 +75,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
     if(target==="today"&&(model?.offset||model?.mine))resetDate();
     resume=null;
     const from=page;
+    if(target!==from)onNavigate();
     if(target==="tools"&&from!=="tools"&&!(from==="setup"&&setupFromTools)){
       origin={page:from,trigger:document.activeElement,scroll:$("content").scrollTop,timerFromShopping};
     }
@@ -132,7 +134,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
       const dialog=document.querySelector("dialog[open]");
       if(dialog){
         // Never lose a reviewed appointment because of a system Back gesture.
-        if(dialog.id==="share-review")dialog.dispatchEvent(new Event("cancel",{cancelable:true}));
+        if(dialog.id==="share-review"||dialog.id==="hub-report")dialog.dispatchEvent(new Event("cancel",{cancelable:true}));
         else if(dialog===space)backInApplet();
         else if(dialog.querySelector(".appointment"))$("problem").textContent="Choose Cancel to discard this draft or review it to save.";
         else dialog.close();
@@ -383,6 +385,6 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
       resume=previous;
     }
   }
-  return {open,voice:openVoice,update,disconnect,current:()=>page,
+  return {open,voice:openVoice,update,disconnect,current:()=>page,leaveTools,
     timerStarted:()=>{if(page==="timer")open(timerFromShopping&&model?.shopping?"shopping":"rest");}};
 }

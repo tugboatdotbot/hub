@@ -12,7 +12,8 @@ const importKey=key=>crypto.subtle.importKey("raw",decode(key),"AES-GCM",false,[
 export function dashboardUpdate({host,busy,current}){
   const notice=$("new-build"),note=$("update-note"),keep=$("keep-drafts");
   let reloading=false,expired=false,scope,key,compatible=false,recover=host,storageFailed=false;
-  const occupied=()=>busy()||document.hidden||document.querySelector("dialog[open]")||
+  const report=()=>!!$("hub-report")?.hasAttribute("data-draft");
+  const occupied=()=>busy()||document.hidden||report()||document.querySelector("dialog[open]")||
     $("speak").getAttribute("aria-pressed")==="true"||$("wake").getAttribute("aria-pressed")==="true"||window.hubVoice?.busy?.();
   function waitingFor(){
     if(document.querySelector("dialog[open]"))return "Close the open dialog when you’re ready to refresh.";
@@ -41,8 +42,9 @@ export function dashboardUpdate({host,busy,current}){
     notice.hidden=!changed;
     if(!changed)return;
     const draft=edited();
-    keep.hidden=!compatible||!draft;
-    note.textContent=!draft?"Hub updated. "+waitingFor():
+    keep.hidden=report()||!compatible||!draft;
+    note.textContent=report()?"Hub updated. Finish your bug report in More before refreshing.":
+      !draft?"Hub updated. "+waitingFor():
       storageFailed?"This browser couldn’t keep your drafts. Copy them before reloading.":
       !expired?"Hub changed. Finish your draft to refresh.":
       compatible?"Hub updated. Keep unsent drafts in this tab. Nothing will be sent.":

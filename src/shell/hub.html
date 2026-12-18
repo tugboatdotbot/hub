@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/kit/theme.css">
   <link rel="stylesheet" href="/shell/pinpad.css">
   <link rel="stylesheet" href="/shell/hub.css">
+  <link rel="stylesheet" href="/shell/hub-report.css">
   <script>window.MEADOW_TOKEN = "__MEADOW_TOKEN__";</script>
   <script src="/shell/hub-link.js"></script>
   <script type="module" src="/shell/hub.js"></script>
@@ -119,6 +120,8 @@
               <button id="access" aria-label="Access" aria-describedby="access-hint" hidden>Access<small id="access-hint">Link screens &amp; set permissions</small></button>
               <a href="/settings#picture-title">Appearance<small>Painting, colors &amp; type</small></a>
               <a href="/catalog">Applet catalog<small>Browse, create &amp; manage</small></a>
+              <button type="button" id="feedback-open" aria-label="Feedback" aria-describedby="feedback-current" aria-haspopup="dialog" hidden>Feedback<small id="feedback-current"></small></button>
+              <button type="button" id="report-bug" aria-label="Report a bug" aria-describedby="report-hint" aria-haspopup="dialog" hidden>Report a bug<small id="report-hint">Describe a problem</small></button>
             </nav>
             <div class="bar home-shortcuts">
               <button id="getting-started" data-open="setup" hidden>Set up home</button>
@@ -255,6 +258,7 @@
         <button data-open="shopping" id="shop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15l1.5 14H3L4.5 7ZM8 9V6a4 4 0 0 1 8 0v3"/></svg>Shopping<span id="badge" hidden></span></button>
         <button data-open="request"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a8 8 0 0 1-3-6v-2c0-5 4-8 9-8s9 3 9 8v1c0 5-4 8-9 8H9l-5 2 2-3Z"/><path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.8"/></svg>Ask</button>
       </nav>
+      <small id="feedback-notice" role="status" hidden></small>
     </div>
   </main>
   <dialog id="workspace" aria-label="Household applet"></dialog>
