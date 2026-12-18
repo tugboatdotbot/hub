@@ -208,6 +208,7 @@ public final class WidgetCheck extends Instrumentation {
         }
         waitFor("onWall()&&byId('wall-title').textContent==='Beach bag'&&byId('wall-progress').textContent==='1/2'");
         if(!"true".equals(js("!(/Towel|Sunscreen/.test(byId('wall-widget').textContent))&&"+
+            "!!JSON.parse(localStorage.getItem('hub.widgetDisplay.v1'))?.pin&&"+
             "!(/Beach bag|Towel|Sunscreen/.test(localStorage.getItem('hub.widgetDisplay.v1')))")))
             throw new IOException("Unexpected task data on the painting or in the pin");
         if(reopen){
@@ -217,6 +218,10 @@ public final class WidgetCheck extends Instrumentation {
             waitFor("document.querySelectorAll('#widgets [aria-checked=true]').length===1&&"+
                 "document.querySelector('#widgets article button[aria-pressed=false]')");
         }
+        // finish() forcibly kills the host process. Simulate leaving the app
+        // normally first, giving WebView time to flush its deferred storage.
+        runOnMainSync(()->activity.moveTaskToBack(true));
+        SystemClock.sleep(6000);
         report(reopen?"PASS tablet restart, exact progress and unpin without deleting":"PASS editor reload guard, preview-only tap, fresh install, pin, open and progress");
     }
     private void feedback(Activity activity)throws Exception{
@@ -251,6 +256,9 @@ public final class WidgetCheck extends Instrumentation {
         js("byId('report-actions').children[1].click();true");
         waitFor("!byId('hub-report').open&&byId('hub-report').hasAttribute('data-draft')");
         reloadGate(activity,false);
+        // A report opens over the painting, so return to More to continue it.
+        runOnMainSync(()->toolbarButton(activity.getWindow().getDecorView(),"More").performClick());
+        waitFor("!byId('tools').hidden&&!byId('report-bug').hidden");
         tapReport("report-bug");
         waitFor("byId('hub-report').open&&!byId('report-preview').hidden&&byId('report-text').value==='Check the fictional sunscreen label'");
         js("dataHub('feedbackList').then(r=>window.unsaved=r.result.entries.length);true");
