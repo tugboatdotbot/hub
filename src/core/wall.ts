@@ -22,6 +22,7 @@ import { refreshSpace, spaceHttpFetcher } from "./space.ts";
 import { MAX_DEVICES, type Pairing } from "./phone.ts";
 import { Refusal } from "./refusal.ts";
 import { HomeTasks } from "./home-tasks.ts";
+import { closeFeedback } from "./feedback.ts";
 import { Lock, WALL, type Asker } from "./lock.ts";
 import { addRecord, changeRecord, foldRecords, kindRev, listRecords, purgeRemoved, recordRevs, removeRecords, restoreRecords } from "./records.ts";
 import { markPeopleChanged, markReaders, markStale, setMatters, staleApplets } from "./matters.ts";
@@ -204,6 +205,7 @@ export class Wall {
   }
 
   stop(): void {
+    closeFeedback(this);
     this.feeds.stop();
     this.library.stop();
     this.calendars.stop();

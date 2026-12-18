@@ -29,6 +29,7 @@ import { privateLink, announce } from "./private-link.ts";
 import { Pairing } from "./phone.ts";
 import { startPhoneServer } from "./phone-server.ts";
 import { getSettings } from "./settings.ts";
+import { offerFeedback } from "./feedback.ts";
 import { cleanTheme, themeCss, tokenDefaults } from "../shared/theme.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -67,6 +68,9 @@ try {
 const extensions = resolve(arg("extensions", join(OS, "extensions"))!);
 const registry = loadRegistry(extensions);
 const wall = new Wall(db, registry, { tickMs, test, weather, weatherSample:!!sample, fetcher, space: weather || Boolean(spaceSample), spaceFetcher, backupDir: arg("backup-dir"), calendarSample: process.argv.includes("--calendar-sample") });
+// Local feedback can be offered offline. No saved home starts opted in.
+if(process.argv.includes("--saved-home")&&!sample&&!spaceSample&&!process.argv.includes("--demo"))
+  offerFeedback(wall,dbFile);
 // Only the saved desktop launcher offers account setup. Applet consent
 // and --chatgpt never switch on interpretation of kitchen requests.
 if(process.argv.includes("--allow-chatgpt-setup")&&weather&&!sample&&!spaceSample&&!test&&

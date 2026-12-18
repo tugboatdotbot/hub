@@ -149,7 +149,7 @@ try {
     await checkPorts(port,linked);
     process.once("exit",()=>lease.close());
     const scene = JSON.parse(readFileSync(new URL("../src/extensions/scenes/meadow/scene.json",import.meta.url),"utf8"));
-    const args=["--port",String(port),"--db",db,"--local-speech"];
+    const args=["--port",String(port),"--db",db,"--local-speech","--saved-home"];
     if(scene.entry!=="/scene/meadow/tablet/meadow2.html")args.push("--photo");
     if(offline)args.push("--no-weather");
     if(!offline && flags.includes("--chatgpt"))args.push("--chatgpt");
