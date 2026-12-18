@@ -478,7 +478,7 @@ export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,w
       return;
     }
     const from=who(),{action,params}=body;
-    if(["setAskAI","allowAskAI","stopAskAI","interpretAsk","commitAsk"].includes(action)){
+    if(["setAskAI","allowAskAI","stopAskAI","allowWidgetAI","stopWidgetAI","widgetAIStatus","draftWidget","widgetResult","cancelWidgetDraft","interpretAsk","commitAsk"].includes(action)){
       const cancel=new AbortController();
       res.once("close",()=>cancel.abort());
       const result=await askAction(wall,who,action,params,()=>res.destroyed,cancel.signal);

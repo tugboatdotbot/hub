@@ -13,7 +13,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh}) {
   const art=painting();
   const space=$("workspace");
   let page="rest", resume, model, lastTouch=Date.now(), lastLaunchers="", replyTimeout, voiceTimeout;
-  const hasDraft=()=>!$("widget-draft").hidden||$("duration").hasAttribute("data-draft")||["words","task","grocery"].some(id=>$(id).value.length>0);
+  const hasDraft=()=>!$("widget-draft").hidden||$("duration").hasAttribute("data-draft")||["words","task","grocery","widget-idea"].some(id=>$(id).value.length>0);
   const recording=()=>$("speak").getAttribute("aria-pressed")==="true"||$("wake").getAttribute("aria-pressed")==="true";
   const locked=()=>busy()||document.querySelector("dialog[open]")||recording()||window.hubVoice?.busy?.();
   document.body.classList.toggle("native",floating);

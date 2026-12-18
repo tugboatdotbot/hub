@@ -193,6 +193,19 @@
             </div>
           </section>
           <section id="request" class="panel" hidden>
+            <form id="widget-create" class="widget" hidden>
+              <small>ChatGPT · Home PC</small>
+              <p id="widget-status" role="status"></p>
+              <label hidden>Describe your applet
+                <textarea id="widget-idea" rows="4" maxlength="1200" aria-describedby="widget-privacy" placeholder="Remind me to water the herbs on Tuesdays at 6 pm and show the weather."></textarea>
+              </label>
+              <small id="widget-privacy">Creating and revising use the home PC owner’s ChatGPT plan. Leave out private details.</small>
+              <div class="bar">
+                <button type="submit" id="widget-submit" class="primary" hidden>Create preview</button>
+                <button type="button" id="widget-check" class="soft" hidden>Check again</button>
+                <button type="button" id="widget-back" class="soft">Back to widgets</button>
+              </div>
+            </form>
             <article id="widget-draft" class="widget" aria-live="polite" hidden></article>
             <p class="review-heading">Check what I heard</p>
             <form id="ask">

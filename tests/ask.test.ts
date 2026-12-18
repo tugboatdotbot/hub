@@ -246,6 +246,158 @@ test("issuer stores only durable permissions for this home, never keys, history 
   assert.equal(askState(wall,WALL)?.enabled,false);
 });
 
+const garden=JSON.parse(readFileSync(new URL("../src/core/garden.json",import.meta.url),"utf8"));
+const change={supported:true,addItems:["Pick basil"],time:"19:00",keepPeriod:false,days:[2,4],addFeeds:[]};
+async function creator(t:TestContext){
+  const app=home(t);
+  const {wall,ai,access,grant,enable}=app;
+  let status="ready",build=async(_text:string,revise:boolean,_stop:AbortSignal):Promise<unknown>=>revise?change:garden;
+  const sent:string[]=[];
+  const provider={ready:async()=>status,propose:async()=>rainIdea,build:(text:string,revise:boolean,signal:AbortSignal)=>{
+    sent.push(text);
+    return build(text,revise,signal);
+  }};
+  const dir=mkdtempSync(join(tmpdir(),"tablet-creator-")),file=join(dir,"home.ask.json");
+  t.after(()=>rmSync(dir,{force:true,recursive:true}));
+  const restart=()=>offerInterpretation(wall,provider,undefined,file);
+  restart();
+  await enable();access("allowKitchen");await grant();
+  const allow=(on=true)=>ai(on?"allowWidgetAI":"stopWidgetAI",{device:tablet.device});
+  const auth=()=>{
+    const {key,widgetKey}=askState(wall,tablet)??{};
+    return {key,widgetKey};
+  };
+  const call=(action:string,p={})=>ai(action,{...auth(),...p},tablet);
+  const start=(text:string,token?:string)=>call("draftWidget",{text,token});
+  const result=async(id:string)=>{
+    for(let i=0;i<8;i++){
+      const value=await call("widgetResult",{id});
+      if(!value.pending)return value;
+      await new Promise(resolve=>setTimeout(resolve,1));
+    }
+    throw Error("still waiting");
+  };
+  return {...app,start,call,auth,allow,restart,result,sent,file,provider,
+    status:(value:string)=>status=value,build:(fn:typeof build)=>build=fn};
+}
+
+test("a paired Ask grant alone cannot spend the owner's plan on applets",async t=>{
+  const {wall,ai,allow,auth,start,result,call,restart,status,sent,file}=await creator(t);
+  const prompt="Make a garden checklist.\nInclude the sunset.";
+  await assert.rejects(start(prompt),{status:403});
+  await assert.rejects(ai("allowWidgetAI",{device:tablet.device},tablet),{status:403});
+  restart();
+  assert.equal(auth().widgetKey,undefined);
+  await allow();
+  const old=auth();
+  restart();
+  assert.ok(auth().widgetKey&&auth().widgetKey!==old.widgetKey);
+  await assert.rejects(call("draftWidget",{...old,text:prompt}),{status:403});
+  await assert.rejects(ai("draftWidget",{...auth(),text:prompt},WALL),{status:403});
+  status("signed-out");
+  await assert.rejects(call("widgetAIStatus"),/sign in/);
+  await assert.rejects(start(prompt),/sign in/);
+  status("ready");
+  assert.deepEqual(await call("widgetAIStatus"),{ready:true});
+  await assert.rejects(call("draftWidget",{text:prompt,recipe:garden}),{status:400});
+  await assert.rejects(start("Build a widget to turn\non the lights"),/cannot operate/);
+  await assert.rejects(start("password: sample"),/private/);
+  assert.equal(sent.length,0);
+  const {id}=await start(prompt);
+  const preview=await result(id);
+  assert.equal(preview.ai,true);
+  assert.deepEqual(sent,[prompt]);
+  assert.deepEqual(wall.library.data.installs,{});
+  await assert.rejects(result(id),{status:409});
+  const saved=readFileSync(file,"utf8");
+  assert.ok(!saved.includes("garden")&&!saved.includes(auth().widgetKey!)&&!saved.includes(preview.token));
+  await allow(false);restart();
+  assert.equal(auth().widgetKey,undefined);
+  assert.ok(auth().key);
+});
+
+test("AI can revise the current safe preview only, preserving manual edits and installation checks",async t=>{
+  const {wall,allow,start,result,build,sent}=await creator(t);
+  await allow();
+  const call=(action:string,p:any)=>hubRequest(wall,tablet,action,p) as any;
+  const a=await result((await start("Garden routine")).id);
+  const b=call("changeWidget",{token:a.token,title:"Balcony",items:["Check soil"]});
+  await assert.rejects(start("Move to seven",a.token),{code:"expired"});
+  const c=await result((await start("Pick basil Tuesday and Thursday at 7 pm",b.token)).id);
+  assert.equal(c.title,"Balcony");
+  assert.deepEqual(c.items,["Check soil","Pick basil"]);
+  assert.deepEqual(c.days,[2,4]);
+  assert.equal(c.time,"19:00");
+  assert.deepEqual(sent,["Garden routine","Pick basil Tuesday and Thursday at 7 pm"]);
+  for(const bad of [{...change,script:"no"},{...change,addFeeds:["calendar"]},{supported:false}]){
+    build(async()=>bad);
+    await assert.rejects(result((await start("Another change",c.token)).id),/preview/);
+  }
+  assert.throws(()=>call("installWidget",{token:b.token,confirmed:true}),{code:"expired"});
+  assert.deepEqual(wall.library.data.installs,{});
+  wall.lock.setPin(WALL,[],"4831");
+  const install={token:c.token,confirmed:true};
+  assert.throws(()=>call("installWidget",install),{code:"pin"});
+  const installed=call("installWidget",{...install,pin:"4831"});
+  assert.equal(installed.title,"Balcony");
+  assert.equal(call("home",{}).widgets[0].title,"Balcony");
+  assert.deepEqual(wall.library.data.queue,{});
+});
+
+test("a late, cancelled or invalid generation cannot overwrite a newer preview or grant private readings",async t=>{
+  const {wall,allow,start,result,call,build}=await creator(t);
+  await allow();
+  for(const bad of [{...garden,feeds:["calendar"]},{...garden,js:"no"},{supported:false}]){
+    build(async()=>bad);
+    await assert.rejects(result((await start("Make a checklist")).id),{status:400});
+  }
+  build(async()=>garden);
+  const a=await result((await start("Garden")).id);
+  const slow=Promise.withResolvers<unknown>();
+  build(()=>slow.promise);
+  const {id}=await start("Move it",a.token);
+  assert.deepEqual(await call("widgetResult",{id}),{pending:true});
+  await assert.rejects(start("Second",a.token),{status:409});
+  const b=hubRequest(wall,tablet,"changeWidget",{token:a.token,title:"New title",items:["Herbs"]}) as any;
+  slow.resolve(change);
+  await assert.rejects(result(id),/preview changed/);
+  const cancelled=await start("Cancel",b.token);
+  await call("cancelWidgetDraft",cancelled);
+  await assert.rejects(result(cancelled.id),{status:409});
+  assert.equal((hubRequest(wall,tablet,"changeWidget",{token:b.token,discard:true}) as any).kind,"discarded");
+});
+
+test("revoking the screen before generation or collection invalidates the request even if reapproved",async t=>{
+  for(const action of ["stopWidgetAI","stopAskAI","stopKitchen","disable"]){
+    const {wall,access,grant,enable,allow,ai,start,call,build,result}=await creator(t);
+    await allow();
+    const a=await result((await start("Make a garden routine")).id);
+    let signal:AbortSignal|undefined;
+    build((_text,_revise,s)=>{signal=s;return new Promise(()=>{});});
+    const {id}=await start("Add a task",a.token);
+    if(action==="stopKitchen"){access(action);access("allowKitchen");}
+    else if(action==="disable"){await enable(false);await enable();}
+    else await ai(action,{device:tablet.device});
+    assert.ok(signal?.aborted);
+    await grant();await allow();
+    await assert.rejects(call("widgetResult",{id}),{status:409});
+    assert.throws(()=>hubRequest(wall,tablet,"installWidget",{token:a.token,confirmed:true}));
+    assert.deepEqual(wall.library.data.installs,{});
+  }
+});
+
+test("revocation during a local sign-in check prevents generation",async t=>{
+  const {provider,allow,start,sent}=await creator(t);
+  await allow();
+  const gate=Promise.withResolvers<string>();
+  provider.ready=()=>gate.promise;
+  const pending=start("Make a gardening applet");
+  await allow(false);await allow();
+  gate.resolve("ready");
+  await assert.rejects(pending,{status:403});
+  assert.deepEqual(sent,[]);
+});
+
 const batch=(...items:string[])=>({...proposal("grocery"),items});
 const cheese="Add cream cheese and bananas to my shopping list.";
 function groupFixture(t:TestContext){

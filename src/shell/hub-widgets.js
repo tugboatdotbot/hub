@@ -1,7 +1,7 @@
 // Reuse the same daily progress as the catalog and full wall. The server
 // returns just the widgets shared with this particular screen.
 const $=id=>document.getElementById(id);
-export function mountWidgets({el,button,api,act,host,create}) {
+export function mountWidgets({el,button,api,act,host,create,linked}) {
   const panel=$("widgets"),open=$("open-widgets");
   let last;
   return (cards=[],canCreate=false)=>{
@@ -16,6 +16,7 @@ export function mountWidgets({el,button,api,act,host,create}) {
     if(canCreate){
       const start=el("section","","widget-start");
       const choices=el("div","","bar");
+      if(linked)choices.append(button("Create with AI",()=>create("ai"),"primary"));
       choices.append(button("New checklist",()=>create("checklist")),
         button("New counter",()=>create("counter")));
       if(host){
@@ -26,8 +27,8 @@ export function mountWidgets({el,button,api,act,host,create}) {
         choices.append(idea);
       }
       start.append(button("Resume widget preview",()=>create(),"primary resume-widget"),choices);
-      start.append(el("p","Choose a template and edit the example before installing."+
-        (host?"":" To describe your own applet, use Create with AI on the home PC.")));
+      start.append(el("p",linked?"Describe your applet with ChatGPT, or edit a checklist or counter without AI.":
+        "Choose a template and edit the example before installing."));
       start.append(el("small","Checkmarks and counts reset each day."));
       panel.append(start);
     }
@@ -72,8 +73,9 @@ export function mountWidgets({el,button,api,act,host,create}) {
   };
 }
 
-export function previewIdea({box,el,button,result,edit,send}){
+export function previewIdea({box,el,button,result,edit,send,setup}){
   box.append(el("p",result.text));
+  if(setup)box.append(el("p",setup));
   box.append(el("p","Send just these words to More → Applet ideas on your home PC? They expire in an hour or when Hub restarts. Creating a draft is a separate step in Create with AI on the PC."));
   const controls=el("div","","bar");
   controls.append(button("Edit words",edit),button("Send idea to PC",send,"primary"));
