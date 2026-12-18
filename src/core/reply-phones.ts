@@ -13,8 +13,30 @@ export function pronunciation(tokens:string, dictionary:string) {
     if(!Number.isSafeInteger(n)||!n)throw Error("Unknown voice token.");
     return n;
   }
-  function wordPhones(word:string){
-    const entry=lexicon.get(word);
+  // Some ordinary plurals are missing even when the noun is in the pack.
+  // Use the final sound, not the last letter, to say the ending. Always
+  // prefer an exact entry (e.g. irregular forms) over a derived one.
+  function regularEnding(word:string){
+    if(word.length<4||!word.endsWith("s"))return;
+    const base=word.endsWith("'s")?word.slice(0,-2):word.slice(0,-1);
+    const stem=lexicon.get(base)
+      ??(word.endsWith("ies")?lexicon.get(word.slice(0,-3)+"y"):undefined)
+      ??(/(?:s|x|z|ch|sh|o)es$/.test(word)?lexicon.get(word.slice(0,-2)):undefined);
+    if(!stem)return;
+    if(/(?:^| )[szʃʒʧʤ]$/.test(stem))return stem+" ᵻ z";
+    return stem+(/(?:^| )[ptkfθ]$/.test(stem)?" s":" z");
+  }
+  function wordPhones(word:string,next?:string){
+    // Use the unstressed forms in running speech. Leave initials and
+    // times such as "a m" alone. Vowel sounds keep the full "the".
+    if(next&&next.length>1&&ids.has("ə")){
+      if(word==="a")return [id("ə")];
+      if(word==="the"||word==="to"){
+        const after=lexicon.get(next)??regularEnding(next);
+        if(after&&/^[pbtdkfvszhwljmnɡɹʧʤʃʒθð](?: |$)/.test(after))return [id(word==="the"?"ð":"t"),id("ə")];
+      }
+    }
+    const entry=lexicon.get(word)??regularEnding(word);
     if(entry)return entry.split(" ").filter(Boolean).map(id);
     // Spell unfamiliar items instead of omitting them from a confirmation.
     return [...word.replaceAll("'","")].flatMap(letter=>{
@@ -29,12 +51,12 @@ export function pronunciation(tokens:string, dictionary:string) {
     const words=text.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase()
       .replace(/&/g," and ").replace(/\+/g," plus ").replace(/[’‘]/g,"'")
       .match(/[\p{L}\p{N}]+(?:'[\p{L}]+)*|[.!?,;:]/gu)??[];
-    for(const word of words){
+    for(const [index,word] of words.entries()){
       if(/^[.!?,;:]$/.test(word)){
         if(chunk.length&&spoken){chunk.push(id(word));spoken=false;}
         continue;
       }
-      const phones=wordPhones(word);
+      const phones=wordPhones(word,words[index+1]);
       if(phones.length>480)throw Error("Word too long for voice.");
       if(chunk.length+1+phones.length>480){chunks.push(chunk);chunk=[];}
       if(chunk.length)chunk.push(id(" "));

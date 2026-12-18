@@ -24,6 +24,24 @@ test("reply phones preserve spaces, punctuation and accented words and spell unk
   assert.throws(()=>encode("..."));
   assert.throws(()=>pronunciation("  16\n","hi ?")("hi"));
 });
+test("a missing plural uses its noun and sounded ending instead of spelling out the letters",()=>{
+  const encode=pronunciation("  16\nl 1\ns 2\nz 3\nt 4\ni 5\nʧ 6\nᵻ 7\nd 8\nʤ 9\n",
+    "detail d l\ncarrot t\npeach ʧ\nberry i\norange ʤ\nlist l\nlists t s\n");
+  assert.deepEqual(encode("details carrots peaches berries oranges"),[[8,1,3,16,4,2,16,6,7,3,16,5,3,16,9,7,3]]);
+  assert.deepEqual(encode("Berry’s lists"),[[5,3,16,4,2]]);
+  assert.throws(()=>encode("unknowns"));
+});
+test("both voice profiles use the shipped pronunciation for details",()=>{
+  const custom=readFileSync(new URL("../src/core/reply-words.txt",import.meta.url),"utf8");
+  const encode=pronunciation("d 1\nˈ 2\ni 3\nt 4\nˌ 5\nA 6\nl 7\nz 8",custom);
+  assert.deepEqual(encode("details"),[[1,2,3,4,5,6,7,8]]);
+});
+test("articles in sentences are unstressed without changing letters, times or vowel sounds",()=>{
+  const encode=pronunciation("  16\nə 1\nA 2\nð 3\ni 4\nt 5\nu 6\nm 7\n. 8\n",
+    "a A\nthe ð i\nto t u\nm m\ntimer t\nitem i\n");
+  assert.deepEqual(encode("a timer to the timer"),[[1,16,5,16,5,1,16,3,1,16,5]]);
+  assert.deepEqual(encode("the item. A M"),[[3,4,16,4,8,16,2,16,7]]);
+});
 test("long utterances keep each word within a Kokoro style vector and bound total work",()=>{
   const encode=pronunciation("  16\n. 4\nx 31","a x x x x x x x x x x");
   const chunks=encode("a ".repeat(100)+".");
