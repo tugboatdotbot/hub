@@ -36,6 +36,13 @@ test("ordinary weather questions are single requests for this home",()=>{
     ["now","temperature","How cold is it outside?"],
     ["today","weather","Could you please show me the forecast for today?"],
     ["tomorrow","weather","Tell me what the weather is going to be tomorrow."],
+    ["tomorrow","weather","Tell me what the weather is like tomorrow."],
+    ["tomorrow","weather","Can you tell me what the weather looks like tomorrow?"],
+    ["tomorrow","weather","What kind of weather are we going to have tomorrow?"],
+    ["tomorrow","weather","Check tomorrow’s weather for me"],
+    ["tomorrow","weather","What’s it like out tomorrow?"],
+    ["tomorrow","weather","Tell me about the weather tomorrow"],
+    ["tomorrow","weather","What should I expect for weather tomorrow?"],
     ["tomorrow","weather","What's the weather going to be like tomorrow?"],
     ["tomorrow","weather","What's tomorrow’s weather?"],
     ["tomorrow","weather","What will the weather be like tomorrow?"],
@@ -82,7 +89,8 @@ test("weather phrasing survives natural word order on typed, spoken and conversa
     }
   }
   for(const text of ["What’s the weather tomorrow morning look like?","How does the forecast for tomorrow morning look?",
-    "Tomorrow morning, what's the weather going to be like?", "How is the weather looking tomorrow morning?"])
+    "Tomorrow morning, what's the weather going to be like?", "How is the weather looking tomorrow morning?",
+    "What will the weather be tomorrow in the morning?"])
     assert.deepEqual(understand(text,"2026-12-15"),{kind:"weather",topic:"weather",when:"tomorrow",period:"morning"},text);
   for(const text of ["How does the weather look in Paris tomorrow?", "Weather tomorrow and Friday", "Weather today, tomorrow",
     "How will the weather look tomorrow if I leave at 3?", "Will it rain tomorrow and set a timer", "What's the weather not going to be tomorrow?",

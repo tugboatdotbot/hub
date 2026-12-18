@@ -107,7 +107,9 @@ The same panel shows up to 20 recent voice results in this tab. It estimates tim
 
 For a kitchen check on Android, use **Menu → Check voice → Practice with microphone**. Try saying “Set a timer for fifteen minutes” and “Set a timer for fifty minutes” with the fan off and on. Practice runs no commands. If numbers are unreliable, use a linked home PC or type them. A standalone tablet asks you to review both of these durations. If the reply itself is slow, try the tablet voice.
 
-Tap **Speak** and ask a question. If a transcript opens, check the words and choose **Go** to send. Closing an untouched transcript discards it. A typed or edited draft stays in Ask.
+Tap **Speak** and ask “How does the weather look tomorrow?” Hub checks the forecast for your home. “Let me know when five minutes are up” starts a timer. “We’re out of oat milk. Put it on the list” adds one item. On linked screens, starting timers and adding groceries require kitchen access or the corresponding household permissions.
+
+If Hub needs a correction, **Edit** selects the transcript. Change the words and choose **Go**, or use **Speak** to replace an untouched transcript. If Hub understood a request that needs confirmation, review it before choosing **Go**. Closing an untouched transcript discards it. A typed or edited draft stays in Ask.
 
 For natural English replies, choose **Heart** or **Michael** under **More → Voice**, enable **Read voice replies aloud**, then select **Hear voice**. A linked Android screen needs kitchen controls to play the PC voices. Replies are generated on the home PC.
 

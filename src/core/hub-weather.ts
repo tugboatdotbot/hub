@@ -22,7 +22,10 @@ export function weatherQuestion(request:string):Question|undefined{
   let s=request.toLowerCase().trim().replace(/’/g,"'").replace(/[.?!]+$/,"")
     .replace(/[, ]+/g," ")
     .replace(/^(?:can|could|would) you (?:please )?/,"")
-    .replace(/^(?:tell me |let me know |do you know |(?:what|how) about )/,"")
+    .replace(/ for me$/,"")
+    .replace(/^(?:tell me (?:about )?|let me know |do you know |(?:what|how) about )/,"")
+    .replace(/\bit like out\b/,"it like outside")
+    .replace(/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday) in the (morning|afternoon|evening)\b/,"$1 $2")
     .replace(/^(?:if|whether) (?:it's|it is) /,"is it ")
     .replace(/^(?:if|whether) it will /,"will it ")
     .replace(/\bweather's (?:going to|gonna) be\b/,"weather is going to be");
@@ -38,6 +41,8 @@ export function weatherQuestion(request:string):Question|undefined{
     s=s.replace(part[0]," ").trim().replace(/ +/g," ");
   }else s=s.replace(/ (?:right )?now$/,"");
   const answer=(topic:Question["topic"]):Question=>({kind:"weather",when,topic,...period?{period}:{}});
+  if(/^(?:what (?:kind of )?weather (?:will we (?:get|have)|are we (?:having|expecting|going to (?:get|have)))|what (?:should|can) (?:i|we) expect (?:for|from) (?:the )?weather)$/.test(s))
+    return answer("weather");
   if(/^(?:when|what time|at what time) (?:will it rain|is it (?:going to|supposed to|gonna) rain|is rain (?:expected|most likely))$/.test(s))
     return {...answer("rain"),timing:true};
   if(/^(?:will it rain|is it (?:going to rain|gonna rain|supposed to rain|raining)|(?:are we (?:getting|expecting|going to get|gonna get)|will we (?:get|have|see)) (?:any )?rain|(?:is there |what(?:'s| is) |what are )?(?:(?:a|the|any) )?chances? (?:of rain|(?:that )?it (?:will rain|rains))|(?:do|will) (?:i|we) need (?:an? |my )?umbrella|should i (?:take|bring) an umbrella|(?:any )?rain)$/.test(s))return answer("rain");
@@ -55,7 +60,7 @@ export function weatherQuestion(request:string):Question|undefined{
   s=s.replace(/^(?:show(?: me)?|check(?: on)?|give me|what(?:'s| is| does| will)?|how(?:'s| is| does| will)?) /,"")
     .replace(/^(?:(?:the |our )?local |the |our )/,"")
     .replace(/ outside$/,"")
-    .replace(/ (?:like|(?:(?:is )?(?:going to|gonna|supposed to)|will|is) (?:be(?: like)?|look(?: like)?|looking)|be(?: like)?|look(?: like)?|looking(?: like)?)$/,"");
+    .replace(/ (?:is like|like|(?:(?:(?:is )?(?:going to|gonna|supposed to)|will|is) )?(?:be(?: like)?|looks?(?: like)?|looking(?: like)?))$/,"");
   if(/^(?:weather|forecast|weather forecast)$/.test(s))return answer("weather");
   if(when==="now"&&/^(?:high|low)$/.test(s))when="today";
   if(/^(?:temperature|temp|high|low)$/.test(s)||/^(?:hot|cold|warm) (?:is|will) it(?: be)?$/.test(s))return answer("temperature");

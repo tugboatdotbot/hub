@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.41 · Everyday questions
+
+- Ask “How does the weather look tomorrow?” or put the day in the middle of the question.
+- If Hub cannot interpret a request, **Edit** lets you correct it in place. **Go** remains available for a request Hub can confirm.
+- Say “Let me know when five minutes are up” for a countdown or “We’re out of oat milk. Put it on the list” to restock one item.
+
 ## v0.2.0-preview.40 · Installation and voice checks
 
 - Choose Fast English on a home PC to try a smaller local speech model. Switch back to Standard at any time. Linked tablets use the PC’s choice.
