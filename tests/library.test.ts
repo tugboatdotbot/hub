@@ -63,6 +63,9 @@ test("offline drafts recognize everyday wording and distinguish a miss from a bl
 test("an ordinary list keeps the supplied entries instead of a stock routine", async () => {
   for (const [prompt, expected] of [
     ["Make a shopping list for milk and eggs", ["milk", "eggs"]],
+    ["Make a shopping list for eggs", ["eggs"]],
+    ["Put milk and eggs on a shopping list", ["milk", "eggs"]],
+    ["Add apples to the grocery list", ["apples"]],
     ["Make me a list of milk, eggs, and bread", ["milk", "eggs", "bread"]],
     ["Create a grocery list with milk", ["milk"]],
     ["Make a checklist for travel with my passport and tickets", ["my passport", "tickets"]],
@@ -80,6 +83,13 @@ test("an ordinary list keeps the supplied entries instead of a stock routine", a
   assert.equal((await draft("How many times did we practice?")).recipe.tool, "count");
   const early = await draft("Set a reminder for 8 am to stretch");
   assert.deepEqual(early.config, { title: "Stretch", time: "08:00", items: ["Stretch"] });
+});
+test("a quick checklist never buries days, times or requested readings inside task labels", async () => {
+  for (const prompt of [
+    "Make a swim checklist with goggles and a towel for Tuesdays and Thursdays at 4:15 pm and show the weather and sunset",
+    "Make a list with milk and eggs at 5 pm",
+    "Make a checklist with goggles and show sunset",
+  ]) await assert.rejects(draft(prompt), /offline template/i, prompt);
 });
 test("unavailable arrival data and one-off reminders never become unrelated recurring drafts", async () => {
   for (const prompt of ["Show train times", "Show live train arrivals tomorrow morning",
@@ -113,6 +123,51 @@ test("weekly requests stay private, respect the brain clock and ignore days in t
   assert.deepEqual((await draft("Check plants Tuesday through Friday")).config.days, [2, 3, 4, 5]);
   assert.deepEqual((await draft("Remind me to check plants Tuesday and Friday")).config.days, [2, 5]);
   assert.deepEqual((await draft("Check plants Friday to Monday")).config.days, [0, 1, 5, 6]);
+});
+test("template selection has no language or model dependency and cannot include user text", async t => {
+  const home = house(t, { model: { chatgpt: true } });
+  for (const [id, tool] of Object.entries({ checklist:"check", reminder:"check", counter:"count", morning:"brief", windows:"windows", plants:"check" })) {
+    const result = await home.request("starter", { id });
+    assert.equal(result.item.recipe.tool, tool);
+    assert.match(result.why, /Local template/);
+  }
+  const first = await home.request("starter", { id: "checklist" });
+  first.item.config.items.push("extra");
+  assert.deepEqual((await home.request("starter", { id:"checklist" })).item.config.items, ["keys","wallet"]);
+  assert.equal((await home.request("starter", { id:"reminder" })).item.config.time, "16:00");
+  await assert.rejects(home.request("starter", { id:"checklist", prompt:"milk" }), /Unexpected fields/);
+  await assert.rejects(home.request("starter", { id:"toString" }), /Choose a template/);
+  assert.deepEqual(home.live(Date.now()).cards, []);
+  const offline = house(t);
+  for (const via of ["ai", "chatgpt"])
+    await assert.rejects(offline.request("draft", { prompt:"Make a shopping list for eggs", via }, true), /off|unavailable/);
+});
+test("opening Create with AI checks readiness without storing consent or overriding Turn off", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "hub-ready-"));
+  const db = openDatabase(join(dir, "home.sqlite3"));
+  t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+  let checks = 0;
+  let status: ChatGptStatus = "ready";
+  const make = () => new Library(db, registry, () => assert.fail("no household changes"), {
+    chatGptStatus: async () => { checks++; return status; },
+  });
+  const home = make();
+  const open = () => home.request("chatGptSetup", {open:true}, true);
+  await home.request("list", {}, true);
+  assert.equal(checks, 0);
+  await assert.rejects(home.request("chatGptSetup",{open:true},false), /saved/);
+  await assert.rejects(home.request("chatGptSetup",{open:true, enabled:true},true));
+  assert.equal((await open()).enabled,true);
+  assert.equal(checks,1);
+  status = "signed-out";
+  assert.equal((await open()).enabled,false);
+  status = "ready";
+  assert.equal((await open()).enabled,true);
+  await home.request("chatGptSetup",{enabled:false},true);
+  assert.equal((await open()).status,"off");
+  assert.equal(checks,3);
+  assert.equal((await make().request("chatGptSetup",{open:true},true)).enabled,true);
+  assert.equal((await home.request("chatGptSetup",{enabled:true},true)).enabled,true);
 });
 test("only the saved host can enable ChatGPT, and its choice stays out of the home", async t => {
   const dir = mkdtempSync(join(tmpdir(), "hub-setup-"));

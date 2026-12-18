@@ -33,6 +33,7 @@ import {
   modelLabel,
   remote,
   reviseEntry,
+  starterEntry,
   type Model,
   type Remote,
 } from "./studio.ts";
@@ -113,6 +114,7 @@ export class Library {
   private inFlight = new Set<string>();
   private lastModel = 0;
   private chatGptEnabled = false;
+  private chatGptPaused = false;
   private setupVersion = 0;
   private timer?: ReturnType<typeof setInterval>;
   constructor(db: DB, reg: Registry, changed: () => void, cfg: Settings = settings()) {
@@ -175,8 +177,13 @@ export class Library {
   }
   private async setup(p: any, localHost: boolean) {
     if (!this.canSetUp(localHost)) throw new Refusal(403, "Open a saved, online home on this PC to set up ChatGPT.");
-    fields(p, ["enabled"]);
+    fields(p, ["enabled", "open"]);
     ensure(p.enabled === undefined || typeof p.enabled === "boolean", "Choose whether to use ChatGPT.");
+    ensure(p.open === undefined || (p.open === true && p.enabled === undefined), "Choose one setup action.");
+    // Opening the editor may check the local sign-in but must respect a
+    // deliberate Turn off in this home, even in a different browser tab.
+    if (p.open && this.chatGptPaused)
+      return { status: "off", enabled: false, provider: modelLabel(undefined) };
     // A delayed check must never undo a later Turn off. No account details or
     // consent are stored in the home, its backups or the catalog queue.
     const version = ++this.setupVersion;
@@ -189,7 +196,8 @@ export class Library {
       }
       if (version !== this.setupVersion) throw new Refusal(409, "ChatGPT setup changed. Reopen the catalog.");
     }
-    this.chatGptEnabled = status === "ready" && (p.enabled ?? this.chatGptEnabled);
+    if (p.enabled !== undefined) this.chatGptPaused = !p.enabled;
+    this.chatGptEnabled = status === "ready" && (p.enabled ?? (p.open || this.chatGptEnabled));
     return { status, enabled: this.chatGptEnabled, provider: modelLabel(this.model(localHost)) };
   }
   private list(localHost: boolean) {
@@ -410,12 +418,17 @@ export class Library {
     }
     if (action === "brief") return chatBrief(p.revise === true);
     const offer = (entry: Entry, why: string) => this.offer(entry, why, localHost);
+    if (action === "starter") {
+      fields(p, ["id"]);
+      return offer(starterEntry(p.id), "Local template. Edit the example before installing. No AI request was sent.");
+    }
     if (action === "balcony")
       return offer(modelEntry(balcony), "Created with ChatGPT through Codex. This saved example costs no additional requests to preview.");
     if (action === "garden")
       return offer(modelEntry(garden), "An example created in an AI chat. Check the steps and pick a time for your home.");
     if (action === "draft") {
       const model = p.offline === true ? undefined : this.model(localHost);
+      if (p.via === "ai" && !model) throw new Refusal(409, "AI is unavailable. Check the connection and try again.", "ai-unavailable");
       if (model && "chatgpt" in model) {
         ensure(localHost && p.via === "chatgpt", "Use the ChatGPT button on the host PC, or choose offline templates.");
       } else if (p.via === "chatgpt") {

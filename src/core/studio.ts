@@ -295,21 +295,30 @@ function checklistParts(input: string) {
     return { head: title.trim(), items };
   }
   if (!named) return unchanged;
+  const groceries = /^(?:please\s+)?(?:put|add)\s+(.+?)\s+(?:on|to|onto)\s+(?:(?:the|my|a|our)\s+)?((?:shopping|grocery) list)[.!?]*$/i.exec(input);
   // Prefer "with" in "a checklist for travel with tickets and a passport".
   const parts = /^(.{1,150}?)\s+(?:with(?: the following(?: items| steps)?)?|including|that includes|containing)[, ]+(.+)$/i.exec(input)
     ?? /^(.{0,150}?\b(?:check ?)?list)\s+of\s+(.+)$/i.exec(input);
-  const list = parts ?? /^(.{0,150}?\b(?:check ?)?list)\s+for\s+(.+)$/i.exec(input);
+  const list = groceries ? [input, groceries[2], groceries[1]] :
+    parts ?? /^(.{0,150}?\b(?:check ?)?list)\s+for\s+(.+)$/i.exec(input);
   if (!list) return unchanged;
   const items = list[2].replace(/[.!?]+$/, "").split(/[,;]|\s+and\s+/i)
     .map(s => s.trim().replace(/^and\s+/i, "")).filter(Boolean);
   // "For school" names a list. "For milk and eggs" gives its contents.
-  if (items.length < (parts ? 1 : 2)) return unchanged;
+  if (items.length < (parts || groceries || /\b(?:shopping|grocery) list$/i.test(list[1]) ? 1 : 2)) return unchanged;
   return { head: list[1].replace(/,$/, ""), items };
 }
 
 const noTemplate = "Offline templates couldn’t match this idea. Try “Remind me to stretch at 4 pm”.";
 function offline(input: string): Entry | undefined {
   const { head, items: manualList } = checklistParts(input);
+  // A literal list can contain "Thursday folder" or "check calendar". A
+  // schedule or a request for a reading is not a task. Decline mixed
+  // requests the quick local parser cannot represent without dropping data.
+  if (manualList.length && (
+    manualList.some(item => /\b(?:at \d{1,2}(?::\d\d)?|(?:every|on|for) (?:weekdays?|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?))\b/i.test(item)) ||
+    /\b(?:show|include|display|add)\s+(?:the\s+)?(?:weather|forecast|sunset|sunrise|daylight|calendar|aurora)\b/i.test(input)
+  )) return;
   const time = timeIn(head),
     days = repeatOn(head);
   const reminder = /\b(?:remind me|reminder)\b/i.test(head);
@@ -327,7 +336,7 @@ function offline(input: string): Entry | undefined {
   if (!match && !tally && !explicit && !manualList.length && !reminder) return;
   const topic = /\b(?:trash|bin|recycling|garbage)\b/i.test(head)
     ? "pickup"
-    : /\b(?:groceries|shopping)\b/i.test(head)
+    : /\b(?:groceries|grocery|shopping)\b/i.test(head)
       ? "supplies"
       : tally
         ? "counter"
@@ -364,6 +373,27 @@ function offline(input: string): Entry | undefined {
   }
   return checkEntry({ recipe: r, config: c });
 }
+// Catalog buttons select fixed, editable entries. No typed, dictated or
+// translated description goes through the quick-command parser here.
+export function starterEntry(id: unknown): Entry {
+  switch (id) {
+    case "checklist":
+      return checkEntry({ recipe: recipe("routine", "check"), config: { title: "Checklist", items: ["keys", "wallet"] } });
+    case "reminder":
+      return checkEntry({ recipe: recipe("routine", "check", [], "automation", "daily"),
+        config: { title: "Stretch", time: "16:00", items: ["Stretch"] } });
+    case "counter":
+      return checkEntry({ recipe: recipe("counter", "count"), config: { title: "Cups of tea" } });
+    case "plants":
+    case "morning":
+    case "windows": {
+      const r = picks.find(p => p.topic === id)!;
+      return checkEntry({ recipe: structuredClone(r), config: defaults(r) });
+    }
+    default: throw Error("Choose a template from the list.");
+  }
+}
+
 export function offlinePreview(text:string){
   checkIdea(text);
   const plan = offline(text);

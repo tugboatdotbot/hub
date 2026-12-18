@@ -199,12 +199,13 @@ await runCheck({id:"hub",shots:"previews/v0.2/hub",brain:{lan:true,weather:"rain
   await page.locator("#words").fill("Make me a gardening applet for herbs");
   await click(page,"Go");
   await page.waitForURL("**/catalog#create");
-  t.check("only a draft prompt reaches the editor",await page.getByLabel("Describe your idea").inputValue()==="Make me a gardening applet for herbs");
+  t.check("only a draft prompt reaches the editor",await page.getByLabel("Your idea",{exact:true}).inputValue()==="Make me a gardening applet for herbs");
   await click(page,"Speak");
   await page.evaluate(()=>window.heard.onresult({results:[[{transcript:"and mint"}]]}));
-  t.check("catalog dictation remains editable",(await page.getByLabel("Describe your idea").inputValue()).endsWith("and mint"));
+  t.check("catalog dictation remains editable",(await page.getByLabel("Your idea",{exact:true}).inputValue()).endsWith("and mint"));
   await page.reload();
-  t.check("prompt is used once",!(await page.getByLabel("Describe your idea").inputValue()));
+  await page.getByRole("heading",{name:"Start from a template"}).waitFor();
+  t.check("prompt is used once",!(await page.getByLabel("Your idea",{exact:true}).count()));
   await page.goto(t.brain.url+"hub");
   await click(page,"More");
   await click(page,"Access");

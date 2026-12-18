@@ -129,10 +129,14 @@ select { appearance: none; padding-right: 2.7rem; max-width: 15rem; text-overflo
 .provider, .check { color: var(--ink-label); font-size: var(--text-s); font-weight: var(--weight-strong); }
 .check { display: flex; align-items: baseline; }
 .check .icon { align-self: center; }
-.compose .field:has(.provider) { grid-template-columns: 1fr auto; align-items: center; }
-.compose .field textarea { grid-column: 1 / -1; }
-.compose .field .provider { grid-area: 1 / 2; }
 .compose .provider .icon { width: 1em; }
+.ai-panel .provider { display:flex; align-items:center; gap: var(--space-2); margin-block:var(--space-3); }
+.ai-panel .provider .icon { margin:0; }
+.ai-content > * + *, .idea-form > * + *, .idea-form .callout p { margin-top: var(--space-3); }
+.ai-content .pause-ai { margin-inline-start: calc(-1 * var(--space-2)); }
+:is(.idea-form, .revision) .callout .actions { flex-wrap:wrap; justify-content:flex-start; }
+:is(.idea-form, .revision) .callout button { white-space:normal; }
+.revision .callout > * + * { margin-top: var(--space-3); }
 .creator { max-width: 69rem; margin-inline: auto; }
 .resume { margin-top: var(--space-3); max-width: 100%; text-align: left; }
 .other-tools { border-top: var(--border) solid var(--rule); margin-top: var(--space-5); padding-top: var(--space-3); }
@@ -145,17 +149,7 @@ input::file-selector-button { background: var(--soft); border: none; font: inher
 .prompt-note { font-size: var(--text-s); }
 .compose .actions { margin-top: var(--space-4); }
 .compose .primary { margin-left: auto; }
-.chatgpt-setup { border-top: var(--border) solid var(--rule); padding-top: var(--space-4); }
-.chatgpt-setup p { margin-top: var(--space-2); }
-.chatgpt-setup .actions { margin-top: var(--space-3); }
-@media (min-width: 64rem) {
-  .chatgpt-setup:has(.secondary) { display: grid; grid-template-columns: 1fr auto; column-gap: var(--space-4); }
-  .chatgpt-setup:has(.secondary) .actions { grid-area: 1 / 2; margin: 0; }
-  .chatgpt-setup > p { grid-column: 1 / -1; }
-}
-#chatgpt-status { scroll-margin-block: var(--space-5); }
-.examples .callout { margin-bottom: var(--space-4); scroll-margin-block: var(--space-4); }
-.examples .callout p { margin-block: var(--space-2); }
+.examples > .prompt-note { margin-bottom: var(--space-3); }
 .examples h2 { margin-bottom: var(--space-3); }
 .example { display: flex; width: 100%; gap: var(--space-3); justify-content: flex-start; text-align: left; border-color: transparent; border-bottom-color: var(--rule); border-radius: 0; background: transparent; padding-inline: var(--space-1); }
 .example .tile { width: 2.6rem; }
