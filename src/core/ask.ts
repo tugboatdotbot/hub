@@ -8,7 +8,7 @@ import { now } from "./clock.ts";
 import { dayOf } from "../shared/days.js";
 import { understand, hubRequest } from "./hub.ts";
 import { chatGptStatus, chatGptStructured } from "./codex-draft.ts";
-import { eligibleWords, intentInstructions, intentSchema, validateIntent } from "./ask-intent.ts";
+import { eligibleWords, localOnlyReason, intentInstructions, intentSchema, validateIntent } from "./ask-intent.ts";
 
 type Provider={ready:()=>Promise<string>;propose:(text:string)=>Promise<unknown>};
 const chatGpt:Provider={
@@ -95,7 +95,10 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
   const key=access(wall,from,s);
   if(action!=="interpretAsk"||!key||p.key!==key)throw denied();
   const text=p.text;
-  if(!eligibleWords(text))return retry();
+  if(!eligibleWords(text)){
+    const reason=localOnlyReason(text);
+    return reason?review(reason):retry();
+  }
   // Even a stale screen cannot send a known request to a provider.
   try{understand(text,dayOf(now()),now());return retry();}
   catch(e){if(!(e instanceof Refusal)||e.code!=="unrecognized")return retry();}

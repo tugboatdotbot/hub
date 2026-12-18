@@ -106,6 +106,32 @@ test("known, negated, compound, sensitive and unsupported requests never reach t
   assert.deepEqual(sent,[rain]);
 });
 
+test("personal work, partial-day agendas and subjectless fragments stay on the PC",async t=>{
+  const {wall,enable,interpret}=home(t);
+  const sent:string[]=[];
+  offerInterpretation(wall,{ready:async()=>"ready",propose:async text=>{sent.push(text);return rainIdea;}});
+  await enable();
+  for(const text of ["Remind me to pack the green towel at four.","Draft a reply to Lee about swim practice.",
+    "Drafter replied to Lee about swim practice.","Check the replies to my invitation.",
+    "Move my reminder from Tuesday to Thursday.","Please check my inbox","Can you send me the lease by Friday?",
+    "Do not send that email.","Remind me in fifteen minutes to call Sam.","What do we have on Friday afternoon?",
+    "What about this afternoon?","And tomorrow?","Show my passwords","Check my bank statement",
+    "List my API keys","Tell Lee that we are running late","Please text Alex about dinner","What is my account balance?",
+    "Can you tell me what is on my calendar Saturday evening?"]){
+    assert.equal(eligibleWords(text),false,text);
+    const result=await interpret(text);
+    assert.equal(result.kind,"review",text);
+    assert.equal(result.proposal,undefined);
+    if(text.includes("Saturday"))assert.match(result.message,/calendar for Saturday/);
+    if(text.startsWith("Draft"))assert.match(result.message,/personal assistant/);
+  }
+  assert.deepEqual(sent,[]);
+  for(const text of [rain,shopping,agenda,"Will I need an umbrella this afternoon?",
+    "Tell me how warm it might get","Tell us whether we should bring umbrellas"])assert.equal(eligibleWords(text),true,text);
+  assert.equal((await interpret(rain)).kind,"weather");
+  assert.deepEqual(sent,[rain]);
+});
+
 test("AI grocery and timer proposals have no effects, confirmed local commands have one receipt",async t=>{
   for(const [text,idea,expected] of [[shopping,proposal("grocery","","oat milk"),"list"],
     ["Give the pasta five minutes",proposal("timer","","five minutes"),"timer"]] as const){

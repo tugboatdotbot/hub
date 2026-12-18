@@ -135,7 +135,7 @@ Try “Set a timer for two minutes,” then “How much time is left on it?” S
 
 On an online, saved PC home, sign in to Codex with your ChatGPT plan. Open **More → Voice → Understanding requests with ChatGPT → Use ChatGPT for Ask**. This checks sign-in. It starts off each time Hub starts. On the PC, use **More → Access → Allow ChatGPT for Ask** for each trusted kitchen screen. Allow kitchen controls first.
 
-Try “Should I pack a raincoat tomorrow?” Hub tries local commands first. When it needs help, it sends the current words to ChatGPT. Hub gets the forecast locally. A proposed change or a request to open a private view needs a tap. Choose the suggested command, edit your request or close it. **Cancel** stops waiting and discards the answer. A request already sent can still count toward plan limits.
+Try “Should I pack a raincoat tomorrow?” Hub tries local commands first. When it needs help, it sends the current words to ChatGPT. Hub gets the forecast locally. A proposed change or a request to open a private view needs a tap. Use a personal assistant for private reminders and messages. Hub filters common examples locally, but cannot identify every private request. Choose the suggested command, edit your request or close it. **Cancel** stops waiting and discards the answer. A request already sent can still count toward plan limits.
 
 **Turn off ChatGPT for Ask** on the PC ends access for every screen. **Stop ChatGPT for Ask** in Access ends it for one screen. A standalone tablet, sample or offline home uses local commands.
 
