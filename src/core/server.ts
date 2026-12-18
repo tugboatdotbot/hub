@@ -15,6 +15,8 @@ import type { RecognitionStatus } from "./voice-files.ts";
 import { prepareReply, replyEnabled, replyInstalled, needsReplyUpgrade, speakReply } from "./replies.ts";
 import { paintingFiles } from "./hub-art.ts";
 import { hubRequest } from "./hub.ts";
+import { feedbackAction, feedbackEpoch, feedbackState, forgetFeedbackScreen } from "./feedback.ts";
+import { turnFeedback } from "./turn-feedback.ts";
 import { askAction, askState, updateScreens } from "./ask.ts";
 import { WALL } from "./lock.ts";
 import { now } from "./clock.ts";
@@ -437,15 +439,30 @@ export async function transcribe(req: IncomingMessage, res: ServerResponse, list
 export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,who:()=>Asker,secret?:string,recognition?:Paths["recognition"]){
   try {
     if(req.headers["content-type"]?.split(";")[0]!=="application/json")throw new Refusal(415,"Send JSON.");
+    const epoch=feedbackEpoch(wall);
     const chunks:Buffer[]=[];
-    let size=0;
-    for await(const part of req){
-      if((size+=part.length)>8192)return send(res,413,{error:"Please shorten that request."});
+    let size=0,limit=8192;
+    for await(const part of req.iterator({destroyOnReturn:false})){
+      size+=part.length;
       chunks.push(part);
+      // Only an explicitly submitted screenshot can use the larger budget.
+      // Check the leading action once, then the parsed key too (duplicate
+      // JSON keys must not enlarge an unrelated command or a home sync).
+      if(size>limit&&limit===8192&&!secret&&epoch&&
+         /^\s*\{\s*"action"\s*:\s*"feedbackReport"\s*,/.test(Buffer.concat(chunks,96).toString("utf8")))
+        limit=352*1024;
+      if(size>limit)break;
+    }
+    if(size>limit){
+      // Release the iterator before discarding the rest of an upload.
+      // Otherwise a rejected image can stall the next request on the socket.
+      req.resume();
+      return send(res,413,{error:"Please shorten that request."});
     }
     let body;
     try {body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}
     catch {throw new Refusal(400,"Check the request.");}
+    if(size>8192&&body?.action!=="feedbackReport")return send(res,413,{error:"Please shorten that request."});
     if(secret) return send(res,200,wall.household.exchange(secret,body,wall.settings.people));
     if(typeof body?.action!=="string" || !body.params || typeof body.params!=="object" || Array.isArray(body.params))
       throw new Refusal(400,"Check the request.");
@@ -478,19 +495,37 @@ export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,w
       return;
     }
     const from=who(),{action,params}=body;
+    if(action.startsWith("feedback")){
+      if(action==="feedbackReport"&&epoch!==feedbackEpoch(wall))throw new Refusal(409,"Feedback changed. Check before saving.");
+      return send(res,200,{ok:true,result:feedbackAction(wall,from,action,params)});
+    }
+    const observe=(result:unknown,error?:unknown)=>epoch&&epoch===feedbackEpoch(wall)?
+      turnFeedback(wall,from,action,params,result,error):undefined;
     if(["setAskAI","allowAskAI","stopAskAI","allowWidgetAI","stopWidgetAI","widgetAIStatus","draftWidget","widgetResult","cancelWidgetDraft","interpretAsk","cancelAsk","commitAsk"].includes(action)){
       const cancel=new AbortController();
       res.once("close",()=>cancel.abort());
       const result=await askAction(wall,who,action,params,()=>res.destroyed,cancel.signal);
-      if(!res.destroyed)send(res,200,{ok:true,result});
+      if(!res.destroyed)send(res,200,{ok:true,result,feedback:observe(result)});
       return;
     }
     // An older tab may still be using the local command protocol.
     if(["command","voiceShortcut","conversation","followUp"].includes(action)&&askState(wall,from)?.enabled)
       throw new Refusal(409,"Ask settings changed. Refresh this screen and ask again.");
-    const result=hubRequest(wall,from,action,params);
-    if(from===WALL)updateScreens(wall,action,params.device,result);
-    send(res,200,{ok:true,result,...action==="home"?{recognition:recognition?.(),ask:askState(wall,from)}:{}});
+    let result;
+    try{result=hubRequest(wall,from,action,params);}
+    catch(e){
+      if(e instanceof Refusal&&e.code==="unrecognized")
+        return send(res,e.status,{ok:false,error:e.message,code:e.code,feedback:observe(undefined,e)});
+      throw e;
+    }
+    if(from===WALL){
+      updateScreens(wall,action,params.device,result);
+      if((action==="stopKitchen"||action==="unlinkScreen")&&typeof params.device==="string")
+        forgetFeedbackScreen(wall,params.device);
+    }
+    send(res,200,{ok:true,result,...action==="home"?
+      {recognition:recognition?.(),ask:askState(wall,from),feedback:feedbackState(wall,from)}:
+      {feedback:observe(result)}});
   }catch(e){
     if(e instanceof Refusal)return send(res,e.status,{ok:false,error:e.message,code:e.code});
     send(res,400,{ok:false,error:"Could not do that. Check your request and try again."});
