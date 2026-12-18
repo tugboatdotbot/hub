@@ -5,8 +5,18 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
   page.setDefaultTimeout(8000);
   page.on("pageerror",e=>t.errors.push(e.message));
   await page.addInitScript(()=>{
-    window.HUB_LOCAL_SPEECH=true;
+    window.HUB_LOCAL_SPEECH=window.HUB_NEURAL_VOICE=true;
     localStorage.setItem("hub.spoken","off");
+    localStorage.setItem("hub.replyVoice","heart");
+    window.voiceRequests=[];
+    const send=window.fetch;
+    window.fetch=(url,options)=>{
+      if(url==="/api/hub"){
+        const body=JSON.parse(options.body);
+        if(["prepareReply","speakReply"].includes(body.action))voiceRequests.push(body);
+      }
+      return send(url,options);
+    };
   });
   const speech=[],commands=[];
   await page.route("**/api/speech",async route=>{
@@ -53,6 +63,23 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
   });
   t.check("local, slow transcription, slow replies and missed numbers have distinct advice",
     /keep local/i.test(advice[0])&&/slow here.*Fast English/i.test(advice[1])&&/device voice/i.test(advice[2])&&/review/i.test(advice[3]));
+  const warm=await page.evaluate(async()=>{
+    const off=hubVoice.begin(true);
+    hubVoice.preview(off,"AQ==");
+    hubVoice.cancel();
+    if(voiceRequests.length)return false;
+    document.getElementById("read-replies").checked=true;
+    const id=hubVoice.begin(true);
+    if(voiceRequests.length)return false;
+    hubVoice.preview(id,"AQ==");
+    hubVoice.preview(id,"AQ==");
+    const early=JSON.stringify(voiceRequests);
+    hubVoice.cancel();
+    await hubVoice.audio(id,"AQ==",true,1400);
+    return early===JSON.stringify([{action:"prepareReply",params:{}}])&&voiceRequests.length===1;
+  });
+  t.check("a wake preview only warms an enabled local voice once, without content, action or speech after Stop",
+    warm&&commands.length===2&&!await page.locator("#words").inputValue());
   await page.close();
   const host=await (await t.newContext()).newPage();
   host.on("pageerror",e=>t.errors.push(e.message));
@@ -84,4 +111,52 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
   });
   t.check("reopening setup does not restart the check",!await host.locator("#voice-measure").isDisabled()&&heard===2);
   await host.close();
+
+  // Two plausible partial commands followed by a correction. The PC
+  // worklet may offer both, but only a matching final clip has authority.
+  const pc=await (await t.newContext()).newPage();
+  pc.setDefaultTimeout(6000);
+  pc.on("pageerror",e=>t.errors.push(e.message));
+  await pc.addInitScript(()=>{
+    window.HUB_LOCAL_SPEECH=true;
+    localStorage.setItem("hub.spoken","off");
+    navigator.mediaDevices.getUserMedia=()=>{throw Error("Unexpected microphone");};
+  });
+  await pc.route("**/shell/hub-record.js",r=>r.fulfill({contentType:"text/javascript",body:`
+    export function record(signal,start,wake,quiet,preview){
+      start();
+      return new Promise((resolve,reject)=>{
+        window.pauseAt=n=>preview(new Int16Array(n));
+        window.sealAt=n=>resolve(new Int16Array(n));
+        signal.addEventListener("abort",()=>reject(signal.reason),{once:true});
+      });
+    }
+  `}));
+  const lengths=[],sent=[];
+  await pc.route("**/api/speech",r=>{
+    const length=r.request().postDataBuffer().length/2;
+    lengths.push(length);
+    const text="Hey Tugboat, "+(length===3?"what time is it?":"set a timer for "+(length===1?15:50)+" minutes.");
+    return r.fulfill({json:{ok:true,result:{text}}});
+  });
+  pc.on("request",r=>{
+    if(r.url().endsWith("/api/hub")&&r.postDataJSON().action==="voiceShortcut")sent.push(r.postDataJSON().params.text);
+  });
+  await pc.goto(t.brain.url+"hub");
+  await pc.locator("#tools-button").click();
+  await pc.locator("#wake").click();
+  await pc.locator("#wake-start").click();
+  await pc.waitForFunction(()=>window.pauseAt);
+  for(const n of [1,2]){
+    const completed=pc.waitForResponse(r=>r.url().endsWith("/api/speech"));
+    await pc.evaluate(n=>window.pauseAt(n),n);
+    await (await completed).finished();
+    await pc.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  }
+  t.check("two PC wake pauses never submit or display either timer",lengths.join()==="1,2"&&sent.length===0&&!await pc.locator("#words").inputValue());
+  const answered=pc.waitForResponse(r=>r.url().endsWith("/api/hub")&&r.request().postDataJSON().action==="voiceShortcut");
+  await pc.evaluate(()=>window.sealAt(3));
+  await answered;
+  t.check("a correction after both pauses runs only the final question",lengths.join()==="1,2,3"&&sent.join()==="what time is it?");
+  await pc.close();
 });

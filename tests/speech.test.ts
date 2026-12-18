@@ -11,7 +11,7 @@ import { Pairing } from "../src/core/phone.ts";
 import { startServer, screenToken, type Paths } from "../src/core/server.ts";
 import { startPhoneServer } from "../src/core/phone-server.ts";
 import { commandWindow, interactiveSpeech, trimRoom, validateAudio, wave, localSpeech, MAX_AUDIO } from "../src/core/speech.ts";
-import { replyEnabled, spokenNumbers, prepareReply, speakReply } from "../src/core/replies.ts";
+import { replyEnabled, spokenNumbers, prepareReply, speakReply, trimReply } from "../src/core/replies.ts";
 
 import {pronunciation} from "../src/core/reply-phones.ts";
 
@@ -49,6 +49,18 @@ test("long utterances keep each word within a Kokoro style vector and bound tota
   assert.ok(chunks.every(c=>c.length<510&&c[0]===31&&c.at(-1)!==16));
   assert.equal(chunks.flat().filter(x=>x===31).length,1000);
   assert.throws(()=>encode("a ".repeat(150)));
+});
+
+test("reply trimming preserves soft edges, internal pauses and a gap before the next clip",()=>{
+  const padding=(ms:number)=>Buffer.alloc(48*ms);
+  const words=padding(1050);
+  words.writeInt16LE(50,0);
+  words.writeInt16LE(-50,words.length-2);
+  const padded=(ms:number)=>Buffer.concat([padding(ms),words,padding(ms)]);
+  assert.deepEqual(trimReply(padded(500)),Buffer.concat([padding(60),words,padding(180)]));
+  assert.deepEqual(trimReply(padded(40)),padded(40));
+  assert.deepEqual(trimReply(padded(900)),padded(450));
+  assert.deepEqual(trimReply(padding(90)),padding(90));
 });
 
 test("optional pack generates both voices, survives cancellation and stays usable after an invalid phrase",
@@ -128,6 +140,34 @@ test("a pause produces one candidate and a continuation changes the final clip",
     assert.equal(events.length,2);
     assert.equal(events[0].candidate.length===events[1].length,!resume);
     if(!resume)assert.deepEqual(events[0].candidate,events[1]);
+  }
+});
+
+test("a pause after the wake phrase leaves one preview for the request and never seals a partial command",()=>{
+  for(const resume of [false,true]){
+    let capture!: {process(inputs:Float32Array[][]):boolean};
+    const events:any[]=[];
+    runInNewContext(readFileSync(new URL("../src/shell/hub-capture.js",import.meta.url),"utf8"),{
+      AudioWorkletProcessor:class {port={postMessage:(data:unknown)=>events.push(data)};},
+      registerProcessor:(_name:string,Processor:new(options:object)=>typeof capture)=>{
+        capture=new Processor({processorOptions:{wake:true,provisional:true}});
+      },
+    });
+    const frames=(n:number,v:number)=>{for(let i=0;i<n;i++)assert.ok(capture.process([[new Float32Array(128).fill(v)]]));};
+    frames(30,0);frames(60,.10);frames(100,0);
+    assert.equal(events.length,1);
+    frames(10,.10);frames(60,0); // a brief noise cannot spend the second preview
+    assert.equal(events.length,1);
+    frames(70,.10);frames(60,0);
+    assert.equal(events.length,2);
+    assert.ok(events[1].candidate.length>events[0].candidate.length);
+    if(resume)frames(55,.12);
+    frames(resume?174:114,0);
+    assert.equal(events.length,2);
+    assert.equal(capture.process([[new Float32Array(128)]]),false);
+    assert.equal(events.length,3);
+    if(resume)assert.ok(events[2].length>events[1].candidate.length);
+    else assert.deepEqual(events[2],events[1].candidate);
   }
 });
 
