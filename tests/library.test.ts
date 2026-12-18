@@ -40,6 +40,7 @@ test("offline requests yield editable, deterministic, tested plans", async () =>
   assert.equal((await draft("Build a garden applet")).recipe.topic, "garden");
   await assert.rejects(draft("invent a spaceship"), /offline template/i);
   await assert.rejects(draft("turn on the lights"), /cannot operate/);
+  await assert.rejects(draft("Make a widget to control the lights"), /cannot operate/);
   await assert.rejects(draft("Make a checklist: https://private.example"), /private/);
 });
 test("offline drafts recognize everyday wording and distinguish a miss from a blocked request", async (t) => {
@@ -64,6 +65,8 @@ test("an ordinary list keeps the supplied entries instead of a stock routine", a
   for (const [prompt, expected] of [
     ["Make a shopping list for milk and eggs", ["milk", "eggs"]],
     ["Make a shopping list for eggs", ["eggs"]],
+    ["Make a shopping checklist for eggs", ["eggs"]],
+    ["Make a grocery check list for oat milk", ["oat milk"]],
     ["Put milk and eggs on a shopping list", ["milk", "eggs"]],
     ["Add apples to the grocery list", ["apples"]],
     ["Make me a list of milk, eggs, and bread", ["milk", "eggs", "bread"]],
@@ -88,11 +91,16 @@ test("a quick checklist never buries days, times or requested readings inside ta
   for (const prompt of [
     "Make a swim checklist with goggles and a towel for Tuesdays and Thursdays at 4:15 pm and show the weather and sunset",
     "Make a list with milk and eggs at 5 pm",
+    "Make a checklist for keys and wallet every day at 4pm",
+    "Make a packing list with keys and wallet. Show tomorrow's weather.",
+    "Make a checklist with sunglasses, towel and weather at 4pm",
     "Make a checklist with goggles and show sunset",
   ]) await assert.rejects(draft(prompt), /offline template/i, prompt);
 });
-test("unavailable arrival data and one-off reminders never become unrelated recurring drafts", async () => {
+test("unavailable travel data and one-off reminders never become unrelated recurring drafts", async () => {
   for (const prompt of ["Show train times", "Show live train arrivals tomorrow morning",
+    "Make a checklist for bus times", "Build a widget showing weather in London",
+    "Make a widget that shows sunrise for Paris",
     "Show live train arrivals\nfor the station", "Remind me tomorrow at 4 pm to stretch",
     "Remind me to check dinner in five minutes"]) {
     await assert.rejects(draft(prompt), { code: "no-template" });

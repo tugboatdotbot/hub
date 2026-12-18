@@ -137,7 +137,7 @@ export function modelLabel(model?: Model) {
 }
 export function checkIdea(text: string) {
   ensure(
-    !/\b(?:turn|switch|power|shut|dim|unlock|lock|activate|open|close)\b.{0,35}\b(?:on|off|locks?|garage|doors?|lights?|bulbs?|heater|sprinklers?)\b|\b(?:send|email|pay|purchase|buy)\s+(?:me|a|my|the)\b/i.test(
+    !/\b(?:turn|switch|power|shut|dim|unlock|lock|activate|open|close|control|controls|controlling)\b.{0,35}\b(?:on|off|locks?|garage|doors?|lights?|bulbs?|heater|sprinklers?)\b|\b(?:send|email|pay|purchase|buy)\s+(?:me|a|my|the)\b/i.test(
       text
     ),
     "This builder can show reminders and readings. It cannot operate devices or send messages."
@@ -305,7 +305,7 @@ function checklistParts(input: string) {
   const items = list[2].replace(/[.!?]+$/, "").split(/[,;]|\s+and\s+/i)
     .map(s => s.trim().replace(/^and\s+/i, "")).filter(Boolean);
   // "For school" names a list. "For milk and eggs" gives its contents.
-  if (items.length < (parts || groceries || /\b(?:shopping|grocery) list$/i.test(list[1]) ? 1 : 2)) return unchanged;
+  if (items.length < (parts || groceries || /\b(?:shopping|grocery) (?:check ?)?list$/i.test(list[1]) ? 1 : 2)) return unchanged;
   return { head: list[1].replace(/,$/, ""), items };
 }
 
@@ -316,8 +316,8 @@ function offline(input: string): Entry | undefined {
   // schedule or a request for a reading is not a task. Decline mixed
   // requests the quick local parser cannot represent without dropping data.
   if (manualList.length && (
-    manualList.some(item => /\b(?:at \d{1,2}(?::\d\d)?|(?:every|on|for) (?:weekdays?|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?))\b/i.test(item)) ||
-    /\b(?:show|include|display|add)\s+(?:the\s+)?(?:weather|forecast|sunset|sunrise|daylight|calendar|aurora)\b/i.test(input)
+    manualList.some(item => timeIn(item) || /\b(?:every day|(?:every|on|for) (?:weekdays?|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?))\b/i.test(item)) ||
+    /\b(?:show|include|display|add)\s+(?:(?:the|today['’]s|tomorrow['’]s)\s+)?(?:weather|forecast|sunset|sunrise|daylight|calendar|aurora)\b/i.test(input)
   )) return;
   const time = timeIn(head),
     days = repeatOn(head);
@@ -331,8 +331,12 @@ function offline(input: string): Entry | undefined {
   // Keep its identity so installing it cannot enqueue a new contribution.
   const match = !tally && intent.find(([re, index]) => re.test(head) &&
     (!manualList.length || (input.startsWith(head + ":") && picks[index].tool === "check")));
-  if (!manualList.length && !tally && !explicit && !reminder &&
-      /\b(train|bus|flight|transit)\s+(?:times?|schedule|arrivals?|departures?|status)\b/i.test(head)) return;
+  // Local readings cover only the home. Don't substitute its forecast
+  // for a named place or a stock card for an unavailable transport feed.
+  if (!manualList.length && !tally && !reminder) {
+    if (/\b(train|bus|flight|transit)\s+(?:times?|schedule|arrivals?|departures?|status)\b/i.test(head)) return;
+    if (/\b(?:weather|forecast|sunrise|sunset)\s+(?:in|for|at)\s+(?!home\b|today\b|the (?:morning|evening)\b|\d)/i.test(head)) return;
+  }
   if (!match && !tally && !explicit && !manualList.length && !reminder) return;
   const topic = /\b(?:trash|bin|recycling|garbage)\b/i.test(head)
     ? "pickup"
