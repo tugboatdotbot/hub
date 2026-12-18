@@ -76,6 +76,7 @@ Treat timers and alerts as experimental, especially if a screen can sleep.
 Open **Today → Widgets** and choose **Pin on this screen** beside a checklist, counter or briefing. Close the panel with **×**. Tap the card on the painting to go straight to that widget. Choose **Unpin** to remove the shortcut. The widget and its progress stay in **Today**.
 
 - Each screen has one favorite. Pinning another replaces it on this screen only. Pick a title everyone nearby can see. The painting shows the title and progress. Open the widget to read the items or readings.
+- The card stays visible while Hub waits for “Hey Tugboat”. Requests and alerts take priority.
 - **Due now** takes the spot first. Timed reminders last up to an hour and end at midnight or when the checklist is complete. Weather, space and sunset reminders appear while their conditions hold.
 - **Hide** skips this reminder on this screen. It leaves the checklist unchanged. The next reminder or your favorite takes its place. A hidden favorite returns when its reminder ends.
 
@@ -193,7 +194,7 @@ Try “Add brown rice and pears to my shopping list,” then “And add a dozen 
 
 1. Choose **New checklist**. The example starts with keys and wallet.
 2. Tap **Speak** and say “Call it Summer Trip.” Tap **Speak** again and say “Add sunscreen.” You can also use **Edit details** and **Update preview**.
-   For a silent reminder, choose **Edit details → Schedule a reminder**, pick the time and days, then **Update preview**. It shows on the painting for up to an hour.
+   For a silent reminder, choose **Edit details → Schedule a reminder**, pick the time and days, then **Update preview**. It shows on the painting for up to an hour. If the time picker feels cramped on Android, rotate to portrait or tap the keyboard icon.
 3. Review the items. Say “Install this widget” or tap **Install widget**. Enter any PIN on the screen. Never speak it. Say “Discard this widget” to cancel.
 4. Find it under **Today → Widgets**. Progress resets at midnight. The PC and creating screen share a linked widget. [How sharing works](catalog.md#spoken-ideas-and-shared-widgets)
 

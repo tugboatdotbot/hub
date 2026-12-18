@@ -3,6 +3,13 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.54 · Reminders and speech pauses
+
+- Favorites and due reminders stay visible while the PC waits for “Hey Tugboat”. Active requests and alerts still take priority.
+- **Unpin** is easier to read in both themes. Narrow screens keep weekday names together. Checklist controls use the item name with a separate checked state.
+- A daily reminder lasts up to one elapsed hour even when clocks change. A repeated time starts it once. A skipped time moves it forward by the clock change.
+- On the PC and linked tablets, Hub can start transcribing a continuation while you finish speaking. Hub still waits for the full request before acting. Stop discards pending speech.
+
 ## v0.2.0-preview.53 · One widget on the painting
 
 - In **Today → Widgets**, choose **Pin on this screen**. Tap the card to open the widget. A due reminder takes its place temporarily. **Hide** skips that reminder on this screen.
