@@ -1,10 +1,11 @@
 // Hub owns the typed tools. Both Ask modes enter the same permission,
 // preview and receipt checks after a meaning has been selected.
 import {now} from "./clock.ts";
+import {Refusal} from "./refusal.ts";
 import type {Wall} from "./wall.ts";
 import type {Asker} from "./lock.ts";
 import type {Intent} from "./ask-intent.ts";
-import {runHubIntent,shoppingSounds,type HubIntent} from "./hub.ts";
+import {runHubIntent,shoppingSounds,shoppingNames,distinctGroceries,type HubIntent} from "./hub.ts";
 import {appointmentDraft} from "./appointments.ts";
 import {durationSeconds,durationWords,timerLabel,timerRequest} from "./timer-request.ts";
 import {weekdays} from "./hub-weather.ts";
@@ -42,11 +43,21 @@ export function plan(intent:Intent,text:string,mode:Mode,previous?:Intent):Plan|
   if(kind==="grocery"){
     if(shoppingSounds.has(detail.toLowerCase()))return;
     const shopping=previous?.kind==="grocery"||previous?.kind==="groceries";
-    const literal=/^(?:add|put) # (?:on|to) (?:(?:the|our|my) )?(?:shopping|grocery|groceries) list$/.test(proof)||
-      /^(?:we're|we are|i'm|i am) out of #[.,!]? (?:and )?(?:put|add) (?:it|that) (?:on|to) (?:the |our |my )?(?:(?:shopping|grocery) )?list$/.test(proof)||
+    const direct=/^(?:add|put) # (?:on|to|onto) (?:(?:the|our|my) )?(?:shopping|grocery|groceries) list$/.test(proof)||
+      /^(?:we're|we are|i'm|i am) out of #[.,!]? (?:and )?(?:put|add) (?:it|that|them|those) (?:on|to) (?:the |our |my )?(?:(?:shopping|grocery) )?list$/.test(proof)||
       shopping&&/^add #(?:,? (?:too|as well))?$/.test(proof);
-    return {action:{kind:"list",text:detail},label:"Add "+detail+" to the shopping list",
-      auto:literal&&!/\b(?:and|also|plus|or|remove|cancel|then|ignore)\b/i.test(detail)};
+    // A partial match must not turn into a button to save only the first
+    // item, even if the proposed words occurred somewhere in the sentence.
+    const whole=/^(?:pop|put|add|include) # (?:on|to|onto|in) (?:(?:the|our|my) )?(?:(?:shopping|grocery|groceries) )?list$/.test(proof);
+    if(!direct&&!whole&&(intent.items||/\b(?:and|plus)\b|[,;&]/.test(proof)||/^(add|put|pop|include) .+ (to|on|onto|in) .*list$/.test(proof)))
+      throw new Refusal(400,"I couldn’t verify the whole list. Please check the items. Nothing was added.");
+    const items=intent.items||[detail];
+    if(items.some(item=>shoppingSounds.has(item.toLowerCase())||/\b(?:and|also|plus|or|remove|cancel|then|ignore)\b/i.test(item))||
+      /\b(?:mac(?:aroni)? and cheese|half and half|fish and chips|peanut butter and jelly|bread and butter|salt and pepper|ham and cheese|sweet and sour|cookies and cream)\b/i.test(detail.replace(/ *& */g," and ")))
+      throw new Refusal(400,"I’m not sure how to separate these groceries. Check each item before adding them.");
+    const unique=distinctGroceries(items),names=shoppingNames(unique);
+    return {action:{kind:"list",text:names,items:unique},label:"Add "+names+" to the shopping list",
+      auto:direct&&!(spoken&&/\b(?:fifteen|fifty|15|50)\b/i.test(detail))};
   }
   if(kind==="agenda"){
     const offset=!day||day==="today"?0:day==="tomorrow"?1:

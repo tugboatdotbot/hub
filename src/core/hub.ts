@@ -1,7 +1,8 @@
 // The household helper works without an assistant account. Commands only
 // select existing applet operations. A transcript is never itself an action.
 import { appointmentDraft, appointmentDetails } from "./appointments.ts";
-import { getKV, setKV, VERSION } from "./db.ts";
+import { createHash } from "node:crypto";
+import { getKV, setKV, tx, VERSION } from "./db.ts";
 import { readFileSync } from "node:fs";
 import type { Wall } from "./wall.ts";
 import { WALL, type Asker } from "./lock.ts";
@@ -205,7 +206,8 @@ function overview(wall:Wall,from:Asker,offset:unknown,mine:unknown) {
 
 // Bounded receipts contain no audio, command text or event details. A
 // disconnected screen can check its own request without resubmitting it.
-type Receipt={device:string;requestId:string;kind:"list"|"timer";at:number;id:string;revision?:number;reopened?:boolean;undone?:boolean};
+type ShoppingChange={id:string;revision:number;reopened:boolean};
+type Receipt={changes?:ShoppingChange[];device:string;requestId:string;kind:"list"|"timer";at:number;id:string;revision?:number;reopened?:boolean;undone?:boolean};
 const receipts=(wall:Wall)=>getKV<Receipt[]>(wall.db,"hub.receipts",[]);
 function remember(wall:Wall,r:Receipt){
   const old=receipts(wall).filter(x=>!(x.device===r.device&&x.kind===r.kind&&x.requestId===r.requestId));
@@ -217,6 +219,22 @@ function receipt(wall:Wall,from:Asker,p:Record<string,unknown>,undo:boolean){
   const r=receipts(wall).find(x=>x.requestId===p.requestId&&from.device===x.device);
   if(!undo)return {kind:r?.kind,confirmed:!!r&&!r.undone};
   if(!r||r.kind!=="list"||r.undone||now()-r.at>60000||now()<r.at)fail("Check the shopping list first.");
+  if(r.changes)return tx(wall.db,()=>{
+    const list=shoppingAccess(wall,from);
+    if(!r.changes!.length)fail("Nothing to undo.");
+    for(const change of r.changes!){
+      const item=list.items.find(x=>x.id===change.id);
+      if(!item||item.done||item.rev!==change.revision)fail("Someone changed an item. Check the list.");
+    }
+    const remove:string[]=[];
+    for(const change of r.changes!){
+      if(change.reopened)checkItem(wall,from,{id:change.id,rev:change.revision,done:true});
+      else remove.push(change.id);
+    }
+    if(remove.length)listCall(wall,from,"records.remove",{kind:"item",ids:remove});
+    remember(wall,{...r,undone:true});
+    return {message:r.changes!.length===1?"Shopping addition undone.":"Shopping additions undone."};
+  });
   const item=shoppingAccess(wall,from).items.find(x=>x.id===r.id);
   if(!item||item.done||item.rev!==r.revision)fail("Someone changed the item. Check the list.");
   if(r.reopened)checkItem(wall,from,{id:item.id,rev:item.rev,done:true});
@@ -319,7 +337,63 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
   return runHubIntent(wall,from,c,p,mode);
 }
 
-export type HubIntent=ReturnType<typeof understand>;
+const groceryKey=(s:string)=>s.toLowerCase().trim().replace(/’/g,"'").replace(/\s+/g," ");
+export function distinctGroceries(items:string[]){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+    const name=groceryKey(item);
+    if(seen.has(name))return false;
+    seen.add(name);
+    return true;
+  });
+}
+export function shoppingNames(names:string[]){
+  if(names.length<3)return names.join(" and ");
+  return names.slice(0,-1).join(", ")+", and "+names.at(-1);
+}
+
+// Keep normal applet access checks, record revisions, undo and the receipt
+// in one transaction. A kitchen-only screen cannot read existing groceries.
+function addGroceries(wall:Wall,from:Asker,items:string[],requestId:unknown){
+  const {member,canShop,kitchen}=wall.household.view(from,wall.settings.people);
+  const shared=!from.phone||!!member||canShop;
+  if(!shared&&!kitchen)throw new Refusal(403,"Ask the host to allow kitchen controls under Access.");
+  if(typeof requestId!=="string"||!/^[\w-]{12,58}$/.test(requestId))fail("Try this request again.");
+  if(!items.length||items.length>8||items.some(item=>!simpleItem(item)||shoppingSounds.has(item.toLowerCase())))
+    fail("Check the shopping items. Nothing was added.");
+  return tx(wall.db,()=>{
+    const prior=receipts(wall).find(r=>r.device===from.device&&r.requestId===requestId);
+    if(prior)return {kind:"list",message:prior.undone?"Already undone.":"That request already went through."};
+    const shop=groceries(wall);
+    if(!shop)fail("Turn on Lists first.");
+    const list=shop.list||"shopping";
+    if(!shop.list)listCall(wall,from,"records.add",{kind:"list",id:list,data:{name:shop.name,order:0}});
+    const changes:ShoppingChange[]=[],added:string[]=[];
+    for(const [i,text] of items.entries()){
+      const name=groceryKey(text);
+      const same=shop.items.filter(x=>groceryKey(x.text)===name);
+      if(same.some(x=>!x.done))continue;
+      const checked=shared&&same[0];
+      const id=checked?checked.id:createHash("sha256").update(JSON.stringify([from.device,requestId,i])).digest("hex");
+      const saved=(checked?
+        listCall(wall,from,"records.change",{kind:"item",id,ifRev:checked.rev,data:{done:false,doneAt:null}}):
+        listCall(wall,from,"records.add",{kind:"item",id,data:{list,text,done:false}})) as {rev:number;data:Record<string,unknown>};
+      if(saved.data.done||groceryKey(String(saved.data.text))!==name||!checked&&saved.data.list!==list)
+        fail("Check the shopping list before trying again.");
+      changes.push({id,revision:saved.rev,reopened:!!checked});
+      added.push(text);
+    }
+    remember(wall,{device:from.device,requestId,kind:"list",id:requestId,changes,at:now()});
+    const short=(words:string[])=>words.length<=3&&words.join("").length<=65;
+    // Give append-only screens the same reply for new and existing items.
+    let message=short(items)?"Got it, "+shoppingNames(items)+".":"Got it. Shopping list updated.";
+    if(shared)message=!added.length?"Already on the list.":
+      short(added)?"Added "+shoppingNames(added)+".":"Added "+added.length+" items.";
+    return {kind:"list",undo:shared&&!!changes.length,message};
+  });
+}
+
+export type HubIntent=ReturnType<typeof understand>|{kind:"list";text:string;items:string[]};
 export function runHubIntent(wall:Wall,from:Asker,c:HubIntent,p:Record<string,unknown>,mode?:"list"|"note"|"follow"|"conversation"){
   const fact=readFact(wall,from,c);
   if(fact)return fact;
@@ -364,6 +438,7 @@ export function runHubIntent(wall:Wall,from:Asker,c:HubIntent,p:Record<string,un
     return {kind:"review",draft:{kind:"timer",text:c.label,seconds:c.seconds,duration},
       message:"Review the name, then start the timer for "+duration+"."};
   }
+  if(c.kind==="list"&&"items" in c)return addGroceries(wall,from,c.items,p.requestId);
   const simple=c.kind==="list" && simpleItem(c.text);
   if(c.kind==="list"&&p.quick===true){
     if(correctedItem(c.text))return mode==="conversation"?{kind:"ignored"}:

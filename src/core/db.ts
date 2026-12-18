@@ -131,13 +131,16 @@ export function deleteKV(db: DB, key: string): void {
 
 /** Run fn inside one write transaction. */
 export function tx<T>(db: DB, fn: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
+  // A composed household action can include multiple existing applet
+  // operations. Only the outermost call may commit them to disk.
+  const nested = db.isTransaction;
+  db.exec(nested ? "SAVEPOINT hub_write" : "BEGIN IMMEDIATE");
   try {
     const out = fn();
-    db.exec("COMMIT");
+    db.exec(nested ? "RELEASE hub_write" : "COMMIT");
     return out;
   } catch (e) {
-    db.exec("ROLLBACK");
+    db.exec(nested ? "ROLLBACK TO hub_write; RELEASE hub_write" : "ROLLBACK");
     throw e;
   }
 }

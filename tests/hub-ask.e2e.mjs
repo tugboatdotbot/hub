@@ -30,6 +30,13 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       sent.push(text);
       contexts.push(context);
       if(/what time is it/i.test(text))return idea("time");
+      if(/^add cream cheese and bananas to my shopping list[.!]?$/i.test(text))
+        return {...idea("grocery"),items:["cream cheese","bananas"]};
+      if(text==="And add a dozen eggs and green beans too")
+        return {...idea("grocery"),items:["a dozen eggs","green beans"]};
+      if(text==="And add milk and pears too")return {...idea("grocery"),items:["milk","pears"]};
+      if(text==="Don't add butter and oats to my shopping list")
+        return {...idea("grocery"),items:["butter","oats"]};
       if(text==="What about Thursday?")return idea("weather","thursday");
       if(text==="Would I want a coat that day?")return idea("temperature","thursday");
       if(text==="Set a timer for five minutes")return idea("timer","","five minutes");
@@ -154,7 +161,7 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       !items().length&&await tab.locator("#use-item").textContent()==="Add oat milk to the shopping list");
     const beforeConfirm=sent.length;
     await tab.locator("#use-item").click();
-    await tab.locator("#reply").filter({hasText:"Added oat milk"}).waitFor();
+    await tab.locator("#reply").filter({hasText:"Got it, oat milk."}).waitFor();
     t.check("one explicit confirmation saves once through the local route",items().length===1&&items()[0].text==="oat milk"&&sent.length===beforeConfirm);
     // Edits while the provider is slow must win even after it replies.
     hold=Promise.withResolvers();
@@ -225,8 +232,35 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
     t.check("screen-off speech protocol holds uncertain changes and runs a clear timer once",
       trial.join(",")==="review,timer"&&sent.length===beforeTrial+2&&contexts.slice(-2).every(c=>!c.turns.length)&&
       items().length===3&&hubRequest(wall,WALL,"home",{}).timers.length===2);
+    const shopping="Add cream cheese and bananas to my shopping list";
+    const has=text=>items().filter(x=>x.text===text).length;
+    const firstGroup=sent.length,initial=items().length;
+    await ask(pc,shopping);
+    await pc.locator("#basket").getByText("cream cheese",{exact:true}).waitFor();
+    t.check("typed shopping creates two separate rows and one brief answer",
+      has("cream cheese")===1&&has("bananas")===1&&items().length===initial+2&&
+      /Added cream cheese and bananas\./.test(await pc.locator("#reply").textContent()));
+    await click(pc,"Undo addition");
+    await pc.locator("#basket").getByText("cream cheese",{exact:true}).waitFor({state:"hidden"});
+    t.check("one Undo removes only the two just-added rows",items().length===initial&&!has("bananas"));
+    await say("Hey Tugboat, "+shopping);
+    t.check("paired wake request adds both groceries on the shared PC home",
+      has("cream cheese")===1&&has("bananas")===1&&items().length===initial+2&&
+      (await tab.locator("#reply").textContent()).toLowerCase().includes("cream cheese and bananas"));
+    await say("And add a dozen eggs and green beans too",true);
+    await say("And add milk and pears too",true);
+    t.check("two more shopping turns keep quantities and never need another wake phrase",
+      has("a dozen eggs")===1&&has("green beans")===1&&has("milk")===1&&has("pears")===1&&
+      sent.length===firstGroup+4&&contexts.at(-1).turns.at(-1).items[0]==="a dozen eggs");
+    await say("Don't add butter and oats to my shopping list",true);
+    t.check("a negated follow-up never adds either item",sent.length===firstGroup+5&&
+      !has("oats")&&!has("butter")&&items().length===initial+6);
+    await sync(pc);
+    await pc.locator("#basket").getByText("green beans",{exact:true}).waitFor();
+    t.check("PC sees the paired tablet additions once",await pc.locator("#basket").getByText("bananas",{exact:true}).count()===1);
     t.check("no Ask turn reached the old local command endpoints",!routes.some(name=>
       ["command","voiceShortcut","followUp","conversation"].includes(name)),routes.join(","));
+    await pc.locator("#tools-button").click();
     if(!await pc.locator("#interpret-toggle").isVisible())await pc.locator("#interpretation summary").click();
     await click(pc,"Turn off ChatGPT for Ask");
     await sync(tab);

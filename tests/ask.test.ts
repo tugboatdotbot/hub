@@ -245,3 +245,146 @@ test("issuer stores only durable permissions for this home, never keys, history 
   writeFileSync(file,"invalid");restart();
   assert.equal(askState(wall,WALL)?.enabled,false);
 });
+
+const batch=(...items:string[])=>({...proposal("grocery"),items});
+const cheese="Add cream cheese and bananas to my shopping list.";
+function groupFixture(t:TestContext){
+  const app=home(t);
+  let idea:unknown=batch("cream cheese","bananas");
+  const turns:string[]=[];
+  offerInterpretation(app.wall,{ready:async()=>"ready",propose:async text=>{turns.push(text);return idea;}});
+  const ask=async(text=cheese,requestId="group-ask-0001",user:Asker=WALL,continuation="")=>{
+    const key=askState(app.wall,user)?.key;
+    const p={key,text,requestId,continuation,mode:continuation?"conversation":"speech"};
+    const result=await app.ai("interpretAsk",p,user);
+    return {...result,commit:()=>app.ai("commitAsk",{key,requestId,ticket:result.ticket},user)};
+  };
+  const names=()=>app.items().filter(x=>!x.data.done).map(x=>x.data.text).sort();
+  const undo=(id="group-ask-0001",who:Asker=WALL)=>hubRequest(app.wall,who,"undoShopping",{requestId:id});
+  const saved=(id="group-ask-0001",who:Asker=WALL)=>(hubRequest(app.wall,who,"receipt",{requestId:id}) as any).confirmed;
+  return {...app,ask,undo,saved,names,turns,reply:(r:unknown)=>{idea=r;}};
+}
+
+test("one AI turn adds complete groceries with a single receipt and undo, even after a retry",async t=>{
+  const {wall,enable,ask,turns,names,saved,undo,reply}=groupFixture(t);
+  await enable();
+  const first=await ask();
+  assert.ok(first.auto);
+  assert.deepEqual(names(),[]);
+  const result=await first.commit();
+  assert.equal(result.message,"Added cream cheese and bananas.");
+  assert.equal(result.undo,true);
+  assert.deepEqual(names(),["bananas","cream cheese"]);
+  assert.equal(saved(),true);
+  await assert.rejects(first.commit(),{status:409});
+  await (await ask()).commit();
+  assert.deepEqual(names(),["bananas","cream cheese"]);
+  assert.deepEqual(turns,[cheese,cheese]);
+  reply(batch("two green apples","oat milk","Bananas","oat milk"));
+  const more=await ask("And add two green apples, oat milk, Bananas and oat milk too.","group-ask-0002",WALL,result.continuation);
+  assert.ok(more.auto);
+  assert.equal((await more.commit()).message,"Added two green apples and oat milk.");
+  assert.deepEqual(names(),["bananas","cream cheese","oat milk","two green apples"]);
+  undo("group-ask-0002");
+  assert.deepEqual(names(),["bananas","cream cheese"]);
+  undo();
+  assert.deepEqual(names(),[]);
+  assert.equal(saved(),false);
+  await assert.rejects(async()=>undo());
+  const rows=wall.db.prepare("SELECT value FROM kv WHERE key='hub.receipts'").get() as {value:string};
+  assert.equal(JSON.parse(rows.value).length,2);
+  assert.doesNotMatch(rows.value,/milk|banana|cream/);
+});
+
+test("AI never offers a partial list, a correction, a choice or a second instruction",async t=>{
+  const {enable,ask,reply,names,turns}=groupFixture(t);
+  await enable();
+  assert.equal(validateIntent("Add snacks and juice",batch("snacks","juice"),{turns:[],preview:true}),undefined);
+  assert.equal(validateIntent(cheese,batch("cream cheese","bananas"),{turns:[],preview:true}),undefined);
+  const cases:[string,unknown][]=[
+    ["Add a dozen eggs to my shopping list",proposal("grocery","","eggs")],
+    ["Add cream cheese and bananas to my shopping list",proposal("grocery","","cream cheese and bananas")],
+    [cheese,batch("cheese","bananas")],[cheese,batch("cream cheese","apples")],
+    [cheese,batch("bananas","cream cheese")],[cheese,proposal("grocery","","cream cheese")],
+    [cheese,batch("cream cheese")],[cheese,{...batch("cream cheese","bananas"),extra:"discard"}],
+    ["Add two cream cheeses and bananas to my shopping list",batch("cream cheeses","bananas")],
+    ["Add cream cheese, pears and bananas to my shopping list",batch("cream cheese","bananas")],
+    ["Don't add cream cheese and bananas to my shopping list",batch("cream cheese","bananas")],
+    ["Add milk or cream to the shopping list",batch("milk","cream")],
+    ["Add tea and pairs to the shopping list",batch("tea","pairs")],
+    ["Add mac and cheese to the shopping list",batch("mac","cheese")],
+    ["Add tea and apples to my shopping list, but not apples",batch("tea","apples")],
+    ["Add tea and apples to my shopping list and set a timer",batch("tea","apples")],
+    ["Add tea and delete photos to my shopping list",batch("tea","delete photos")],
+    ["Add tea and apples to the list",batch("tea",null as any)],
+    ["Add a, b, c, d, e, f, g, h, i to my shopping list",batch(..."abcdefghi")],
+    ["Add tea and apples to my shopping list", {...batch("tea","apples"),detail:"tea"}]
+  ];
+  for(const [text,proposal] of cases){
+    reply(proposal);
+    const draft=await ask(text);
+    assert.equal(draft.ticket,undefined,text);
+    assert.equal(draft.kind,"review");
+  }
+  assert.equal(turns.length,cases.length);
+  assert.deepEqual(names(),[]);
+});
+
+test("a failed second insert rolls back the list, first item, revisions and receipt",async t=>{
+  const {wall,enable,ask,items,saved}=groupFixture(t);
+  await enable();
+  wall.db.exec("CREATE TEMP TRIGGER fail_second BEFORE INSERT ON records WHEN NEW.applet='lists' AND NEW.kind='item' AND NEW.data LIKE '%bananas%' BEGIN SELECT RAISE(ABORT,'test failure'); END;");
+  await assert.rejects((await ask()).commit(),/test failure/);
+  assert.deepEqual(items(),[]);
+  assert.equal(wall.db.prepare("SELECT count(*) AS n FROM records WHERE applet='lists'").get()!.n,0);
+  assert.equal(saved(),false);
+  wall.db.exec("DROP TRIGGER fail_second");
+  await (await ask()).commit();
+  assert.equal(items().length,2);
+});
+
+test("undo restores checked items, skips existing groceries and refuses a stale group as a whole",async t=>{
+  const {wall,enable,ask,items,undo,names,reply}=groupFixture(t);
+  await enable();
+  const hub=(a:string,p:Record<string,unknown>)=>hubRequest(wall,WALL,a,p);
+  hub("addItem",{text:"cream cheese",requestId:"preexisting-cream"});
+  hub("addItem",{text:"Apples",requestId:"preexisting-apples"});
+  const cream=items().find(x=>x.id==="preexisting-cream")!;
+  hub("checkItem",{id:cream.id,rev:cream.rev,done:true});
+  reply(batch("cream cheese","apples","bananas"));
+  const text="Please add cream cheese, apples, and bananas to the shopping list";
+  const first=await ask(text);
+  assert.ok(first.auto);
+  await first.commit();
+  assert.deepEqual(names(),["Apples","bananas","cream cheese"]);
+  undo();
+  assert.deepEqual(names(),["Apples"]);
+  assert.equal(items().find(x=>x.id===cream.id)?.data.done,true);
+  await (await ask(text,"group-ask-0002")).commit();
+  const other=items().find(x=>x.data.text==="bananas")!;
+  hub("checkItem",{id:other.id,rev:other.rev,done:true});
+  assert.throws(()=>undo("group-ask-0002"),/Someone changed/);
+  assert.deepEqual(names(),["Apples","cream cheese"]);
+});
+
+test("kitchen additions respect live access without exposing previous shopping data",async t=>{
+  const {enable,access,grant,ask,items,names,undo,saved}=groupFixture(t);
+  await enable();access("allowKitchen");await grant();
+  const first=await ask(cheese,"kitchen-batch-1",tablet);
+  assert.equal(first.auto,true);
+  access("stopKitchen");
+  await assert.rejects(first.commit(),{status:403});
+  assert.deepEqual(names(),[]);
+  access("allowKitchen");await grant();
+  const result=await (await ask(cheese,"kitchen-batch-2",tablet)).commit();
+  assert.equal(result.undo,false);
+  assert.equal(saved("kitchen-batch-2",tablet),true);
+  assert.equal(saved("kitchen-batch-2"),false);
+  assert.throws(()=>undo("kitchen-batch-2",tablet),{status:403});
+  const repeat=await (await ask(cheese,"kitchen-batch-3",tablet)).commit();
+  assert.equal(repeat.message,result.message);
+  assert.equal(items().length,2);
+  access("showShopping");
+  undo("kitchen-batch-2",tablet);
+  assert.deepEqual(names(),[]);
+});
