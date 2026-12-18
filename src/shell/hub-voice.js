@@ -335,7 +335,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   // A tablet can finish a turn after the user opened or left the creator.
   // Check before sending audio and again when recognition returns.
   const creatorSession=()=>document.getElementById("widget-create")?.dataset.session;
-  const acceptsTurn=()=>field.isConnected&&!field.disabled&&!field.readOnly&&
+  const acceptsTurn=()=>field.isConnected&&!field.disabled&&!field.readOnly&&!document.querySelector("#hub-report[open]")&&
     active.creator===creatorSession()&&
     active.widget===document.querySelector("#request:not([hidden]) #widget-draft")?.dataset.token;
   function start(wake=false,follow=false){
@@ -542,6 +542,8 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   // storage. Each clip releases its tracks before transcription or playback.
   const wakeButton=document.getElementById("wake");
   if(onWords&&local&&window.MEADOW_TOKEN&&wakeButton){
+    // An open report never borrows an Ask recording, including push-to-talk.
+    document.addEventListener("hub:report-open",()=>{if(active&&!active.wake)cancel();});
     const info=document.getElementById("wake-info");
     const startListening=document.getElementById("wake-start");
     const followOption=document.getElementById("wake-follow");
@@ -590,8 +592,17 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
         if(message)hint.textContent=message;
       }
       const leave=()=>end("Listening stopped.");
+      let report;
       const observer=new MutationObserver(()=>{
-        if(document.querySelector("dialog[open]"))leave();
+        const modal=document.querySelector("dialog[open]");
+        if(!modal)return;
+        if(modal.id!=="hub-report"||document.querySelector("dialog[open]:not(#hub-report)"))return leave();
+        if(report)return;
+        if(!active?.wake||expired||responding||paused)return leave();
+        report=modal;
+        talking=false;
+        endConversation();
+        stop("Listening paused while reporting.");
       });
       // Finish an opted-in conversation across the trial boundary, but
       // never start a fresh wake-word wait once the trial has expired.
@@ -605,7 +616,9 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
       window.addEventListener("pagehide",leave,{signal});
       window.addEventListener("hashchange",leave,{signal});
       document.addEventListener("visibilitychange",leave,{signal});
-      document.addEventListener("input",e=>{if(e.isTrusted||e.target!==field||!inserting)leave();},{signal});
+      document.addEventListener("input",e=>{
+        if(!report?.contains(e.target)&&(e.isTrusted||e.target!==field||!inserting))leave();
+      },{signal});
       field.form.addEventListener("submit",leave,{signal});
       observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["open"]});
       wakeButton.textContent="Stop listening";
@@ -628,9 +641,24 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
             if(expired)return done();
             stage("wake");
             hint.textContent="Listening for “Hey Tugboat”…";
-          }:undefined,pcm=>candidate(id,pcm));
-          if(signal.aborted||!empty())break;
-          const repeat=await decode(id,pcm);
+          }:undefined,pcm=>candidate(id,pcm)).catch(error=>{if(!report)throw error;});
+          const repeat=!signal.aborted&&!report&&empty()&&await decode(id,pcm);
+          if(report){
+            // Keep the original trial timer. Stop, backgrounding or an
+            // expired trial cancels the wait without starting another mic.
+            if(report.open&&!signal.aborted)await new Promise(resolve=>{
+              const finish=()=>{
+                report.removeEventListener("close",finish);
+                signal.removeEventListener("abort",finish);
+                resolve();
+              };
+              signal.addEventListener("abort",finish);
+              report.addEventListener("close",finish);
+            });
+            report=null;
+            if(expired||signal.aborted||!empty())break;
+            continue;
+          }
           talking=followEnabled&&offer;
           if(expired&&!offer){done();break;}
           if(paused&&!signal.aborted){
