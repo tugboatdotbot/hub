@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.44 · Help with unfamiliar requests
+
+- On a saved home PC, choose **More → Voice → Understanding requests with ChatGPT**. Ask checks local commands first. Turn on help for trusted kitchen screens separately under **Access**. Review a proposed change before it runs.
+- In **Today → Widgets → Create from an idea**, Hub checks the PC’s Codex sign-in when you open the creator. Send an idea with **Create with ChatGPT** or choose one of six local templates.
+- “Count down five minutes for me” starts a local timer. Spoken shopping corrections no longer save as item names. Removing access clears the previous list answer on a linked screen.
+
 ## v0.2.0-preview.43 · Optional ChatGPT setup
 
 - On the computer running your saved home, open **Today → Widgets → Create from an idea** and choose **Use ChatGPT**. Hub checks the local Codex sign-in. Your idea stays on the PC until you choose **Create with ChatGPT**.

@@ -23,6 +23,14 @@ The [Android app](../platforms/android/) displays a linked home over a pinned TL
 
 The older `followUp` action answers read-only questions. With Keep talking enabled, `conversation` also allows a simple timer or a single grocery addition. The [widget builder](../src/core/widget-builder.ts) lets a kitchen screen or standalone tablet preview, edit and confirm a template. A PIN, when configured, authorizes that installation only. See [widget permissions](guide/catalog.md#spoken-ideas-and-shared-widgets).
 
+### Optional interpretation
+
+[Ask](../src/core/ask.ts) and the applet creator share one [Codex adapter](../src/core/codex-draft.ts). Each has separate permission to send text. An online saved PC home can opt into Ask for the current run and grant individual kitchen screens access. Session keys expire on a restart or revocation. A stale result cannot authorize a new command.
+
+The [intent contract](../src/core/ask-intent.ts) maps one phrase to a constrained proposal. The PC checks that local matching failed before calling the provider. Hub validates the result and handles facts locally. The user must confirm a proposed change or private view. The ordinary command path checks current access and handles retries. See the [linked screen check](../tests/hub-ask.e2e.mjs).
+
+Personal Tugboat owns private account access, longer conversations and work across services. It can use the task handoff below. The interpreter has no household tools, agent session or personal memory. If another client adopts these proposals, share the contract and fixtures while keeping permissions and execution in Hub.
+
 Use the [kitchen check](guide/README.md#kitchen-check) for human speech and real room noise. The [conversation tests](../tests/hub-conversation.e2e.mjs) and [widget tests](../tests/hub-widgets.e2e.mjs) use synthetic input.
 
 ## Household task handoff

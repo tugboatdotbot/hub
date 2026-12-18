@@ -131,6 +131,14 @@ By default, say the name for each request. For follow-ups, select **Keep talking
 
 Try “Set a timer for two minutes,” then “How much time is left on it?” Switch topics with “Add tea to my shopping list,” then “Could you also add green beans?” Saying just an item or a duration does not make a change.
 
+### Help with unfamiliar requests
+
+On an online, saved PC home, sign in to Codex with your ChatGPT plan. Open **More → Voice → Understanding requests with ChatGPT → Use ChatGPT for Ask**. This checks sign-in. It starts off each time Hub starts. On the PC, use **More → Access → Allow ChatGPT for Ask** for each trusted kitchen screen. Allow kitchen controls first.
+
+Try “Should I pack a raincoat tomorrow?” Hub tries local commands first. When it needs help, it sends the current words to ChatGPT. Hub gets the forecast locally. A proposed change or a request to open a private view needs a tap. Choose the suggested command, edit your request or close it. **Cancel** stops waiting and discards the answer. A request already sent can still count toward plan limits.
+
+**Turn off ChatGPT for Ask** on the PC ends access for every screen. **Stop ChatGPT for Ask** in Access ends it for one screen. A standalone tablet, sample or offline home uses local commands.
+
 ### Make a widget by voice
 
 Open **Today → Widgets** even if you have none yet. Choose **New checklist** or **New counter** to preview an example. **Edit details** lets you rename it and change checklist items, one per line. Choose **Update preview**, then **Install widget** when it looks right. If you leave during an edit, return through **Today → Widgets → Resume widget preview**. You can also start by speaking.
@@ -154,8 +162,9 @@ On a test home with weather, ask about tomorrow’s forecast with **Keep talking
 ## What leaves the home
 
 - **Updates.** A manual check or an enabled automatic check contacts GitHub over HTTPS. GitHub receives the network request, including your IP address and requested platform and channel. Hub sends no household content. Downloads also contact GitHub’s file servers.
-- **Weather.** Town search runs locally. Forecasts send coordinates to the US weather service. Aurora requests space weather without a location. Start the saved home with `--offline` to skip those downloads. That flag also disables direct ChatGPT creation. Other services have their own settings.
+- **Weather.** Town search runs locally. Forecasts send coordinates to the US weather service. Aurora requests space weather without a location. Start the saved home with `--offline` to skip those downloads. That flag also disables direct ChatGPT creation and interpretation. Other services have their own settings.
 - **Calendar.** Enabled calendars are fetched from their providers. Treat subscription URLs like passwords.
 - **Voice.** On a standalone tablet, English speech stays on the device. For a linked home with local recognition, the home computer processes speech in memory. While hands-free listening is on, the PC browser sends every phrase it hears to the local recognizer before checking the name. The foreground session lasts 15 minutes and lets an active exchange finish. A linked Android screen checks for the wake phrase on the device, then sends a matched request to the home computer. A false match can send speech. With Keep talking on, follow-up speech also goes to the home computer. Online browser or Android dictation can use an external service. Check the prompt before speaking.
-- **Creating applets.** Offline templates are the default. On a saved home PC, [Use ChatGPT](catalog.md#optional-ai-on-the-home-computer) checks the local Codex sign-in. It lasts until you turn it off or stop the home. **Create with ChatGPT** sends your idea. **Revise with ChatGPT** sends the new instruction. Both use your plan’s limits. A separate AI chat receives what you paste into it. Automatic sharing starts off. See [catalog review](catalog.md) and [external feeds](feeds.md).
+- **[Ask with ChatGPT](#help-with-unfamiliar-requests).** If enabled, an unfamiliar request from **Go**, **Speak** or the wake phrase can send the current text to ChatGPT. Anyone near an approved screen can use this, and a false wake is possible. Keep private details out of requests. Hub sends no audio, saved records or previous turns for interpretation. Follow-ups without the wake phrase stay local.
+- **Creating applets.** This has its own [ChatGPT controls](catalog.md#optional-ai-on-the-home-computer). On a saved online PC home, opening **Create from an idea** checks the local Codex sign-in unless paused. **Create with ChatGPT** sends the idea. **Revise with ChatGPT** sends the new instruction. Both use plan limits. **Turn off ChatGPT** pauses the creator until you resume or restart the home. **Start from a template** offers six manual choices. A separate AI chat receives what you paste into it. Automatic sharing starts off. See [catalog review](catalog.md) and [external feeds](feeds.md).
 - **Personal Tugboat.** A separate assistant can send selected tasks with an owner-specific key. Keep it private. See [how the handoff works](../ARCHITECTURE.md#household-task-handoff).
