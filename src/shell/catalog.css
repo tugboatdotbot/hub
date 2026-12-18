@@ -129,8 +129,13 @@ select { appearance: none; padding-right: 2.7rem; max-width: 15rem; text-overflo
 .provider, .check { color: var(--ink-label); font-size: var(--text-s); font-weight: var(--weight-strong); }
 .check { display: flex; align-items: baseline; }
 .check .icon { align-self: center; }
-.compose .provider { margin-bottom: var(--space-1); }
+.compose .field:has(.provider) { grid-template-columns: 1fr auto; align-items: center; }
+.compose .field textarea { grid-column: 1 / -1; }
+.compose .field .provider { grid-area: 1 / 2; }
+.compose .provider .icon { width: 1em; }
 .creator { max-width: 69rem; margin-inline: auto; }
+.resume { margin-top: var(--space-3); max-width: 100%; text-align: left; }
+.other-tools { border-top: var(--border) solid var(--rule); margin-top: var(--space-5); padding-top: var(--space-3); }
 .compose-grid { display: grid; align-items: start; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(var(--space-5), 4vw, 4rem); }
 .field { display: grid; gap: var(--space-2); font-weight: var(--weight-strong); }
 .field input, textarea { width: 100%; font-weight: 400; }
@@ -138,12 +143,15 @@ textarea { display: block; resize: vertical; line-height: 1.5; }
 input[type=file] { font-size: var(--text-s); }
 input::file-selector-button { background: var(--soft); border: none; font: inherit; padding: var(--space-2); color: var(--action); border-radius: var(--radius-s); }
 .prompt-note { font-size: var(--text-s); }
-.compose .actions { justify-content: flex-end; margin-top: var(--space-5); }
-.examples { margin-block: var(--space-4); }
+.compose .actions { margin-top: var(--space-4); }
+.compose .primary { margin-left: auto; }
+.examples .callout { margin-bottom: var(--space-4); scroll-margin-block: var(--space-4); }
+.examples .callout p { margin-block: var(--space-2); }
 .examples h2 { margin-bottom: var(--space-3); }
 .example { display: flex; width: 100%; gap: var(--space-3); justify-content: flex-start; text-align: left; border-color: transparent; border-bottom-color: var(--rule); border-radius: 0; background: transparent; padding-inline: var(--space-1); }
 .example .tile { width: 2.6rem; }
-.example .icon { margin-left: auto; transform: rotate(-45deg); }
+.example .muted { display: block; margin-top: var(--space-1); font-weight: 400; font-size: var(--text-s); line-height: var(--line); }
+.example .icon { margin-left: auto; }
 .submission { width: 100%; text-align: left; font-weight: 400; border: none; border-radius: 0; padding: 0; gap: var(--space-4); line-height: var(--line); }
 .submission p { margin-top: var(--space-1); }
 .submission strong { font-size: var(--text-l); }
@@ -236,7 +244,10 @@ dialog .actions { justify-content: flex-end; border-top: var(--border) solid var
   .hero::before { background: linear-gradient(90deg, var(--hero) 40%, transparent 80%); }
   .valley { width: 65%; }
   .editor { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); }
-  .compose-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .compose-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  .creator .intro { margin-block: var(--space-2) var(--space-4); }
+  .creator .compose .actions > button { flex: auto; padding-inline: var(--space-2); }
+  .creator .compose .actions { gap: var(--space-2); }
   .preview { position: static; }
   .preview-area { height: clamp(14rem, 36vh, 23rem); }
   .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }

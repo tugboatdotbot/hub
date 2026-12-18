@@ -147,8 +147,8 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await click("Clear filters");
   await link("Create with AI").tap();
   await heading("Create with AI");
-  await button("Remind me to water my plants at 6 pm").tap();
-  const prompt = page.locator("textarea");
+  const prompt = page.getByLabel("Describe your idea");
+  await prompt.fill("Remind me to water my plants at 6 pm");
   check("cloud disclosure by the prompt, no request while typing", /cloud AI/.test(await page.locator("#prompt-note").innerText()) &&
     calls.length === 1 && (await prompt.inputValue()).endsWith("6 pm"));
   await t.shot("create", page);
@@ -276,10 +276,37 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await page.setViewportSize({ width: 320, height: 650 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await fit("offline templates on a small phone");
-  await link("Create from an idea").tap();
-  await heading("Create from an idea");
+  await link("Create an applet").tap();
+  await heading("Create an applet");
   await fit("small phone creator");
   check("offline provider is identified", /locally/.test(await page.locator("#prompt-note").innerText()));
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  check("first phone view includes Create draft and a template", await button("Create draft").evaluate(b =>
+    b.getBoundingClientRect().bottom <= innerHeight && document.querySelector(".example").getBoundingClientRect().top < innerHeight));
+  await t.shot("phone-create", page);
+  const beforeEmpty = calls.length;
+  await click("Create draft");
+  check("an empty request suggests a template without a call",
+    calls.length === beforeEmpty && await prompt.evaluate(node => /template/.test(node.validationMessage)));
+  await click("Daily reminder Remind me to stretch at 4 pm");
+  await page.waitForURL("**#draft");
+  await link("Edit request").click();
+  await heading("Create an applet");
+  check("an example can be edited directly", await prompt.inputValue() === "Remind me to stretch at 4 pm");
+  await click("Counter Count cups of tea");
+  await page.waitForURL("**#draft");
+  check("an empty form also opens an offline template in one tap",
+    calls.at(-1).params.offline && calls.at(-1).params.prompt === "Count cups of tea");
+  await link("Edit request").click();
+  await heading("Create an applet");
+  check("Edit request offers the latest starter when there was no original idea",
+    await prompt.inputValue() === "Count cups of tea");
+  await click("Create draft");
+  await page.waitForURL("**#draft");
+  check("a templates-only form always requests offline processing", calls.at(-1).params.offline === true);
+  await link("Edit request").click();
+  await heading("Create an applet");
   let release;
   holdDraft = new Promise((resolve) => { release = resolve; });
   await page.locator("textarea").fill("Feed the dog");
@@ -315,7 +342,7 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   state.provider = "Cloud · ChatGPT via Codex on this PC";
   await page.goto(t.brain.url + "catalog#create");
   await page.reload();
-  await heading("Create from an idea");
+  await heading("Create an applet");
   check("a linked phone sees only templates for a personal PC connection", (await page.locator(".provider").innerText()).includes("Offline"));
   await page.locator("textarea").fill("Make a garden checklist");
   await click("Create draft");
@@ -330,9 +357,19 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await page.waitForURL("**#draft");
   check("personal creation explicitly targets the account", calls.at(-1).params.via === "chatgpt");
   await page.goto(t.brain.url + "catalog#create");
-  await page.locator("textarea").fill("Another offline checklist");
+  const ideaField = page.getByLabel("Describe your idea");
+  await ideaField.fill("Another offline checklist");
   await click("Use offline templates");
   await page.waitForURL("**#draft");
-  check("the offline button makes no personal request", calls.at(-1).params.offline && !calls.at(-1).params.via);
+  check("the offline button makes no personal request", calls.at(-1).params.offline && !calls.at(-1).params.via &&
+    calls.at(-1).params.prompt === "Another offline checklist");
+  await link("Edit request").click();
+  await click("Counter Count cups of tea");
+  await page.waitForURL("**#draft");
+  const example = calls.at(-1).params;
+  check("examples use only the example text offline, even with a personal connection",
+    example.prompt === "Count cups of tea" && example.offline && !example.via);
+  await link("Edit request").click();
+  check("an example preserves the typed idea", await ideaField.inputValue() === "Another offline checklist");
   check("no page errors", !errors.length, errors.join(" "));
 });

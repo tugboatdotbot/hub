@@ -127,10 +127,61 @@ await runCheck({ id: "catalog-live", shots: "previews/v0.2/library", brain: { la
   await wall.waitForFunction(() => !window.__shell.state().library.cards.length, null, { timeout: 5000 });
   t.check("removal clears Today and the scheduled card", !(await t.state()).signals["library-" + x.id]);
   await page.goto(t.brain.url + "catalog#create");
-  await page.locator("textarea").fill("Private idea for a friend");
+  const idea = "  Show live train arrivals\nfor the station  ";
+  const field = page.getByLabel("Describe your idea");
+  await field.fill(idea);
+  await btn("Create draft");
+  const help = page.getByRole("group", { name: /offline template/i });
+  await help.waitFor();
+  t.check("a template miss offers local help without losing the idea", await field.inputValue() === idea &&
+    await help.evaluate((el) => document.activeElement === el) && !await page.getByRole("alert").isVisible());
+  await btn("Checklist Make a checklist with keys and wallet");
+  t.check("an example opens an editable preview without installing", await page.getByLabel("List items, one per line").inputValue() === "keys\nwallet" &&
+    !(await t.state()).library.cards.length);
+  await page.getByRole("link", { name: "Edit request" }).click();
+  t.check("returning from a preview restores the exact idea", await field.inputValue() === idea);
+  await btn("Create draft");
+  await btn("Edit idea");
+  await field.fill("Make a reminder to stretch at 4 pm");
+  t.check("editing clears the old hint", !await help.isVisible());
+  await btn("Create draft");
+  t.check("the reworded reminder reaches review", await page.getByLabel("Time", { exact: true }).inputValue() === "16:00");
+  const edited = page.getByLabel("Title", { exact: true });
+  await edited.fill("Afternoon stretch");
+  await btn("Friday");
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await btn("Counter Count cups of tea");
+  await btn("Keep draft");
+  await page.getByRole("link", { name: "Resume draft · Afternoon stretch" }).click();
+  t.check("backing out of replacement keeps title and weekday edits",
+    await edited.inputValue() === "Afternoon stretch" &&
+    await page.getByRole("button", { name: "Friday" }).getAttribute("aria-pressed") === "false");
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await field.fill("Make a shopping list for milk and eggs");
+  await btn("Create draft");
+  await btn("Replace draft");
+  t.check("only explicit replacement opens the new list without installing",
+    await page.getByLabel("List items, one per line").inputValue() === "milk\neggs" &&
+    !(await t.state()).library.cards.length);
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await field.fill("Show train times");
+  await btn("Create draft");
+  await help.waitFor();
+  t.check("train times never become a counter", await field.inputValue() === "Show train times" && !await page.locator("iframe").count());
+  await field.fill(idea);
+  await btn("Create draft");
+  await help.waitFor();
   await btn("Use an AI chat");
   const guide = await page.getByLabel("Instructions for an AI chat").inputValue();
-  t.check("chat instructions have the contract only", guide.includes("Schema") && !guide.includes("Private idea"));
+  t.check("chat instructions have the contract only", guide.includes("Schema") && !guide.includes("train arrivals"));
+  await page.getByRole("dialog").getByText("Import", { exact: true }).click();
+  await page.getByLabel("Recipe JSON").fill('{"invalid":true}');
+  await btn("Review import");
+  await page.getByRole("alert").waitFor();
+  await page.getByRole("link", { name: "Back to your idea" }).click();
+  t.check("failed import restores the exact idea and clears the old error",
+    await field.inputValue() === idea && !await page.getByRole("alert").isVisible());
+  await btn("Use an AI chat");
   await page.getByRole("dialog").getByText("Import", { exact: true }).click();
   const raw = readFileSync(new URL("../src/core/garden.json", import.meta.url), "utf8");
   await page.getByLabel("Recipe JSON").fill("```json\n" + raw + "```");
