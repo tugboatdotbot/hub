@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,rmSync} from "node:fs";
+import {mkdtempSync,rmSync,readFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath} from "node:url";
@@ -21,16 +21,21 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
     t.after(()=>{if(child.exitCode===null)child.kill();});
     return {
       async call(action:string,params={},status=200){
+        return (await this.response(action,params,status)).result;
+      },
+      async response(action:string,params={},status=200){
         child.stdin.write(JSON.stringify({action,params})+"\n");
         const response=JSON.parse((await lines.next()).value!);
         assert.equal(response.status,status,response.error);
-        return response.result;
+        return response;
       },
       async close(){child.stdin.end();assert.equal((await done)[0],0);}
     };
   }
   const app=launch();
-  const first=await app.call("home");
+  const initial=await app.response("home");
+  assert.deepEqual(initial.feedback,{enabled:false,manage:true});
+  const first=initial.result;
   assert.equal(first.screen,"local");
   assert.equal(first.kitchen,true);
   assert.equal(first.setup,undefined);
@@ -55,10 +60,29 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   assert.equal((await app.call("conversation",{text:"Make a gardening widget"})).kind,"review");
   const pending=await app.call("widgetExample",{example:"counter"});
   assert.equal(pending.kind,"widgetDraft");
+  await app.call("feedbackSet",{enabled:true});
+  const bad=await app.response("command",{text:"Why are the stars green?"},400);
+  assert.equal(bad.feedback.reported,false);
+  const spoken=await app.response("voiceShortcut",{text:"Why are the stars green?"});
+  assert.equal(spoken.feedback.reported,false);
+  const answer=await app.response("voiceShortcut",{text:"What time is it?"});
+  assert.equal((await app.call("feedbackList")).entries.length,2);
+  const wrong=await app.call("feedbackWrong",{id:answer.feedback.id});
+  assert.equal(wrong.reported,true);
+  const image="data:image/jpeg;base64,"+readFileSync(new URL("../assets/previews/guide.jpg",import.meta.url)).toString("base64");
+  const input={text:"Menu is too small",image,requestId:"tablet-report-001"};
+  await app.call("command",input,413);
+  await app.call("feedbackReport",{...input,image:"x".repeat(352*1024)},413);
+  const report=await app.call("feedbackReport",input);
+  assert.equal(report.reported,true);
+  assert.deepEqual(await app.call("feedbackImage",{id:report.id}),{image});
   await app.close();
   // Launch the same child with no database path. A demo cannot read or
   // modify the "Travel" widget in this temporary home.
   const demo=launch(true);
+  assert.equal((await demo.response("home")).feedback,undefined);
+  for(const action of ["feedbackSet","feedbackReport","feedbackImage","feedbackList","feedbackWrong","feedbackDelete","feedbackClear"])
+    await demo.call(action,{enabled:true},403);
   const family=await demo.call("home");
   assert.equal(family.sample,true);
   assert.ok(family.weather?.title&&family.events.length);
@@ -87,6 +111,16 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   assert.equal(fresh.timers.length,0);
   await reset.close();
   const again=launch();
+  assert.deepEqual((await again.response("home")).feedback,{enabled:true,manage:true});
+  const rows=(await again.call("feedbackList")).entries;
+  assert.equal(rows.length,4);
+  assert.ok(rows.every((row:any)=>!row.image));
+  await again.call("feedbackWrong",{id:answer.feedback.id},409);
+  await again.call("feedbackDelete",{id:report.id});
+  await again.call("feedbackImage",{id:report.id},409);
+  await again.call("feedbackClear");
+  assert.equal((await again.call("feedbackList")).entries.length,0);
+  await again.call("feedbackSet",{enabled:false});
   const saved=await again.call("home");
   assert.equal(saved.demoLights,undefined);
   assert.equal(saved.shopping.items.length,0);

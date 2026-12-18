@@ -11,6 +11,8 @@ import {Wall,SAMPLE_FAMILY} from "../src/core/wall.ts";
 import {WALL} from "../src/core/lock.ts";
 import {Refusal} from "../src/core/refusal.ts";
 import {hubRequest} from "../src/core/hub.ts";
+import {feedbackAction,feedbackState,offerFeedback} from "../src/core/feedback.ts";
+import {turnFeedback} from "../src/core/turn-feedback.ts";
 
 const actions=new Set(["home","history","voiceShortcut","conversation","followUp","command",
   "widgetExample","changeWidget","installWidget","widgetTap","startTimer","cancelTimer","dismissTimer",
@@ -24,6 +26,11 @@ const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.met
 const wall=new Wall(db,registry,{tickMs:30000,test:false,weather:demo,space:false,
   ...(demo?{calendarSample:true,weatherSample:true,
     fetcher:sampleFetcher(fileURLToPath(new URL("../tests/fixtures",import.meta.url)),"rain",3)}:{})});
+if(!demo){
+  offerFeedback(wall,process.argv[2]);
+  for(const name of ["feedbackList","feedbackSet","feedbackWrong","feedbackReport","feedbackImage","feedbackDelete","feedbackClear"])
+    actions.add(name);
+}
 const lights={kitchen:true,porch:false};
 if(demo){
   const people=wall.changeSettings({people:SAMPLE_FAMILY}).people;
@@ -42,9 +49,7 @@ function demoLight(room,on){
   lights[room]=on;
   return {kind:"demoLight",message:"The "+room+" light is "+(on?"on":"off")+" in this demo."};
 }
-function request(line){
-  if(line.length>32768)throw new Refusal(413,"Choose a shorter request.");
-  const {action,params={}}=JSON.parse(line);
+function request(action,params){
   if(demo&&action==="demoLight")return demoLight(params?.room,params?.on);
   if(demo&&["command","voiceShortcut","conversation"].includes(action)&&typeof params?.text==="string"){
     const m=/^(?:please )?(?:turn|switch) (?:(on|off) )?(?:the )?(kitchen|porch) lights?(?: (on|off))?[.!?]?$/i.exec(params.text.trim());
@@ -52,6 +57,7 @@ function request(line){
   }
   if(!actions.has(action)||!params||typeof params!=="object"||Array.isArray(params))
     throw new Refusal(403,"This control isn’t available in a tablet home.");
+  if(action.startsWith("feedback"))return feedbackAction(wall,WALL,action,params);
   const asking=["command","voiceShortcut","conversation"].includes(action);
   const result=hubRequest(wall,WALL,action,asking?{...params,widgetBuilder:params.widgetBuilder==="resume"?"resume":true}:params);
   if(asking&&result.kind==="applet")return {kind:"review",needsEdit:true,
@@ -66,11 +72,20 @@ function request(line){
 wall.start();
 try{
   for await(const line of createInterface({input:process.stdin,crlfDelay:Infinity})){
-    let response;
-    try{response={status:200,ok:true,result:request(line)};}
-    catch(e){
+    let response,action,params;
+    try{
+      const size=Buffer.byteLength(line);
+      if(size>352*1024)throw new Refusal(413,"Choose a smaller report.");
+      ({action,params={}}=JSON.parse(line));
+      if(size>32768&&action!=="feedbackReport")throw new Refusal(413,"Choose a shorter request.");
+      const result=request(action,params);
+      const feedback=action==="home"?feedbackState(wall,WALL):turnFeedback(wall,WALL,action,params,result);
+      response={status:200,ok:true,result,feedback};
+    }catch(e){
       response=e instanceof Refusal?{status:e.status,ok:false,code:e.code,error:e.message}:
         {status:400,ok:false,error:"Check the request and try again."};
+      if(e instanceof Refusal&&e.code==="unrecognized")
+        response.feedback=turnFeedback(wall,WALL,action,params,undefined,e);
     }
     process.stdout.write(JSON.stringify(response)+"\n");
   }

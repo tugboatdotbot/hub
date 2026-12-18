@@ -102,6 +102,14 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
     await released;
   }
   await catalog(origin,false);
+  // A saved offline home offers feedback without signing in. Only the
+  // owner's explicit opt-in should survive the stop and package change.
+  const feedbackFile=join(profile,"Tugboat Hub","Home","household.sqlite3.feedback.sqlite3");
+  assert.equal(existsSync(feedbackFile),false);
+  assert.deepEqual(await call("feedbackSet",{enabled:true}),{enabled:true,manage:true});
+  assert.equal(existsSync(feedbackFile),true);
+  await call("command",{text:"Why are the stars green?"},origin,"",400);
+  assert.equal((await call("feedbackList")).entries.length,1);
   const history=await call("history");
   assert.ok(history.notes[0].title.startsWith("v"+history.version+" "));
   const shippedNotes=readFileSync(join(installer,"CHANGELOG.md"),"utf8");
@@ -130,6 +138,8 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
   const demo=await start(["--choose"],installer,"1","desktop");
   await catalog(demo,false);
   const sample=await call("home",{},demo);
+  await call("feedbackList",{},demo,"",403);
+  await call("feedbackSet",{enabled:true},demo,"",403);
   assert.ok(sample.demo&&sample.tasks.every((t:any)=>t.text!=="Pack the picnic"));
   await stop();
   const updated=join(dir,"version two");
@@ -170,7 +180,15 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
   await call("command",timer,phone,cookie,403);
   await call("command",milk,phone,cookie,403);
   await call("voiceShortcut",timer,phone,cookie,403);
+  const report={text:"Test label",requestId:"packaged-feedback"};
+  await call("feedbackReport",report,phone,cookie,403);
   await call("allowKitchen",{device:screen.id});
+  assert.equal((await call("feedbackReport",report,phone,cookie)).reported,true);
+  await call("feedbackList",{},phone,cookie,403);
+  assert.deepEqual((await call("feedbackList")).entries.map((r:any)=>r.reason),["bug","unknown"]);
+  await call("feedbackSet",{enabled:false});
+  await call("feedbackReport",report,phone,cookie,403);
+  assert.deepEqual((await call("feedbackList")).entries,[]);
   assert.equal((await call("voiceShortcut",{text:"Add task clean kitchen",quick:false},phone,cookie)).kind,"review");
   assert.equal((await call("voiceShortcut",{text:"Show my calendar"},phone,cookie)).kind,"review");
   assert.equal((await call("voiceShortcut",timer,phone,cookie)).kind,"timer");
