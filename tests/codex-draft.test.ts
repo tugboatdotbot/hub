@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { authoringEnvironment, chatGptRecipe, chatGptStatus, chatGptStructured, windowsCodex } from "../src/core/codex-draft.ts";
+import { readProposal, authoringEnvironment, chatGptRecipe, chatGptStatus, chatGptStructured, windowsCodex } from "../src/core/codex-draft.ts";
 import { modelEntry } from "../src/core/studio.ts";
 import { Library } from "../src/core/library.ts";
 import { openDatabase } from "../src/core/db.ts";
@@ -103,6 +103,7 @@ test("one typed idea travels on stdin in an ephemeral, read-only session and ret
     if (args[0] === "login") return "Logged in using ChatGPT\n";
     assert.equal(args[0], "exec");
     for (const option of [
+      "--json",
       "--ephemeral",
       "read-only",
       "--ignore-user-config",
@@ -162,4 +163,50 @@ test("a linked device and a stale offline form cannot spend the owner's allowanc
   assert.match((await c.request("starter", { id: "checklist" }, false)).why, /Local template/);
   assert.equal((await c.request("balcony")).item.config.title, "Balcony Garden Checklist");
   assert.equal(c.live(Date.now()).cards.length, 0);
+});
+
+test("proposal waits for one successful terminal event across arbitrary chunks", () => {
+  const message = JSON.stringify({ title: "Café du matin" });
+  const item = JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: message } });
+  const start = '{"type":"thread.started"}\r\n{"type":"turn.started"}\n';
+  const end = '{"type":"turn.completed"}\n';
+  const seen: string[] = [];
+  const read = readProposal(text => seen.push(text));
+  for (const ch of start + '{"type":"item.completed","item":{"type":"reasoning"}}\n' + item + "\r\n" + end.trim()) read(ch);
+  assert.deepEqual(seen, []);
+  read("\n");
+  read(end + item + "\n" + end);
+  assert.deepEqual(seen, [message]);
+  for (const invalid of [
+    item + "\n" + end, start + end, start + item, start + item + "\n",
+    ...[item, "bad", "null", '{"type":"turn.failed"}', '{"type":"error"}',
+      '{"type":"item.started","item":{"type":"command_execution"}}', '{"type":"turn.started"}',
+      " ".repeat(256 * 1024)].map(line => start + item + "\n" + line + "\n" + end)
+  ]) {
+    const got: string[] = [];
+    readProposal(text => got.push(text))(invalid);
+    assert.deepEqual(got, []);
+  }
+});
+
+test("response can finish before process cleanup and cancellation wins over a late result", async () => {
+  const done = Promise.withResolvers<void>();
+  let directory = "";
+  const result = await chatGptStructured("Rules", {}, "example", "intent", async (_args, dir, input, _signal, close) => {
+    if (!input) return "Logged in using ChatGPT";
+    directory = dir;
+    close!(done.promise);
+    return '{"kind":"date"}';
+  });
+  assert.deepEqual(result, { kind: "date" });
+  assert.ok(existsSync(join(directory, "recipe.schema.json")));
+  done.resolve();
+  for (let i = 0; i < 100 && existsSync(directory); i++) await new Promise(r => setTimeout(r, 10));
+  assert.ok(!existsSync(directory));
+  const cancel = new AbortController();
+  await assert.rejects(chatGptStructured("Rules", {}, "example", "intent", async (_a, _d, input) => {
+    if (!input) return "Logged in using ChatGPT";
+    cancel.abort();
+    return '{"kind":"timer"}';
+  }, cancel.signal), { name: "AbortError" });
 });
