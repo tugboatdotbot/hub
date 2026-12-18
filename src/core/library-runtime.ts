@@ -82,6 +82,16 @@ function compareAir(f: Readings) {
   if (outside >= inside - 1) return "Little cooling from outside";
   return "Cooler outside · " + Math.round(humidity) + "% humidity indoors";
 }
+// Resolve the start on this local date once, then use elapsed time. A
+// repeated hour chooses the earlier instant. A skipped time moves forward
+// by the size of the gap. Recomputing on the next date ends late reminders.
+function dailyWindow(date: Date, time: string) {
+  const start = new Date(date.getTime());
+  start.setHours(Number(time.slice(0, 2)), Number(time.slice(3)), 0, 0);
+  const elapsed = date.getTime() - start.getTime();
+  return elapsed >= 0 && elapsed < 60 * 60_000;
+}
+
 export function view(entry: Entry, t: number, feeds: Readings, old?: Progress) {
   const { recipe: r, config: c } = entry;
   const state = progress(t, old);
@@ -111,13 +121,11 @@ export function view(entry: Entry, t: number, feeds: Readings, old?: Progress) {
           ? (airCheck ?? "Waiting for current temperature, humidity, rain and air readings")
           : rows.map((row) => (row.status === "fresh" ? row.summary : row.name + " · " + row.status)).join("  /  ");
   const date = new Date(t);
-  const mins = date.getHours() * 60 + date.getMinutes();
-  const from = c.time ? Number(c.time.slice(0, 2)) * 60 + Number(c.time.slice(3)) : 0;
   const sunset = reading(feeds, "daylight", "sunset");
   // A late-night reminder ends when daily progress rolls over at midnight.
   const scheduled =
     r.when === "daily"
-      ? (!c.days || c.days.includes(date.getDay())) && mins >= from && mins < from + 60
+      ? (!c.days || c.days.includes(date.getDay())) && dailyWindow(date, c.time ?? "00:00")
       : r.when === "rain"
         ? (reading(feeds, "weather", "rainPct") ?? -1) >= 50
         : r.when === "storm"
