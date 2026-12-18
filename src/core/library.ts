@@ -53,21 +53,23 @@ type LibraryData = {
   catalog: Recipe[];
   optIn: string | null;
 };
-type Settings = { model?: Model; catalog?: Remote; chatGptStatus?: () => Promise<ChatGptStatus> };
+type Settings = { model?: Model; modelIssue?: boolean; catalog?: Remote; chatGptStatus?: () => Promise<ChatGptStatus> };
 function settings(): Settings {
   if (process.argv.includes("--test")) return {};
   const cfg: Settings = {};
-  // A typo in optional configuration cannot prevent the wall from starting.
-  try {
-    cfg.model = process.argv.includes("--chatgpt") ? { chatgpt: true } : configuredModel();
-  } catch {
-    console.warn("Check the Meadow AI configuration. Using offline templates.");
-  }
-  // Only the saved PC launcher grants this capability. No browser input,
-  // transferred settings or environment variable can enable setup.
+  // An explicit ChatGPT launch still needs the local sign-in check. Never
+  // substitute a different provider when a custom model is misconfigured.
+  const personal = process.argv.includes("--chatgpt");
   const excluded = ["--demo", "--offline", "--no-weather", "--weather-sample", "--space-sample", "--calendar-sample"];
-  if (!cfg.model && process.argv.includes("--allow-chatgpt-setup") && !excluded.some(flag => process.argv.includes(flag))) {
-    cfg.chatGptStatus = chatGptStatus;
+  const saved = process.argv.includes("--allow-chatgpt-setup") && !excluded.some(flag => process.argv.includes(flag));
+  if (!process.argv.includes("--offline")) {
+    try {
+      if (!personal) cfg.model = configuredModel();
+      if (!cfg.model && (personal || saved)) cfg.chatGptStatus = chatGptStatus;
+    } catch {
+      cfg.modelIssue = true;
+      console.warn("Check the Hub AI service address, model name and key. Applet creation with AI is unavailable.");
+    }
   }
   try {
     if (process.env.MEADOW_CATALOG_URL) cfg.catalog = remote(process.env.MEADOW_CATALOG_URL, process.env.MEADOW_SUBMISSION_KEY);
@@ -271,6 +273,7 @@ export class Library {
       autoShare: this.automatic(),
       provider: modelLabel(this.model(localHost)),
       ...(this.canSetUp(localHost) ? { chatGptSetup: true } : {}),
+      ...(localHost && this.config.modelIssue ? { modelIssue: true } : {}),
       remote: !!this.config.catalog?.key,
       canBrowse: !!this.config.catalog,
       community: this.config.catalog ? new URL(this.config.catalog.base).host : undefined,
@@ -428,13 +431,14 @@ export class Library {
       return offer(modelEntry(garden), "An example created in an AI chat. Check the steps and pick a time for your home.");
     if (action === "draft") {
       // Older screens requested local interpretation. Never forward those words to a model.
-      if (p.offline === true) throw new Refusal(409, "Choose a template to work offline. To describe an applet, use Create with AI.", "ai-unavailable");
+      if (p.offline === true || p.via === "offline") throw new Refusal(409, "Choose a template to work offline. To describe an applet, use Create with AI.", "ai-unavailable");
       const model = this.model(localHost);
-      if (p.via === "ai" && !model) throw new Refusal(409, "AI is unavailable. Check the connection and try again.", "ai-unavailable");
+      if (!model && localHost && this.config.modelIssue)
+        throw new Refusal(409, "Check the AI service address, model name and key on the home PC, then restart Hub.", "ai-unavailable");
       if (model && "chatgpt" in model) {
         ensure(localHost && p.via === "chatgpt", "Use the ChatGPT button on the host PC, or choose a template.");
       } else if (p.via === "chatgpt") {
-        throw Error("ChatGPT is off. Reopen the catalog on the host PC.");
+        throw new Refusal(409, "ChatGPT is off. Open Create with AI on the host PC to check sign-in.", "ai-unavailable");
       }
       if (model) {
         ensure(!this.inFlight.has("model") && Date.now() - this.lastModel >= 3000, "Wait a moment before asking again.");

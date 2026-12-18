@@ -43,6 +43,14 @@ export async function exchange(target: Remote, path: string, body?: unknown, tim
     });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
+      if ("model" in target) {
+        if ([401, 403].includes(response.status))
+          throw new Refusal(409, "The AI service denied access. Ask whoever set up Hub to check the key and model access on the home PC.", "ai-unavailable");
+        if (response.status === 404)
+          throw new Refusal(409, "The AI service couldn’t find that model or address. Check both on the home PC.", "ai-unavailable");
+        if (response.status === 429)
+          throw new Refusal(429, "The AI service has reached a usage limit. Try again later or use a template.", "ai-unavailable");
+      }
       throw Error();
     }
     let size = 0;
@@ -53,7 +61,11 @@ export async function exchange(target: Remote, path: string, body?: unknown, tim
       chunks.push(Buffer.from(bytes));
     }
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    if ("model" in target) throw new Refusal(503, target.local
+      ? "The local AI didn’t respond correctly. Check that the model is running on the home PC, then try again."
+      : "The AI service didn’t respond correctly. Check the home PC’s internet connection and try again.", "ai-unavailable");
     throw new Error("The configured service did not return a usable response. Check the service and try again.");
   }
 }
@@ -122,9 +134,12 @@ export function chatBrief(revising = false) {
 }
 export type Model = (Remote & { model: string; jsonOnly?: boolean }) | { chatgpt: true };
 export function configuredModel(env: NodeJS.ProcessEnv = process.env): Model | undefined {
-  if (!env.MEADOW_AI_MODEL) return;
+  if (!env.MEADOW_AI_MODEL) {
+    ensure(!env.MEADOW_AI_BASE && !env.MEADOW_AI_KEY && !env.MEADOW_AI_FORMAT, "Set the model name on the home PC.");
+    return;
+  }
   const endpoint = remote(env.MEADOW_AI_BASE || "https://api.openai.com/v1", env.MEADOW_AI_KEY);
-  ensure(endpoint.local || !!endpoint.key, "Set the Meadow model key on the brain.");
+  ensure(endpoint.local || !!endpoint.key?.trim(), "Set the Meadow model key on the brain.");
   return { ...endpoint, model: clean(env.MEADOW_AI_MODEL, 120), jsonOnly: env.MEADOW_AI_FORMAT === "json" };
 }
 export function modelLabel(model?: Model) {
@@ -185,7 +200,9 @@ function checkLabel(label: unknown) {
 }
 export function modelEntry(raw: any): Entry {
   fields(raw, Object.keys(responseFields));
-  ensure(raw.supported === true, "That request needs a building block Meadow does not have yet.");
+  if (raw.supported === false)
+    throw new Refusal(400, "Hub can’t build that applet yet. Try a checklist, counter, reminder or briefing using the readings in Sources.", "unsupported-idea");
+  ensure(raw.supported === true, "The AI returned an incomplete recipe.");
   ensure(
     typeof raw.title === "string" && Array.isArray(raw.items) && typeof raw.time === "string",
     "The draft needs a title and setup."

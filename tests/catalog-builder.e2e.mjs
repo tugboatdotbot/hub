@@ -20,7 +20,8 @@ const provider = createServer(async (req, res) => {
   const body = JSON.parse(raw);
   const contract = body.response_format?.json_schema;
   calls.push({ body, path: req.url, method: req.method });
-  const answer = contract?.name === "meadow_recipe" ? recipe : edit;
+  const answer = body.messages.at(-1).content === "Show live train arrivals" ? { supported: false }
+    : contract?.name === "meadow_recipe" ? recipe : edit;
   // Model latency spans the existing 3-second guard between requests.
   if (calls.length === 1) await delay(3050);
   res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] }));
@@ -175,9 +176,25 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   t.check("the full editor opens separately without changing the widget or starting a model request",
     await editor.evaluate(() => !window.opener) && await snack.isChecked() && calls.length === 2);
   await editor.close();
+  // Incomplete custom settings must not look like a working connection
+  // or silently switch this home to another provider.
+  await page.goto("about:blank");
+  delete process.env.MEADOW_AI_MODEL;
+  process.env.MEADOW_AI_KEY = "fictional-config-key";
+  await t.brain.restart();
+  await page.goto(t.brain.url + "catalog#create");
+  const setup = page.locator(".ai-panel");
+  await setup.getByText("AI setup is incomplete").waitFor();
+  const invalid = await list();
+  t.check("bad settings explain the fix before typing without exposing keys or contacting a model",
+    invalid.modelIssue && !invalid.chatGptSetup && !JSON.stringify(invalid).includes("fictional-config-key") &&
+    /model name and key/.test(await setup.innerText()) && !await form.count() && calls.length === 2);
+  await button("Checklist Make a checklist with keys and wallet").click();
+  await tasks.waitFor();
+  t.check("a setup problem leaves the templates usable", await tasks.inputValue() === "keys\nwallet" && calls.length === 2);
+  delete process.env.MEADOW_AI_KEY;
   // An offline host can review a full chat reply and a second reply without
   // a connector, a shared transcript, or a change to the installed widget.
-  delete process.env.MEADOW_AI_MODEL;
   delete process.env.MEADOW_AI_BASE;
   await page.goto("about:blank");
   await t.brain.restart();
@@ -193,5 +210,17 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   t.check("AI off supports both manual chat imports with no automatic requests or installs",
     offline.provider === "Offline templates" && !await change.count() && calls.length === 2 &&
     await clock.inputValue() === "16:30" && offline.items.filter(x => x.installed && !x.builtin).length === 1);
+  await page.goto("about:blank");
+  process.env.MEADOW_AI_BASE = "http://127.0.0.1:" + provider.address().port + "/v1";
+  process.env.MEADOW_AI_MODEL = "synthetic";
+  await t.brain.restart();
+  await page.goto(t.brain.url + "catalog#create");
+  await form.fill("Show live train arrivals");
+  await button("Create with AI").click();
+  await button("Edit idea").click();
+  t.check("an unsupported idea invites editing without retrying or offering an unrelated draft",
+    calls.length === 3 && await form.inputValue() === "Show live train arrivals" &&
+    await form.evaluate(field => field === document.activeElement) && !await button("Try again").count() &&
+    !await page.locator("iframe").count());
   t.check("no page exceptions", !t.errors.length, t.errors.join(" "));
 });

@@ -371,6 +371,12 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await page.setViewportSize({ width: 320, height: 650 });
   await fit("ChatGPT sign-in help");
   login = "ready";
+  await page.evaluate(() => Object.defineProperty(navigator, "onLine", { value: false, configurable: true }));
+  await click("Check again");
+  await panel.getByText(/Reconnect this PC/).waitFor();
+  check("a local sign-in alone cannot start a cloud draft when the PC is offline",
+    !await prompt.count() && !await button("Create with ChatGPT").count() && await button("Counter Count cups of tea").isVisible());
+  await page.evaluate(() => { delete navigator.onLine; });
   await click("Check again");
   await button("Create with ChatGPT").waitFor();
   check("successful recheck needs no enable step", !await button("Use ChatGPT").count() && await prompt.isVisible());
@@ -396,6 +402,19 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await page.getByText("No new draft was created").waitFor();
   check("service failure preserves text and makes no automatic second request", await prompt.inputValue()===exact &&
     calls.length===start+1 && calls.at(-1).params.via==="chatgpt" && !await page.locator("iframe").count());
+  login = "signed-out";
+  await click("Check sign-in");
+  await button("Check again").waitFor();
+  check("a lost sign-in preserves the exact idea while explaining the next step",
+    await page.getByLabel("Your idea", {exact:true}).inputValue()===exact && /sign in with ChatGPT/.test(await panel.innerText()) &&
+    !await button("Create with ChatGPT").count() && calls.length===start+2);
+  login = "ready";
+  await click("Check again");
+  await button("Create with ChatGPT").waitFor();
+  check("recovering a sign-in does not send the idea", await prompt.inputValue()===exact && calls.length===start+3);
+  fail="draft";
+  await click("Create with ChatGPT");
+  await page.getByText("No new draft was created").waitFor();
   await click("Try again");
   await page.waitForURL("**#draft");
   check("retry explicitly uses the same account and prompt", calls.at(-1).params.via==="chatgpt" && calls.at(-1).params.prompt===exact.trim());

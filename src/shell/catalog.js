@@ -312,11 +312,12 @@ function ideaPanel() {
   box.append(heading, state, content);
   const canCheck = data.chatGptSetup && !window.MEADOW_PHONE;
   const messages = {
-    missing: "Hub couldn’t find Codex on this PC. Install the Codex CLI and sign in with ChatGPT. Then check again.",
+    missing: "Hub couldn’t find Codex on this PC. Ask whoever set up Hub to install the Codex CLI and sign in with ChatGPT. Then check again.",
     "signed-out": "Open Codex on this PC and sign in with ChatGPT. Then check again here.",
     "api-key": "Codex is using an API key. Sign in with ChatGPT in Codex to use your plan here.",
     unavailable: "Hub couldn’t check the Codex sign-in. Make sure Codex opens on this PC, then check again.",
-    off: "You turned off ChatGPT for applets. You can turn it back on here.",
+    off: "Choose Use ChatGPT to check sign-in and turn it back on for applets.",
+    disconnected: "Reconnect this PC to the internet, then check again. Templates work offline.",
   };
   function say(message, glyph = "info") {
     state.replaceChildren(icon(glyph), el("span", "", message));
@@ -330,7 +331,7 @@ function ideaPanel() {
     catch { result = { status: "unavailable", provider: "Offline templates" }; }
     if (view !== initial || !box.isConnected) return;
     data.provider = result.provider;
-    show(result.enabled ? "ready" : result.status);
+    show(result.enabled && navigator.onLine === false ? "disconnected" : result.status);
     if (focus) state.focus({ preventScroll: true });
   }
   function show(status) {
@@ -339,13 +340,15 @@ function ideaPanel() {
     const ready = !provider.startsWith("Offline") && (!canCheck || status === "ready");
     content.replaceChildren();
     if (ready) {
-      say(chatgpt ? "ChatGPT ready on this PC" : provider, provider.startsWith("Cloud") ? "cloud" : "locked");
+      say(chatgpt ? "Signed in to ChatGPT on this PC" : "Configured · " + provider, provider.startsWith("Cloud") ? "cloud" : "locked");
     } else {
       const off = status === "off";
-      say(off ? "ChatGPT is off" : canCheck ? "ChatGPT needs attention" : "AI unavailable here", "locked");
-      const reason = canCheck ? messages[status] || messages.unavailable : window.MEADOW_PHONE
-        ? "Use Create with AI on the PC running this home. You can edit a template here."
-        : "Open a saved home on an online PC to use ChatGPT. Templates work here without AI.";
+      say(off ? "ChatGPT is off" : data.modelIssue ? "AI setup is incomplete"
+        : canCheck ? "ChatGPT needs attention" : "AI unavailable here", "locked");
+      const reason = canCheck ? messages[status] || messages.unavailable
+        : window.MEADOW_PHONE ? "On the home PC, open Today → Widgets → Create with AI. You can edit a template here."
+        : data.modelIssue ? "Ask whoever set up Hub to check the AI service address, model name and key on this PC, then restart Hub. Templates still work."
+        : "Open your saved home on an online PC and choose Today → Widgets → Create with AI. Templates work here without AI.";
       content.append(text(reason));
       if (canCheck) content.append(button(off ? "Use ChatGPT" : "Check again",
         () => check(off ? { enabled: true } : { open: true }), off ? "spark" : "refresh", "secondary"));
@@ -390,11 +393,15 @@ function ideaPanel() {
         replacingDraft(() => {
           failure.hidden = true;
           openDraft("draft", params, err => {
-            const reason = err.message || "The AI service is unavailable.";
+            const reason = err instanceof TypeError || err.name === "TimeoutError"
+              ? "Hub didn’t answer. Check that the home PC is running and connected, then try again."
+              : err.message || "The AI service is unavailable.";
             const retry = button("Try again", () => form.requestSubmit(submit), "refresh", "secondary");
             retry.setAttribute("aria-description", sendLabel + " using this idea again");
-            failure.replaceChildren(el("strong", "", "No new draft was created"), text(reason),
-              el("div", "actions", retry, canCheck && button("Check sign-in", () => check({ open:true }), "locked", "plain")));
+            const recovery = err.code === "unsupported-idea"
+              ? button("Edit idea", () => field.focus(), null, "secondary")
+              : el("div", "actions", retry, canCheck && button("Check sign-in", () => check({ open:true }), "locked", "plain"));
+            failure.replaceChildren(el("strong", "", "No new draft was created"), text(reason), recovery);
             failure.hidden = false;
             failure.scrollIntoView({ block: "nearest" });
           });
@@ -722,7 +729,7 @@ function revision(item, config) {
       error("");
     };
     send.disabled = !field.value.trim();
-    const note = offline ? "ChatGPT is off. Turn it on in the applet creator or clear this change before installing."
+    const note = offline ? "AI is unavailable. Open Create with AI to check setup or clear this change before installing."
       : "Hub sends only the change and edit instructions to " + provider + ". Leave out private details.";
     box.append(label("What would you change?", field), attr(text(note, "prompt-note"), { id: "change-note" }), !offline && send, failure);
   }

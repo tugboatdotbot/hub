@@ -35,7 +35,9 @@ function house(t: any, cfg: any = {}) {
 test("a description never selects a template, even for a previously recognized phrase", async t => {
   const home = house(t);
   for (const prompt of [
-    "Make a shopping list for milk and eggs", "Show train times", "Make me a gardening applet",
+    "Make a shopping list for milk and eggs", "Make a shopping list for eggs", "Put milk and eggs on a shopping list",
+    "Make a swim checklist with goggles and a towel for Tuesdays and Thursdays at 4:15 pm and show the weather and sunset",
+    "Show train times", "Make me a gardening applet",
     "Make a packing checklist with keys and wallet", "Count rainy days", "Did we feed the dog?",
     "Remind me to water my plants at 6 pm", "Swim on Tuesdays at 4 pm: goggles, towel",
   ]) {
@@ -191,6 +193,7 @@ test("model transport sends only the prompt and recipe contract, refuses executa
   const c = house(t, { model });
   await c.request("install", { id: identity(picks[5]), recipe: picks[5], config: { title: "Secret household title" } });
   await assert.rejects(c.request("draft", { prompt: "Did someone feed the dog?", offline: true }), /template/);
+  await assert.rejects(c.request("draft", { prompt: "Show train times", via: "offline" }), /template/);
   await c.request("starter", { id: "checklist" });
   assert.equal(calls, 0);
   const result = await c.request("draft", { prompt: "Did someone feed the dog?" });
@@ -212,6 +215,30 @@ test("model transport sends only the prompt and recipe contract, refuses executa
   assert.throws(() => remote("http://example.com"));
   assert.throws(() => remote("https://key@example.com"));
   assert.throws(() => configuredModel({ MEADOW_AI_MODEL: "x" }));
+  assert.throws(() => configuredModel({ MEADOW_AI_MODEL: "x", MEADOW_AI_KEY: " " }));
+  assert.throws(() => configuredModel({ MEADOW_AI_BASE: base }), /model name/);
+  assert.equal(configuredModel({}), undefined);
+});
+test("an AI refusal, bad credentials, missing model and service limits give different recovery steps", async t => {
+  let status = 200;
+  const s = createServer((_, res) => {
+    res.writeHead(status);
+    res.end(status === 200 ? JSON.stringify({ choices: [{ message: { content: '{"supported":false}' } }] }) : "private service detail");
+  });
+  const model = configuredModel({ MEADOW_AI_MODEL: "fixture", MEADOW_AI_BASE: await listen(s) })!;
+  t.after(() => s.close());
+  const make = () => draft("Show live train arrivals", model);
+  await assert.rejects(make(), { code: "unsupported-idea", message: /checklist/ });
+  for (const [response, help] of [[401, /denied access/], [403, /denied access/], [404, /model or address/],
+    [429, /usage limit/], [503, /local AI/]] as const) {
+    status = response;
+    await assert.rejects(make(), (error: any) => {
+      assert.equal(error.code, "ai-unavailable");
+      assert.match(error.message, help);
+      assert.doesNotMatch(error.message, /private service detail/);
+      return true;
+    });
+  }
 });
 test("model edits merge into the edited preview locally, keeping the original intent private", async (t) => {
   const calls: any[] = [];

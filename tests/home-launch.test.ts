@@ -71,7 +71,7 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
     assert.equal(r.status,expected);
     return (await r.json()).result;
   }
-  async function catalog(url:string,eligible:boolean,explicit=false){
+  async function catalog(url:string,eligible:boolean){
     const request=(action:string,key=token,origin=url)=>fetch(url+"/api/library",{method:"POST",
       headers:{"Content-Type":"application/json","X-Meadow-Token":key,Origin:origin},
       body:JSON.stringify({action,params:action==="list"?{}:{enabled:false}})});
@@ -79,14 +79,13 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
       headers:{"Content-Type":"application/json","X-Meadow-Token":token,Origin:url},
       body:JSON.stringify({action:"home",params:{}})});
     assert.equal(ask.status,200);
-    assert.deepEqual((await ask.json()).ask,eligible||explicit&&desktop?{enabled:false,key:""}:undefined);
+    assert.deepEqual((await ask.json()).ask,eligible?{enabled:false,key:""}:undefined);
     const listed=await request("list");
     assert.equal(listed.status,200);
     const {result}=await listed.json();
     if(eligible)assert.equal(result.chatGptSetup,true);
     else assert.ok(!("chatGptSetup" in result));
-    if(explicit)assert.match(result.provider,/ChatGPT/);
-    else assert.equal(result.provider,"Offline templates");
+    assert.equal(result.provider,"Offline templates");
     // Turning off has no status or account side effects.
     assert.equal((await request("chatGptSetup")).status,eligible?200:403);
     assert.equal((await request("chatGptSetup","wrong")).status,403);
@@ -235,7 +234,7 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
   await catalog(origin,false);
   await stop();
   await start(["--chatgpt"],updated,"","desktop");
-  await catalog(origin,false,true);
+  await catalog(origin,desktop);
   await stop();
   await start([],updated,"","termux");
   await catalog(origin,false);

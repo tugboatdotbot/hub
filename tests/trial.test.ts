@@ -132,7 +132,8 @@ test("the portable wall starts from its own files and keeps a separate household
     }
     const example = await pairedRequest("balcony");
     assert.equal(example.result.item.config.title, "Balcony Garden Checklist");
-    assert.match(example.result.library.provider, /ChatGPT via Codex/);
+    assert.equal(example.result.library.provider, "Offline templates");
+    assert.equal(example.result.library.chatGptSetup, undefined);
     const prompt = "Make a garden checklist";
     const blocked = await pairedRequest("draft", {prompt, via: "chatgpt", localHost: true});
     assert.equal(blocked.ok, false);
