@@ -153,6 +153,11 @@ try {
     if(scene.entry!=="/scene/meadow/tablet/meadow2.html")args.push("--photo");
     if(offline)args.push("--no-weather");
     if(!offline && flags.includes("--chatgpt"))args.push("--chatgpt");
+    // Only a saved desktop home offers setup in its local catalog. This is
+    // a capability, never consent to check an account or submit an idea.
+    else if(!offline && ["win32","darwin","linux"].includes(process.platform) &&
+        !process.env.TERMUX_VERSION && process.env.PREFIX!=="/data/data/com.termux/files/usr")
+      args.push("--allow-chatgpt-setup");
     if(linked){
       args.push("--lan","--secure","--lan-port",String(port+1));
       if(process.env.HUB_LOOPBACK_ONLY==="1")args.push("--lan-host","127.0.0.1");
