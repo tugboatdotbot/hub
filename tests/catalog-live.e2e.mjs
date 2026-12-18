@@ -135,7 +135,7 @@ await runCheck({ id: "catalog-live", shots: "previews/v0.2/library", brain: { la
   await help.waitFor();
   t.check("a template miss offers local help without losing the idea", await field.inputValue() === idea &&
     await help.evaluate((el) => document.activeElement === el) && !await page.getByRole("alert").isVisible());
-  await btn("Make a checklist with keys and wallet");
+  await btn("Checklist Make a checklist with keys and wallet");
   t.check("an example opens an editable preview without installing", await page.getByLabel("List items, one per line").inputValue() === "keys\nwallet" &&
     !(await t.state()).library.cards.length);
   await page.getByRole("link", { name: "Edit request" }).click();
@@ -146,7 +146,28 @@ await runCheck({ id: "catalog-live", shots: "previews/v0.2/library", brain: { la
   t.check("editing clears the old hint", !await help.isVisible());
   await btn("Create draft");
   t.check("the reworded reminder reaches review", await page.getByLabel("Time", { exact: true }).inputValue() === "16:00");
+  const edited = page.getByLabel("Title", { exact: true });
+  await edited.fill("Afternoon stretch");
+  await btn("Friday");
   await page.getByRole("link", { name: "Edit request" }).click();
+  await btn("Counter Count cups of tea");
+  await btn("Keep draft");
+  await page.getByRole("link", { name: "Resume draft · Afternoon stretch" }).click();
+  t.check("backing out of replacement keeps title and weekday edits",
+    await edited.inputValue() === "Afternoon stretch" &&
+    await page.getByRole("button", { name: "Friday" }).getAttribute("aria-pressed") === "false");
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await field.fill("Make a shopping list for milk and eggs");
+  await btn("Create draft");
+  await btn("Replace draft");
+  t.check("only explicit replacement opens the new list without installing",
+    await page.getByLabel("List items, one per line").inputValue() === "milk\neggs" &&
+    !(await t.state()).library.cards.length);
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await field.fill("Show train times");
+  await btn("Create draft");
+  await help.waitFor();
+  t.check("train times never become a counter", await field.inputValue() === "Show train times" && !await page.locator("iframe").count());
   await field.fill(idea);
   await btn("Create draft");
   await help.waitFor();
@@ -154,8 +175,12 @@ await runCheck({ id: "catalog-live", shots: "previews/v0.2/library", brain: { la
   const guide = await page.getByLabel("Instructions for an AI chat").inputValue();
   t.check("chat instructions have the contract only", guide.includes("Schema") && !guide.includes("train arrivals"));
   await page.getByRole("dialog").getByText("Import", { exact: true }).click();
+  await page.getByLabel("Recipe JSON").fill('{"invalid":true}');
+  await btn("Review import");
+  await page.getByRole("alert").waitFor();
   await page.getByRole("link", { name: "Back to your idea" }).click();
-  t.check("leaving Import restores the original idea", await field.inputValue() === idea);
+  t.check("failed import restores the exact idea and clears the old error",
+    await field.inputValue() === idea && !await page.getByRole("alert").isVisible());
   await btn("Use an AI chat");
   await page.getByRole("dialog").getByText("Import", { exact: true }).click();
   const raw = readFileSync(new URL("../src/core/garden.json", import.meta.url), "utf8");

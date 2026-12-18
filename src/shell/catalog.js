@@ -6,12 +6,12 @@ import { icon, tile, valley } from "./catalog-art.js";
 const $ = (id) => document.getElementById(id);
 const main = $("content"), sheet = $("sheet");
 const types = { applet: "Applet", card: "Card", slide: "Slide", scene: "Scene", automation: "Automation", collection: "Collection", feed: "Source" };
-const pages = { browse: "Browse", installed: "Installed", sources: "Sources", sharing: "Sharing", create: "Create with AI", import: "Import" };
+const pages = { browse: "Browse", installed: "Installed", sources: "Sources", sharing: "Sharing", create: "your idea", import: "Import" };
 const status = { fresh: "Up to date", missing: "Unavailable", stale: "Out of date", error: "Couldn’t refresh", sample: "Sample data" };
 const reviewState = { pending: "Pending review", approved: "Approved", rejected: "Declined", sent: "Sent for review" };
 const filters = () => ({ search: "", kind: "", category: "" });
 const choices = { browse: filters(), installed: filters() };
-let data, draft, busy = false, noticeTimer, route = "", promptText = "", jsonText = "";
+let data, draft, busy = false, noticeTimer, route = "", promptText = "", starterText = "", jsonText = "";
 let origin = "browse", lastCard, draftSource, scroll = 0, view = 0;
 
 // Never interpret item, prompt or bundle text as markup.
@@ -41,7 +41,7 @@ const back = (page) => link("Back to " + pages[page], page, "back", "plain backl
 const find = (id) => data.items.find((item) => item.id === id);
 const itemLink = (item) => "item/" + encodeURIComponent(item.id);
 const providerName = () => window.MEADOW_PHONE && data.provider?.includes("ChatGPT via Codex") ? "Offline templates" : (data.provider || "Offline templates");
-const createLabel = () => providerName().startsWith("Offline") ? "Create from an idea" : "Create with AI";
+const createLabel = () => providerName().startsWith("Offline") ? "Create an applet" : "Create with AI";
 const missing = (f) => !f || ["missing", "stale", "error"].includes(f.status);
 function sourcesFor(item) {
   return (item.requires ?? []).map((id) => data.feeds.find((f) => f.id === id) ?? { id, name: id, status: "missing" });
@@ -107,7 +107,7 @@ function change(method, params, message, destination) {
     data = received(await request(method, params));
     if (method === "install") {
       choices.installed = filters();
-      if (start === "draft") { draft = null; promptText = ""; jsonText = ""; }
+      if (start === "draft") { draft = null; promptText = ""; starterText = ""; jsonText = ""; }
     }
     if (route === start && destination && destination !== route) {
       history.replaceState(null, "", "#" + destination);
@@ -254,10 +254,22 @@ function sources() {
     attr(el("a", "button quiet", "Open settings", icon("arrow")), { href: "/settings" })));
 }
 
-const ideas = [
-  "Make a checklist with keys and wallet", "Count cups of tea", "Remind me to water my plants at 6 pm",
-  "Morning briefing", "Good time to open the windows?", "Did we feed the dog?",
+// Each starter opens the same editable, offline preview, even after typing.
+const starters = [
+  ["Checklist", "Make a checklist with keys and wallet", "list"],
+  ["Daily reminder", "Remind me to stretch at 4 pm", "clock"],
+  ["Counter", "Count cups of tea", "star"],
+  ["Morning briefing", "See the event count and forecast", "sun", "Morning briefing"],
+  ["Window check", "Good time to open the windows?", "window"],
 ];
+
+function replacingDraft(proceed) {
+  const edited = draft?.edits && JSON.stringify(draft.edits) !== JSON.stringify(draft.item.config);
+  if (!edited && !draft?.previous && !draft?.followUp?.trim() && !draft?.pasted?.trim()) return proceed();
+  dialog("Replace your edited draft?", text("Starting a new draft will discard the changes to “" +
+    (draft.edits?.title || draft.item.title) + "”. Nothing has been installed."),
+    { label: "Replace draft", confirm: proceed }, "Keep draft", true);
+}
 function chatInstructions() {
   void run("Getting the recipe format…", async (current) => {
     const brief = await request("brief");
@@ -290,61 +302,73 @@ function compose(importing) {
   const chatgpt = provider.includes("ChatGPT via Codex");
   const cloud = provider.startsWith("Cloud");
   const form = el("form", "panel compose");
-  const field = attr(el("textarea"), { required: "", rows: importing ? 7 : 4,
-    placeholder: importing ? "Paste a Meadow JSON bundle here" : templates ? "Remind me to stretch at 4 pm" : "What would you like Hub to do?", "aria-describedby": "prompt-note" });
+  const field = attr(el("textarea"), { required: "", rows: importing ? 7 : 3,
+    placeholder: importing ? "Paste the JSON from your file or chat" : templates ? "Try “Make a shopping list for milk and eggs”" : "What would you like Hub to do?", "aria-describedby": "prompt-note" });
   const input = label(importing ? "Recipe JSON" : "Describe your idea", field);
   const note = attr(text(importing ? "You’ll review the recipe and its permissions before installation." :
     chatgpt ? "Create with ChatGPT sends this idea and the recipe format through your signed-in Codex account. It uses your plan’s limits. Leave out private details."
     : cloud ? "Creating a draft sends this text to your configured cloud AI. Leave out names, addresses and other personal information."
-      : "Your idea is processed locally when you create a draft. Nothing is installed until you review it.", "prompt-note"),
+      : templates ? "Hub builds checklists, counters, reminders and briefings locally." : "Your idea is processed locally.", "prompt-note"),
     { id: "prompt-note" });
   field.maxLength = importing ? 32768 : 1200;
-  field.value = importing ? jsonText : promptText;
-  const exampleHeading = () => field.value ? "Preview an offline example" : "Try an idea";
-  const heading = el("h2", "", exampleHeading());
+  field.value = importing ? jsonText : promptText || starterText;
+  field.oninvalid = () => {
+    if (!importing && !field.value.trim()) field.setCustomValidity("Describe your idea or choose a template.");
+  };
+  const feedback = attr(text(""), { id: "match-help" });
   const help = attr(el("div", "callout",
-    attr(el("strong", "", "No matching offline template"), { id: "match-note" }),
-    attr(text("Try an example below. Choose “Edit request” in the preview to return to your idea."), { id: "match-help" }),
+    attr(el("strong", "", "No offline template fits that idea yet"), { id: "match-note" }), feedback,
     button("Edit idea", () => field.focus(), "back", "plain")),
     { hidden: "", tabindex: -1, role: "group", "aria-labelledby": "match-note", "aria-describedby": "match-help" });
+  let file;
   field.oninput = () => {
-    if (importing) jsonText = field.value;
-    else {
+    error("");
+    if (importing) {
+      jsonText = field.value;
+      file.value = "";
+    } else {
       promptText = field.value;
+      starterText = "";
       help.hidden = true;
-      heading.textContent = exampleHeading();
     }
     field.setCustomValidity("");
   };
   if (importing) {
-    const file = attr(el("input"), { type: "file", accept: ".json,application/json" });
+    file = attr(el("input"), { type: "file", accept: ".json,application/json" });
     file.onchange = async () => {
       const chosen = file.files[0];
       if (!chosen) return;
       if (chosen.size > 32768) { error("Choose a recipe under 32 KB."); file.value = ""; return; }
-      try { field.value = await chosen.text(); field.oninput(); error(""); }
-      catch { error("Couldn’t open this file. Try pasting the recipe instead."); }
+      try {
+        const contents = await chosen.text();
+        if (chosen !== file.files[0] || !field.isConnected || busy) return;
+        field.value = jsonText = contents;
+        field.setCustomValidity("");
+        error("");
+      } catch {
+        if (chosen === file.files[0] && field.isConnected) error("Couldn’t open this file. Try pasting the recipe instead.");
+      }
     };
     form.append(label("Choose a recipe file", file));
     field.spellcheck = false;
-  } else {
-    form.append(el("div", "provider", icon(cloud ? "cloud" : "locked"), provider));
-  }
+  } else if (!templates) form.append(el("div", "provider", icon(cloud ? "cloud" : "locked"), provider));
+  else input.append(attr(el("span", "provider", icon("locked"), "Offline"), { "aria-hidden": true }));
   form.append(input, note);
+  const controls = el("div", "actions");
   if (!importing) {
-    const speak = el("button", "plain");
+    const speak = el("button", "secondary");
     const hint = el("p", "prompt-note");
-    form.append(speak, hint);
+    controls.append(speak);
+    form.append(controls, hint);
     dictation(field, speak, hint);
-  }
-  const submit = action(importing ? "Review import" : chatgpt ? "Create with ChatGPT" : "Create draft", () => {}, importing ? "import" : "spark");
+  } else form.append(controls);
+  const submit = action(importing ? "Review import" : chatgpt ? "Create with ChatGPT" : "Create draft", () => {}, importing ? "import" : "arrow");
   submit.type = "submit";
   const offline = !importing && !templates && button("Use offline templates", () => {
     form.requestSubmit(local);
   }, null, "plain");
   const local = attr(el("button"), { type: "submit", hidden: "" });
-  form.append(el("div", "actions", offline, submit, local));
-  if (!importing) form.append(button("Use an AI chat", chatInstructions, "spark", "plain"));
+  controls.append(...[offline, submit, local].filter(Boolean));
   form.onsubmit = (e) => {
     e.preventDefault();
     const value = field.value.trim();
@@ -357,12 +381,12 @@ function compose(importing) {
         if (!bundle || Array.isArray(bundle) || typeof bundle !== "object") throw new Error();
         params = { bundle };
       } catch {
-        field.setCustomValidity("Choose or paste a valid Meadow JSON recipe.");
+        field.setCustomValidity("Choose a Hub recipe file or paste the complete JSON from your chat.");
         field.reportValidity();
         return;
       }
     }
-    review(params);
+    replacingDraft(() => review(params));
   };
   function review(params) {
     void run(importing ? "Checking this recipe…" : params.via === "chatgpt" ? "Creating with ChatGPT… This can take a minute." : "Making a draft…", async (current) => {
@@ -372,39 +396,46 @@ function compose(importing) {
       } catch (e) {
         if (!current()) return;
         if (e.code !== "no-template") throw e;
+        feedback.textContent = /\b(remind|reminder)\b/i.test(params.prompt)
+          ? "Wall reminders repeat on the days you choose. Try “Remind me to stretch at 4 pm” or edit the daily reminder below."
+          : "Try a template below. You can change it before installing. Your original idea will stay here.";
         help.hidden = false;
-        help.focus();
+        help.focus({ preventScroll: true });
+        if (help.getBoundingClientRect().bottom + 160 > innerHeight) help.scrollIntoView({ block: "center" });
         return;
       }
       if (!current()) return;
       if (result.library) data = received(result.library);
+      // Edit request should have something to edit after a one-tap starter.
+      // A real idea, including its spacing, always takes precedence.
+      if (!importing && !promptText && params.offline) starterText = params.prompt;
       draft = result;
       draftSource = route;
       location.hash = "draft";
     });
   }
-  const examples = el("section", "examples", help, heading,
-    ideas.map((idea) => {
-      const b = button(idea, () => {
-        // Never overwrite a typed or dictated idea to try an example.
-        if (field.value) return review({ prompt: idea, offline: true });
-        field.value = idea;
-        field.oninput();
-        field.focus();
-      }, null, "example");
-      b.prepend(tile({ title: idea }));
-      b.append(icon("arrow"));
+  const examples = el("section", "examples", help, el("h2", "", "Start with a template"),
+    starters.map(([name, example, art, prompt = example]) => {
+      const b = button("", () => replacingDraft(() => review({ prompt, offline: true })), null, "example");
+      b.append(tile({ title: art }), el("span", "grow", el("strong", "", name), el("span", "muted", example)), icon("next"));
       return b;
     }));
-  examples.append(chatgpt ? link("Preview a ChatGPT example", "balcony", "next", "plain")
-    : link("Preview a garden routine", "garden", "next", "plain"));
+  const sample = chatgpt ? link("Preview a ChatGPT example", "balcony", "next", "plain")
+    : link("Preview a garden routine", "garden", "next", "plain");
+  sample.onclick = (event) => {
+    event.preventDefault();
+    if (!busy) replacingDraft(() => { location.hash = sample.hash; });
+  };
+  examples.append(sample);
+  const resume = draft && link("Resume draft · " + (draft.edits?.title || draft.item.title), "draft", "next", "quiet resume");
   main.append(el("div", importing ? "narrow" : "creator",
     importing && promptText ? link("Back to your idea", "create", "back", "plain backlink") : back("browse"),
     el("div", "intro", el("h1", "", importing ? "Import a recipe" : createLabel()),
-      text(importing ? "Use a shared Meadow recipe or paste a JSON draft from your AI chat."
-        : templates ? "Make checklists, daily counters and on-screen reminders offline. Briefings and window checks use readings available in your home."
-        : "Describe what would help at home. You can change it before installing.")),
-    importing ? form : el("div", "compose-grid", form, examples)));
+      text(importing ? "Choose a Hub recipe file or paste the JSON from your AI chat."
+        : "Describe your idea or choose a template. You can edit the draft before installing."), resume),
+    importing ? form : el("div", "compose-grid", form, examples),
+    !importing && el("div", "row other-tools", button("Use an AI chat", chatInstructions, "spark", "plain"),
+      link("Import", "import", "import", "plain"))));
 }
 
 // Keep an actual portrait or landscape viewport even on a narrow phone.
@@ -697,7 +728,6 @@ function render(move = true) {
   const previous = route;
   route = location.hash.slice(1) || "browse";
   if (!data) return;
-  pages.create = createLabel();
   const current = route.split("/")[0];
   const section = current === "item" ? origin : ["installed", "sources", "sharing"].includes(current) ? current : "browse";
   for (const a of document.querySelectorAll("nav a")) {
