@@ -177,6 +177,48 @@ public final class WidgetCheck extends Instrumentation {
         if(allowed.await(expected?3:1,TimeUnit.SECONDS)!=expected)
             throw new IOException("Unexpected Reload gate, expected allowed="+expected);
     }
+    // Separate instrumentation launches exercise persistence in the same
+    // offline tablet home without sharing state with a PC or a demo.
+    private void painting(Activity activity,boolean reopen)throws Exception{
+        js("window.byId=id=>document.getElementById(id);byId('later')?.click();"+
+            "window.choose=(id,title)=>[...byId(id).querySelectorAll('button')].find(b=>b.textContent===title).click();"+
+            "window.onWall=()=>{const b=byId('wall-widget-open'),r=b.getBoundingClientRect();"+
+            "return r.height>0&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};true");
+        if(!reopen){
+            if(!"true".equals(js("!document.querySelector('#widgets article')")))throw new IOException("Use an empty tablet home");
+            js("document.querySelector('#dock [data-open=today]').click();byId('open-widgets').click();"+
+                "choose('widgets','New checklist');true");
+            waitFor("!testDraft.hidden&&testDraft.querySelectorAll('[role=checkbox]').length===2");
+            js("choose('widget-draft','Edit details');byId('widget-editor').querySelector('input').value='Beach bag';"+
+                "byId('widget-editor').querySelector('textarea').value='Towel\\nSunscreen';true");
+            reloadGate(activity,false);
+            js("choose('widget-editor','Update preview');true");
+            waitFor("testDraft.querySelector('h3').textContent==='Beach bag'&&!byId('widget-editor')");
+            js("testDraft.querySelector('[role=checkbox]').click();true");
+            waitFor("testDraft.querySelector('[aria-checked=true]')&&!document.querySelector('#widgets article')");
+            js("choose('widget-draft','Install widget');true");
+            waitFor("testDraft.hidden&&!byId('widgets').hidden&&document.querySelectorAll('#widgets [aria-checked=false]').length===2");
+            js("choose('widgets','Pin on this screen');byId('dismiss').click();true");
+            waitFor("onWall()&&byId('wall-progress').textContent==='0/2'");
+            js("byId('wall-widget-open').click();true");
+            waitFor("!byId('widgets').hidden&&document.activeElement.textContent==='Beach bag'");
+            js("document.querySelector('#widgets [role=checkbox]').click();true");
+            waitFor("document.querySelectorAll('#widgets [aria-checked=true]').length===1");
+            js("byId('dismiss').click();true");
+        }
+        waitFor("onWall()&&byId('wall-title').textContent==='Beach bag'&&byId('wall-progress').textContent==='1/2'");
+        if(!"true".equals(js("!(/Towel|Sunscreen/.test(byId('wall-widget').textContent))&&"+
+            "!(/Beach bag|Towel|Sunscreen/.test(localStorage.getItem('hub.widgetDisplay.v1')))")))
+            throw new IOException("Unexpected task data on the painting or in the pin");
+        if(reopen){
+            js("byId('wall-widget-hide').click();true");
+            waitFor("byId('wall-widget').hidden");
+            js("document.querySelector('#dock [data-open=today]').click();byId('open-widgets').click();true");
+            waitFor("document.querySelectorAll('#widgets [aria-checked=true]').length===1&&"+
+                "document.querySelector('#widgets article button[aria-pressed=false]')");
+        }
+        report(reopen?"PASS tablet restart, exact progress and unpin without deleting":"PASS editor reload guard, preview-only tap, fresh install, pin, open and progress");
+    }
     private void feedback(Activity activity)throws Exception{
         // No microphone permission. A command-shaped transcription must stay in the form.
         if(activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -379,6 +421,10 @@ public final class WidgetCheck extends Instrumentation {
                 js("window.testDraft=document.getElementById('widget-draft');document.getElementById('read-replies').checked=false;"+
                    "const original=window.fetch;window.fetch=async(...args)=>{let r=await original(...args);"+
                    "if(args[0]==='/api/speech')window.heard=(await r.clone().json()).result?.text;return r;};true");
+                if(step.equals("painting")||step.equals("painting-reopen")){
+                    painting(activity,step.equals("painting-reopen"));
+                    result.putString("stream","\nPASS offline "+step+"\n");finish(Activity.RESULT_OK,result);return;
+                }
                 if(step.equals("quiet")){
                     quiet(activity);
                     result.putString("stream","\nPASS offline quiet\n");finish(Activity.RESULT_OK,result);return;

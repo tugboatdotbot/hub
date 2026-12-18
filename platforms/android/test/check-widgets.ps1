@@ -1,7 +1,7 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
 # Use the same development key directory as build.ps1, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume","back","feedback","quiet")][string]$Step='check',[string]$Voice='heart',[string]$Samples,
+      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume","back","feedback","quiet","painting","painting-reopen")][string]$Step='check',[string]$Voice='heart',[string]$Samples,
       [string]$SigningDirectory="$PSScriptRoot\..\..\..\build\android")
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
@@ -34,7 +34,7 @@ Push-Location $work
 try{
   $xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.tugboathub.widgetcheck"><application android:hasCode="true"/><instrumentation android:name="org.tugboathub.preview.WidgetCheck" android:targetPackage="org.tugboathub.preview"/></manifest>'
   [IO.File]::WriteAllText("$work\AndroidManifest.xml",$xml)
-  if($Step -in 'seed','restore','reopen','resume','back','quiet'){
+  if($Step -in 'seed','restore','reopen','resume','back','quiet','painting','painting-reopen'){
     New-Item -ItemType Directory -Path "$work\assets" | Out-Null
   }elseif($Samples){
     # Reuse only the named synthetic clips from widget-audio.mjs.
