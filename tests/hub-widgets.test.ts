@@ -283,3 +283,77 @@ test("speech and typing preserve the idea without guessing a widget or replacing
   assert.deepEqual(call(WALL,"widgetIdeas"),[]);
   assert.equal(call(screen,"changeWidget",{token:held.token,title:"Tea"}).tool,"count");
 });
+
+test("a template can opt into a visual reminder without AI or a new grant",t=>{
+  const {wall,screen,other,device,call}=home(t);
+  call(WALL,"allowKitchen",{device});
+  const a=call(screen,"widgetExample",{example:"checklist"});
+  const fields={token:a.token,title:"Practice",items:["Bottle","Green towel"]};
+  const paint={...fields,schedule:true,time:"16:30",days:[4,2]};
+  for(const bad of [{schedule:"on"},{schedule:null},{schedule:false},{schedule:undefined},{time:"24:00"},
+    {time:undefined},{days:undefined},{days:[2,2]},{days:[7]},{days:[]},{days:["2"]}]){
+    assert.throws(()=>call(screen,"changeWidget",{...paint,...bad}),{status:400});
+  }
+  const b=call(screen,"changeWidget",{...paint,feeds:["calendar"],recipe:{kind:"scene"}});
+  assert.equal(b.when,"daily");
+  assert.deepEqual(b.days,[2,4]);
+  assert.equal(b.time,"16:30");
+  assert.deepEqual(b.feeds,[]);
+  assert.equal(b.ai,undefined);
+  assert.throws(()=>call(screen,"installWidget",{token:a.token,confirmed:true}),{status:409});
+  const c=call(screen,"changeWidget",{token:b.token,undo:true});
+  assert.equal(c.when,"manual");
+  assert.equal(c.time,undefined);
+  assert.deepEqual(c.items,a.items);
+  const d=call(screen,"changeWidget",{...paint,token:c.token});
+  const renamed=call(screen,"changeWidget",{...fields,token:d.token,title:"Swim practice"});
+  assert.equal(renamed.time,"16:30");
+  assert.deepEqual(call(WALL,"home").widgets,[]);
+  const install={token:renamed.token,confirmed:true};
+  const result=call(screen,"installWidget",install);
+  assert.deepEqual(call(screen,"installWidget",install),result);
+  const show=(day:number,h:number,m:number)=>visibleWidgets(wall,screen,new Date(2026,11,day,h,m).getTime())[0];
+  assert.equal(show(22,16,29).active,false);
+  assert.equal(show(22,16,30).active,true);
+  assert.equal(show(22,17,30).active,false);
+  assert.equal(show(23,16,30).active,false);
+  assert.equal(show(24,16,30).active,true);
+  assert.equal(show(22,16,30).title,"Swim practice");
+  assert.equal(call(screen,"home").timers.length,0);
+  assert.deepEqual(call(other,"home").widgets,[]);
+});
+test("remove a counter schedule or undo it, keeping the preview private until install",t=>{
+  const {call}=home(t);
+  const a=call(WALL,"widgetExample",{example:"counter"});
+  const all=[0,1,2,3,4,5,6];
+  const b=call(WALL,"changeWidget",{token:a.token,title:"Cups",schedule:true,time:"00:00",days:all});
+  assert.equal(b.days,undefined);
+  assert.equal(b.time,"00:00");
+  const c=call(WALL,"changeWidget",{token:b.token,title:"Cups",schedule:false});
+  assert.deepEqual([c.when,c.time,c.days,c.title],["manual",undefined,undefined,"Cups"]);
+  const d=call(WALL,"changeWidget",{token:c.token,undo:true});
+  assert.equal(d.time,"00:00");
+  assert.deepEqual(call(WALL,"home").widgets,[]);
+  call(WALL,"installWidget",{token:d.token,confirmed:true});
+  const [card]=call(WALL,"home").widgets;
+  assert.deepEqual([card.when,card.time,card.count],["daily","00:00",0]);
+});
+test("a schedule switch cannot replace a condition or bypass the original AI grant",t=>{
+  const {wall,screen,device,call}=home(t);
+  call(WALL,"allowKitchen",{device});
+  const grant=new AbortController();
+  const entry={supported:true,kind:"automation",topic:"garden",tool:"check",feeds:["weather"],scene:"meadow",
+    title:"Garden",items:["Water"],steps:[],time:"",days:[]};
+  const rain=prepareTabletDraft(wall,screen,undefined,grant.signal)({...entry,when:"rain"});
+  const fields={token:rain.token,title:entry.title,items:entry.items};
+  for(const p of [{schedule:false},{schedule:true,time:"15:45",days:[2]}])
+    assert.throws(()=>call(screen,"changeWidget",{...fields,...p}),{status:400});
+  const alarm=prepareTabletDraft(wall,screen,undefined,grant.signal)({...entry,when:"daily",time:"14:00"});
+  const manual=call(screen,"changeWidget",{...fields,token:alarm.token,schedule:false});
+  assert.equal(manual.when,"manual");
+  assert.equal(manual.ai,true);
+  assert.deepEqual(manual.feeds,["weather"]);
+  grant.abort();
+  assert.throws(()=>call(screen,"installWidget",{token:manual.token,confirmed:true}),{status:403});
+  assert.deepEqual(call(WALL,"home").widgets,[]);
+});

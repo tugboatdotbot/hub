@@ -105,7 +105,22 @@ export function changeWidget(wall:Wall,from:Asker,p:Record<string,unknown>){
     throw new Refusal(400,"Use a short title and up to ten short items.");
   entry.config.title=p.title;
   if(Array.isArray(p.items))entry.config.items=p.items;
-  if(p.time!==undefined||p.days!==undefined){
+  // Only an explicit editor choice can add or remove a clock schedule.
+  // Ordinary label edits preserve the current trigger, including conditions.
+  const clock=p.time!==undefined||p.days!==undefined;
+  if(p.schedule!==undefined){
+    const {recipe,config}=entry;
+    if(typeof p.schedule!=="boolean"||p.schedule!==clock||
+      !["check","count"].includes(recipe.tool)||!["manual","daily"].includes(recipe.when))
+      throw new Refusal(400,"Choose a time and days, or turn off the schedule for this checklist or counter.");
+    recipe.when=p.schedule?"daily":"manual";
+    if(!p.schedule){
+      if(recipe.kind==="automation")recipe.kind="applet";
+      delete config.time;
+      delete config.days;
+    }
+  }
+  if(clock){
     if(entry.recipe.when!=="daily"||typeof p.time!=="string"||!Array.isArray(p.days))
       throw new Refusal(400,"Choose a time and days for an existing reminder.");
     entry.config.time=p.time;
