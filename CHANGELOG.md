@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.52 · Local feedback and bug reports
+
+- On the device running a saved home, choose **More → Feedback → Turn on feedback**. Hub saves missed requests as text. Tap **That’s wrong** to flag an answer without repeating or undoing an action.
+- Use **More → Report a bug** to type or dictate a description. You can include a screenshot. Review it before choosing **Save locally**.
+- Only the home PC or standalone tablet can read and erase the log. Linked kitchen screens can contribute. Feedback starts off, keeps up to 100 entries for seven days and stays out of backups. See the [feedback guide](docs/guide/README.md#feedback-and-bug-reports).
+
 ## v0.2.0-preview.51 · Find settings and return to your work
 
 - Open **More** for Hub settings and **Tablet Menu** for Android controls. Use Back to return to your draft. On the PC, Home settings groups calendars, people, appearance and access.
