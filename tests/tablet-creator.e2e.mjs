@@ -22,6 +22,8 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
   const servers=[],sent=[],edits=[],calls=[];
   let status="ready",hold;
   const prompt="Make a garden checklist with water and shovel";
+  const weather="Show the forecast on Tuesdays and Thursdays at four";
+  const rain="Make a garden checklist when rain is likely";
   const vague="Remove the can, add a trowel and move it to 4:30.";
   const combined="Change shovel to small spade, remove the blue can, add a trowel and move it to Wednesday at 4:30.";
   const privateItems="Water\nGarden shovel\nBlue can\nGreen can\nMint cuttings";
@@ -39,6 +41,8 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
       if(text==="Show live train arrivals")return {supported:false};
       if(hold)await hold.promise;
       if(signal.aborted)throw Error("cancelled");
+      if(text===weather)return {...garden,kind:"card",topic:"forecast",title:"Forecast",tool:"brief",items:[],steps:[]};
+      if(text===rain)return {...garden,when:"rain",days:[],time:""};
       if(!revise)return garden;
       edits.push(text);
       if(text===vague||text===combined)return {
@@ -122,6 +126,15 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await click(tab,"New checklist");
     await preview.waitFor();
     t.check("manual templates still work with no AI permission",!calls.length&&!sent.length);
+    const schedule=tab.getByRole("checkbox",{name:"Schedule a reminder",exact:true});
+    const time=tab.locator('#widget-editor input[type="time"]');
+    await click(tab,"Edit details");
+    await schedule.check();
+    await time.fill("18:15");
+    await click(tab,"Update preview");
+    await preview.getByText("Every day at 6:15 PM").waitFor();
+    t.check("linked templates can schedule with no AI grant, request or installation",
+      !calls.length&&!sent.length&&!installed()&&await preview.getByText(/No sound/).isVisible());
     await click(tab,"Discard");
     await preview.waitFor({state:"hidden"});
     await click(pc,"Allow ChatGPT for applets");
@@ -347,6 +360,26 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await say("Hey Tugboat, "+prompt);
     await preview.waitFor();
     t.check("a fresh request in the open editor creates exactly one preview",calls.length===beforeNew+1&&installed()===2);
+    for(const description of [rain,weather]){
+      await click(tab,"Discard");
+      await preview.waitFor({state:"hidden"});
+      await widgets();
+      await click(tab,"Create with AI");
+      await field.fill(description);
+      await click(tab,"Create preview");
+      await click(tab,"Edit details");
+      if(description===rain){
+        t.check("a condition cannot be overwritten with a clock",!await schedule.count()&&!await time.count());
+        await click(tab,"Cancel edits");
+      }else{
+        t.check("a timed briefing retains its clock editor without a schedule switch",
+          !await schedule.count()&&await time.inputValue()==="16:00");
+        await time.fill("07:45");
+        await click(tab,"Update preview");
+        await preview.getByText("Tue, Thu at 7:45 AM").waitFor();
+        t.check("editing that clock makes no extra generation or installation",calls.length===beforeNew+3&&installed()===2);
+      }
+    }
     t.check("no page errors",!t.errors.length,t.errors.join(" "));
   }finally{
     hold?.resolve();

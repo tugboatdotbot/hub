@@ -184,6 +184,27 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await sample.locator("#open-widgets").click();
     await sample.getByText("Picnic checklist",{exact:true}).first().waitFor();
     t.check("no saved tablet widgets are shown",!await sample.getByText("School morning",{exact:true}).count());
+    const startDemo=actions.length;
+    const tap=name=>sample.getByRole("button",{name,exact:true}).tap();
+    await tap("New counter");
+    await tap("Edit details");
+    await sample.getByLabel("Widget name").fill("Water break");
+    await sample.getByRole("checkbox",{name:"Schedule a reminder"}).check();
+    await sample.getByLabel("Time",{exact:true}).fill("12:30");
+    await tap("Update preview");
+    const notice=sample.locator("#widget-draft .widget-placement");
+    await notice.getByText("Every day at 12:30 PM").waitFor();
+    t.check("the offline counter offers a silent reminder and explains demo resets before installation",
+      /No sound.*demo resets on restart/.test(await notice.textContent())&&
+      !/Saved on this tablet/.test(await notice.textContent())&&!actions.slice(startDemo).includes("installWidget"));
+    await tap("Install widget");
+    const added=sample.locator("#widgets article").filter({hasText:"Water break"});
+    await added.getByText("Every day at 12:30 PM").waitFor();
+    t.check("the demo installs once and opens that counter without a pin or a provider",
+      await added.locator("h3").evaluate(n=>n===document.activeElement)&&
+      await added.getByRole("button",{name:"Pin on this screen",exact:true}).isVisible()&&
+      /demo resets on restart/.test(await sample.locator("#reply").textContent())&&
+      actions.slice(startDemo).filter(a=>a!=="home").join()==="widgetExample,changeWidget,installWidget");
   }finally{
     engine.stdin.end();
     await exited;
