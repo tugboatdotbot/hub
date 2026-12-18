@@ -132,6 +132,36 @@ await runCheck({id:"voice-recovery",shots:"previews/v0.2/voice-recovery",brain:{
     queries.length===2&&uploads===2&&await p.evaluate(()=>!mic.contexts&&!mic.attempts&&!mic.browserCalls));
 
   const say=(text,wake=false)=>p.evaluate(({text,wake})=>hubVoice.receive(hubVoice.begin(wake),text),{text,wake});
+  const submit=p.locator("#ask button.primary");
+  await say("Hey Tugboat, what's the weather tomorrow look?",true);
+  t.check("a spoken weather question with an internal date goes straight to the forecast",
+    await field.isHidden()&&!await field.inputValue()&&/tomorrow/i.test(await p.locator("#reply").innerText()));
+  await say("Show me the weather in Rome tomorrow");
+  t.check("an unsupported location gives relevant guidance in the review",
+    await submit.innerText()==="Edit"&&/home location/.test(await hint.innerText()));
+  const sent=queries.length;
+  const commands=[];
+  p.on("request",r=>{
+    if(r.url().endsWith("/api/hub")&&r.postDataJSON().action==="command")commands.push(r.postDataJSON().params.text);
+  });
+  await submit.click();
+  await field.press("Enter");
+  t.check("unchanged speech stays editable without sending a second failed command",
+    !commands.length&&sent===queries.length&&await field.inputValue()==="Show me the weather in Rome tomorrow"&&
+    await field.evaluate(e=>document.activeElement===e)&&await p.locator("#sheet").isHidden());
+  await field.fill("How does the weather look tomorrow?");
+  t.check("editing restores Go",await submit.innerText()==="Go");
+  await submit.click();
+  await field.waitFor({state:"hidden"});
+  t.check("a correction submits once and returns to the forecast",commands.length===1&&/tomorrow/i.test(await p.locator("#reply").innerText()));
+  await p.locator('#dock [data-open="request"]').click();
+  await field.fill("What's the weather today and tomorrow?");
+  await submit.click();
+  await wait("home location");
+  t.check("a typed unknown stays in Ask with no unrelated error",await field.isVisible()&&await p.locator("#sheet").isHidden()&&
+    !/shopping list/i.test(await hint.innerText())&&!await p.locator("#reply").innerText());
+  await field.fill("");
+  await p.locator("#dismiss").click();
   await say("Add peers to my shopping list");
   const use=p.locator("#use-item");
   t.check("a review is clearly marked",await p.locator(".review-heading").isVisible()&&await p.evaluate(()=>hubVoice.phase()==="review"));

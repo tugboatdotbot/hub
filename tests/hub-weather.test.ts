@@ -53,6 +53,45 @@ test("ordinary weather questions are single requests for this home",()=>{
   assert.equal(understand("Leave a note saying check the weather","2026-12-15").kind,"note");
 });
 
+test("weather phrasing survives natural word order on typed, spoken and conversational paths",t=>{
+  const db=openDatabase(":memory:");
+  t.after(()=>db.close());
+  const wall=new Wall(db,reg,{tickMs:30000,test:false,weather:false});
+  const {lat,lon}=wall.settings.town;
+  setKV(db,"weather.last",forecast(Date.now(),lat,lon));
+  const phrases=[
+      "What's the weather tomorrow look?",
+      "How does the weather look tomorrow?",
+      "What's the weather like tomorrow?",
+      "What's the weather tomorrow going to be like?",
+      "Tell me what the weather will be like tomorrow",
+      "How's the weather looking for tomorrow?",
+      "Can you tell me if it's going to rain tomorrow?",
+      "What does tomorrow look like weather wise?",
+      "What will tomorrow's weather be like?",
+      "What about the weather for tomorrow?"
+  ];
+  for(const text of phrases){
+    const expected=weatherQuestion("weather tomorrow");
+    if(text.includes("rain"))expected!.topic="rain";
+    for(const action of ["command","voiceShortcut","followUp","conversation"]){
+      const result=hubRequest(wall,WALL,action,{text}) as any;
+      const {message,...question}=result;
+      assert.deepEqual(question,expected,action+" "+text);
+      assert.match(message,/Tomorrow.*(57°|60%)/,text);
+    }
+  }
+  for(const text of ["What’s the weather tomorrow morning look like?","How does the forecast for tomorrow morning look?",
+    "Tomorrow morning, what's the weather going to be like?", "How is the weather looking tomorrow morning?"])
+    assert.deepEqual(understand(text,"2026-12-15"),{kind:"weather",topic:"weather",when:"tomorrow",period:"morning"},text);
+  for(const text of ["How does the weather look in Paris tomorrow?", "Weather tomorrow and Friday", "Weather today, tomorrow",
+    "How will the weather look tomorrow if I leave at 3?", "Will it rain tomorrow and set a timer", "What's the weather not going to be tomorrow?",
+    "Don't show me the forecast for tomorrow","Will it snow tomorrow?", "What does tomorrow look like?"]){
+    assert.equal((hubRequest(wall,WALL,"voiceShortcut",{text}) as any).kind,"review",text);
+    assert.deepEqual(hubRequest(wall,WALL,"conversation",{text}),{kind:"ignored"},text);
+  }
+});
+
 test("weekdays follow the home clock and rain timing describes hourly chances, never a start time",()=>{
   const t=momentAt("2026-12-15","13:05"), f=forecast(t);
   const ask=(text:string)=>forecastAnswer(weatherQuestion(text)!,f,t,false);

@@ -684,10 +684,16 @@ async function readOnlyFollowUp(words,signal){
 function submit(id,field,action) {
   const input=$(field), form=$(id);
   const correction=field==="words"?$("use-item"):null;
-  let key="", dictated=false;
+  const primary=form.querySelector("button.primary");
+  let key="", dictated=false, needsEdit=false;
   input.addEventListener("input",()=>{
     delete input.dataset.pending;
     delete input.dataset.voiceReview;
+    if(needsEdit){
+      needsEdit=false;
+      primary.textContent="Go";
+      $("voice").textContent="";
+    }
     if(correction){correction.hidden=true;correction.onclick=null;delete input.dataset.suggestion;}
     key="";
     if(!input.value)dictated=false;
@@ -757,6 +763,13 @@ function submit(id,field,action) {
         if(!(e instanceof TypeError||e.name==="TimeoutError")&&uncertain===requestId)track(null);
         // A refusal is final. A request with no reply still needs its
         // original wording and receipt ID until the next reconciliation.
+        if(!quick&&field==="words"&&requestId===key&&e.code==="unrecognized"){
+          delete input.dataset.pending;
+          key="";
+          $("voice").textContent=e.message;
+          input.focus();
+          return;
+        }
         if(quick&&requestId===key&&e.status>=400&&e.status<500){
           clear();
           if(canSpeak())readAloud(e.message,false,signal);
@@ -813,6 +826,14 @@ function submit(id,field,action) {
             dictated=true;
           }
           if(quick)input.dataset.voiceReview="true";
+          if(result.needsEdit){
+            // There is no action to confirm. Retrying identical words would
+            // only send the same failed request as a typed command.
+            delete input.dataset.pending;
+            key="";
+            needsEdit=true;
+            primary.textContent="Edit";
+          }
           if(result.draft){
             reviewShare({draft:result.draft,requestId,api,refresh,wall,done:(message,timer)=>{
               if(key===requestId)clear();
@@ -890,7 +911,11 @@ function submit(id,field,action) {
       return result.kind;
     }).finally(()=>{go.disabled=false;});
   };
-  form.onsubmit=e=>{e.preventDefault();send(false);};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(needsEdit){input.focus();input.select();return;}
+    send(false);
+  };
   if(field==="words")dictation(input,$("speak"),$("voice"),(signal,wake)=>{
     dictated=true;
     if(wake)manual.clear();

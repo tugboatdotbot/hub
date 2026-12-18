@@ -44,6 +44,9 @@ export function understand(raw:unknown, today:string, t?:number) {
     if(panel[1].toLowerCase()==="notes")return {kind:"notes"} as const;
     return {kind:"jobs"} as const;
   }
+  // Read-only paraphrases still use the ordinary calendar and list grants.
+  const dayView=/^(?:what(?:'s| is| does) (my|our|the) day look(?: like)?|what (?:do (?:i|we) have|have (?:i|we) got) on (my|our|the) (?:calendar|schedule|agenda)|what(?:'s| is) on (my|our|the) (?:calendar|schedule|agenda))(?:(?: for| on)? (today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday))?$/i.exec(text);
+  if(dayView)text="show "+(dayView[1]||dayView[2]||dayView[3])+" calendar for "+(dayView[4]||"today");
   text=text.replace(/^(?:what(?:'s| is) happening|what do we have|what have we got) (?:on |for )?/i,"show our calendar for ")
     .replace(/^(?:put|add) (.+) on (?:the |our )?(shopping|grocery|groceries) list$/i,"add $1 to the $2 list")
     .replace(/^(?:put|add) (.+) (?:on|to) my (shopping|grocery|groceries) list$/i,"add $1 to the $2 list");
@@ -53,6 +56,7 @@ export function understand(raw:unknown, today:string, t?:number) {
     const offset=day==="today"?0:day==="tomorrow"?1:(7+weekdays.findIndex(d=>d===day)-weekdayOf(today))%7;
     return {kind:"agenda",offset,mine:schedule[1]?.toLowerCase()==="my"} as const;
   }
+  if (/^(?:read (?:my |our |the )?(?:shopping|grocery) list to me|what do (?:we|i) have on (?:my |our |the )?(?:shopping|grocery) list)$/i.test(text))return {kind:"shopping"} as const;
   if (/^(?:(?:show|open|read)(?: me)? |what(?:'s| is) (?:on|in) )?(?:(?:my|our|the) )?(?:shopping|grocery|groceries) list$/i.test(text))return {kind:"shopping"} as const;
   const weather=weatherQuestion(text);
   if(weather)return weather;
@@ -77,7 +81,14 @@ export function understand(raw:unknown, today:string, t?:number) {
     if(timer)return timer;
     fail("Give one time between a second and a day. Try “Set a timer for two minutes and thirty seconds.”");
   }
-  return fail("Try “Show the calendar for Wednesday” or “Add milk to the shopping list”.");
+  const message=/\b(?:weather|forecast|temperature|rain|snow)\b/i.test(text)
+    ?"I can check one day at your home location. Try “Weather tomorrow” or “Will it rain tonight?”"
+    :/\b(?:calendar|schedule|agenda)\b/i.test(text)
+    ?"Try “Show my calendar for Wednesday” or “Schedule lunch tomorrow at noon.”"
+    :/\b(?:shopping|groceries|grocery|list)\b/i.test(text)
+    ?"Try “Show the shopping list” or “Add milk to the shopping list.”"
+    :"Try asking one thing at a time. Say “What can I say?” for examples.";
+  throw new Refusal(400,message,"unrecognized");
 }
 
 // Use the Lists applet's records. The kitchen shortcut only grants permission
@@ -276,8 +287,7 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
         return {kind:"review",message:"Check the timer duration and include the units, then choose Go."};
       return {kind:"ignored"};
     }
-    if(p.quick===true && e instanceof Refusal)return {kind:"review",message:
-      /\btimers?\b/i.test(String(p.text))?e.message:"I’m not sure what you meant. Edit the words or try “What can I say?”"};
+    if(p.quick===true&&e instanceof Refusal)return {kind:"review",needsEdit:true,message:e.message};
     throw e;
   }
   const fact=readFact(wall,from,c);
