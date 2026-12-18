@@ -102,8 +102,13 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh,onNavigate})
     showNotices();
     art.pause(!rest||space.open);
     if(focus){
-      const el=rest?(from==="tools"&&!floating?$("tools-button"):document.querySelector('#dock [data-open="'+from+'"]')||$("painting")):
-        target==="request"?$("words"):$("heading");
+      let el=target==="request"?$("words"):$("heading");
+      if(rest){
+        el=document.querySelector('#dock [data-open="'+from+'"]')||$("painting");
+        if(from==="tools"&&!floating)el=$("tools-button");
+        if(from==="widgets"&&$("wall-widget-open").offsetHeight&&!$("wall-widget").hasAttribute("data-crowded"))
+          el=$("wall-widget-open");
+      }
       el.focus({preventScroll:true});
     }
   }
@@ -277,6 +282,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh,onNavigate})
     setTimeout(()=>{card.hidden=true;},30000);
   }
   function showNotices(){
+    $("wall-widget").toggleAttribute("data-draft",!!hasDraft());
     // A single shortcut on the painting or in More. No permanent button,
     // and never project the local owner's PIN state onto a linked screen.
     const lock=$("grown-ups"), tools=page==="tools";

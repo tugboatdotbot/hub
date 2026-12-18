@@ -41,6 +41,12 @@ function reply(message,error=false,timer) {
   $("reply").textContent=message;
   $("reply").classList.toggle("error",error);
 }
+function widgetReply(message,kind){
+  if(kind!=="widgetInstalled")return reply(message,kind===true);
+  // Pinning completes this instruction. Leave unrelated replies and alerts intact.
+  reply("");
+  $("reply").append(el("span",message,"widget-installed"));
+}
 let uncertain;
 try{uncertain=sessionStorage.getItem("hub.pending");}catch{}
 function track(id){
@@ -404,7 +410,7 @@ async function refresh(){
       $("connection").textContent=localHome?"On this tablet · Offline":"Connected · Encrypted";
     }
     const {t,light,applets,tasks:jobs,shopping:items,widgets,ideaCount,...rest}=data;
-    renderWidgets(widgets,host||!!(buildsWidgets&&data.kitchen&&!data.member));
+    widgetView.update(data,host||!!(buildsWidgets&&data.kitchen&&!data.member));
     $("widget-ideas").hidden=!host||!ideaCount;
     $("widget-ideas").textContent=ideaCount?"Applet ideas · "+ideaCount:"";
     const groceries=JSON.stringify(items);
@@ -414,6 +420,7 @@ async function refresh(){
     if(list!==last?.list)tasks();
     last={agenda,list,groceries};
     wall.update(data);
+    if(host&&!busy)widgetView.openLink();
     if($("open-timer").hidden)timerForm.reset();
     if(phone)updateShareAccess(data);
     // Direct navigation from Settings opens Access, never an invitation or grant.
@@ -427,6 +434,7 @@ async function refresh(){
   } catch(e) {
     if(current!==epoch)return;
     feedback.update();
+    widgetView.update();
     updateReporter();
     if(host&&sheet.open&&$("inside").querySelector("article[data-expires]"))sheet.close();
     window.hubKitchen=false;
@@ -444,7 +452,6 @@ async function refresh(){
       $("identity").textContent="Offline";
       defaults.show(false);
       if(data){data.shopping=null;shopping(true);}
-      renderWidgets();
       for(const id of ["tasks","history","events","week","count","chosen"])$(id).replaceChildren();
       $("jump-day").value="";
       for(const id of ["finished","add","scope","new-event"])$(id).hidden=true;
@@ -852,7 +859,7 @@ function submit(id,field,action) {
           if(quick&&out.kind)gotResult(signal,out.kind);
           if(!quick&&key===requestId&&!out.keep)clear();
           if(out.message){
-            reply(out.message);
+            widgetReply(out.message,out.kind);
             if(canSpeak())readAloud(out.message,false,signal);
           }
           return out.kind;
@@ -1082,9 +1089,10 @@ $("report-bug").onclick=()=>{
   reporter.open();
 };
 $("hub-report").addEventListener("close",reportEntry);
-const builder=widgetBuilder({api,act,wall,refresh,reply,el,button,busy:()=>busy,revise:(...args)=>creator.revise(...args)});
+const builder=widgetBuilder({api,act,wall,refresh,reply:widgetReply,el,button,busy:()=>busy,
+  installed:id=>widgetView.open(id),demo:()=>!!data?.demo,revise:(...args)=>creator.revise(...args)});
 const creator=widgetCreator({api,act,wall,builder,interpreter,busy:()=>busy,refresh,reply});
-const renderWidgets=mountWidgets({el,button,api,act,host,linked:buildsWidgets&&!localHome,create(example){
+const widgetView=mountWidgets({el,button,api,act,host,wall,reply,linked:buildsWidgets&&!localHome,create(example){
   if(busy)return;
   if(builder.has()){builder.reopen();return;}
   if(!example)return;
@@ -1162,6 +1170,7 @@ function suggestions(d){
 }
 document.addEventListener("visibilitychange",()=>{
   if(!document.hidden){refresh();return;}
+  widgetView.clearPainting();
   readAloud("");
   manual.clear();
   conversation.clear();
@@ -1177,7 +1186,9 @@ document.addEventListener("visibilitychange",()=>{
     $("problem").textContent="Checking calendar access…";
   }
 });
-window.addEventListener("pagehide",()=>{adminGeneration++;sheet.close();$("inside").replaceChildren();});
+window.addEventListener("pagehide",()=>{widgetView.clearPainting();adminGeneration++;sheet.close();$("inside").replaceChildren();});
+window.addEventListener("offline",()=>widgetView.update());
+window.addEventListener("hashchange",()=>{if(host&&!busy&&location.hash.startsWith("#widget="))refresh();});
 window.addEventListener("pageshow",refresh);
 window.addEventListener("online",refresh);
 setInterval(()=>{if(!busy&&!refreshing&&!document.hidden)refresh();},4000);
