@@ -1,4 +1,4 @@
-// Personal PC authoring only. The signed-in CLI owns authentication throughout.
+// Personal PC requests only. The signed-in CLI owns authentication throughout.
 // Never send a command, a model name, env vars or a filename from a browser.
 import { execFile } from "node:child_process";
 import { mkdtemp, writeFile, unlink, rmdir } from "node:fs/promises";
@@ -7,8 +7,8 @@ import { existsSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { ensure } from "./blueprint.ts";
 
-const signIn = "Sign in to Codex with ChatGPT on this PC first, or use offline templates.";
-const unavailable = "ChatGPT couldn’t make a draft. Check the Codex sign-in and usage limits, or use offline templates.";
+const signIn = "Sign in to Codex with ChatGPT on this PC first.";
+const unavailable = "ChatGPT couldn’t answer. Check the Codex sign-in, connection and usage limits.";
 
 export function authoringEnvironment(env: NodeJS.ProcessEnv) {
   const allowed =
@@ -133,18 +133,24 @@ export async function chatGptStatus(execute: Run = run): Promise<ChatGptStatus> 
   }
 }
 
-export async function chatGptRecipe(instructions: string, schema: object, text: string, execute: Run = run) {
-  const dir = await mkdtemp(join(tmpdir(), "meadow-draft-"));
+// The caller owns opt-in and local validation. Neither the connection nor the
+// prompt includes any history from another feature, user or request.
+export async function chatGptStructured(
+  instructions: string, schema: object, text: string, task: "applet" | "intent", execute: Run = run
+): Promise<unknown> {
+  const dir = await mkdtemp(join(tmpdir(), "meadow-request-"));
   const file = join(dir, "recipe.schema.json");
   try {
     ensure((await checkLogin(execute, dir)) === "ready", signIn);
     await writeFile(file, JSON.stringify(schema), { flag: "wx", mode: 0o600 });
     const prompt =
       instructions +
-      "\nUse only the supplied request. Do not use tools or inspect files. Return one Meadow JSON draft.\nRequest: " +
+      "\nUse only the supplied request. Do not use tools or inspect files. " +
+      (task === "intent" ? "Return one JSON proposal. Never perform an action." : "Return one Meadow JSON draft.") +
+      "\nRequest: " +
       JSON.stringify(text);
     const raw = await execute([...optionsForDraft], dir, prompt);
-    ensure(Buffer.byteLength(raw) < 32 * 1024, "The draft is too large. Try a shorter request.");
+    ensure(Buffer.byteLength(raw) < 32 * 1024, "The reply is too large. Try a shorter request.");
     try {
       return JSON.parse(raw);
     } catch {
@@ -155,4 +161,8 @@ export async function chatGptRecipe(instructions: string, schema: object, text: 
     await unlink(file).catch(() => {});
     await rmdir(dir).catch(() => {});
   }
+}
+
+export function chatGptRecipe(instructions: string, schema: object, text: string, execute: Run = run) {
+  return chatGptStructured(instructions, schema, text, "applet", execute);
 }
