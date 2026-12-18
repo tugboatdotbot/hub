@@ -166,6 +166,13 @@ input::file-selector-button { background: var(--soft); border: none; font: inher
 .body > section { border-top: var(--border) solid var(--rule); padding-top: var(--space-5); }
 .body > :first-child { border-top: none; padding-top: 0; }
 .reason { color: var(--ink); font-weight: var(--weight-strong); }
+.revision { display: grid; justify-items: start; gap: var(--space-3); }
+.revision > :is(.field, .spread, details) { width: 100%; min-width: 0; }
+.revision > .spread { background: var(--soft); padding: var(--space-3); border-radius: var(--radius); }
+.revision > .spread strong { flex: 1 1 12rem; }
+.manual-revision > * + * { margin-top: var(--space-3); }
+.manual-revision summary { color: var(--action); font-weight: var(--weight-strong); cursor: pointer; line-height: var(--target); }
+.manual-revision summary:focus-visible { outline: var(--focus-ring); outline-offset: var(--border-strong); }
 .similar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .similar .button { font-size: var(--text-s); }
 .fields { padding: var(--panel); border: var(--border) solid var(--edge); border-radius: var(--round); }
