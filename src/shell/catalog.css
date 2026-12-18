@@ -171,7 +171,18 @@ input::file-selector-button { background: var(--soft); border: none; font: inher
 .detail-heading .meta { margin-top: var(--space-2); }
 .editor { margin-top: var(--space-4); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5) var(--space-6); align-items: start; }
 .editor .detail-heading { margin: 0; }
-.open-added { margin-top: var(--space-4); }
+.open-added {
+  display:flex; align-items:flex-start; flex-wrap:wrap; gap:var(--space-4);
+  padding:var(--space-5); margin-top:var(--space-4); border-radius:var(--round);
+  background:var(--soft); border:var(--border) solid color-mix(in srgb,var(--action) 20%,transparent);
+}
+.open-added .grow { flex:1 1 22rem }
+.open-added h2 { margin-block:var(--space-1) var(--space-2) }
+.open-added .meta { margin-top:var(--space-2) }
+.open-added .actions { align-self:center }
+.placement { display:grid; gap:var(--space-1); margin-top:var(--space-3); border-left:3px solid var(--action); padding-left:var(--space-3) }
+.placement strong { color:var(--action) }
+.placement span { font-size:var(--text-s); color:var(--ink-quiet) }
 .weekdays { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .weekdays button { min-width: var(--target); flex: 1; padding: 0 var(--space-1); font-size: .9rem; }
 .weekdays button[aria-pressed=true] { background: var(--action); color: var(--on-action); }
@@ -294,7 +305,10 @@ dialog .actions { justify-content: flex-end; border-top: var(--border) solid var
   .detail-heading .tile { width: 3.5rem; grid-row: span 2; }
   .detail-heading .grow { display: contents; }
   .detail-heading h1 { font-size: 1.72rem; margin: 0; }
-  .detail-heading :is(p,.meta) { grid-column: 1 / -1; margin-top: var(--space-1); }
+  .detail-heading :is(p,.meta,.placement) { grid-column: 1 / -1; margin-top: var(--space-1); }
+  .open-added { padding:var(--space-4); gap:var(--space-3) }
+  .open-added .tile { display:none }
+  .open-added .actions, .open-added .button { flex:auto }
   .save { justify-content: space-between; flex-wrap: wrap; }
   .save .primary { flex-grow: 1; }
   .preview { padding: var(--space-3); }

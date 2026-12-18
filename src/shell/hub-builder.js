@@ -1,4 +1,5 @@
 import { enterPin } from "./pinpad.js";
+import { placement } from "./hub-placement.js";
 
 // While previewing, "add milk" edits this checklist only. A broad yes, a
 // partial match or an edit followed by "install" never approves anything.
@@ -24,7 +25,7 @@ function edit(d,line){
   return {title:d.title,items};
 }
 
-export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}){
+export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise,installed,demo=()=>false}){
   const $=id=>document.getElementById(id);
   const box=$("widget-draft"),input=$("words");
   let draft,placeholder,untouched=false;
@@ -100,7 +101,7 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
       if(!visible()||busy()||draft.token!==token||!field.value.trim())return;
       if(input.value.trim()){issue.textContent="Finish or clear the words in Ask first.";return;}
       if(/\b(?:install|save|discard|cancel)\b/i.test(field.value)){
-        issue.textContent="Describe just the change here. Use the buttons below to install or discard.";
+        issue.textContent="Describe just the change here. Use the buttons to install or discard.";
         return;
       }
       act(async()=>{
@@ -194,6 +195,54 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
     title.focus();
     title.select();
   }
+  // Test taps belong to this rendering only. They never change the draft,
+  // send a widgetTap, or carry progress into the installation.
+  function tryWidget(){
+    const trial=el("div","","widget-trial");
+    const hint=el("small");
+    if(draft.items){
+      const list=el("ul");
+      let done=0;
+      hint.textContent="Try checking an item. The installed list starts fresh.";
+      for(const item of draft.items){
+        const row=el("li");
+        const toggle=button(item,()=>{
+          if(!visible()||busy())return;
+          untouched=false;
+          const checked=toggle.getAttribute("aria-checked")!=="true";
+          toggle.setAttribute("aria-checked",String(checked));
+          done+=checked?1:-1;
+          hint.textContent=(done===draft.items.length?"All done!":done+" of "+draft.items.length+" checked.")+
+            " The installed list starts fresh.";
+        });
+        toggle.setAttribute("role","checkbox");
+        toggle.setAttribute("aria-checked","false");
+        row.append(toggle);
+        list.append(row);
+      }
+      trial.append(list,hint);
+    }else if(draft.tool==="count"){
+      const line=el("div","","line tally"),value=el("strong","0 today");
+      let count=0;
+      const change=step=>()=>{
+        if(!visible()||busy())return;
+        untouched=false;
+        count+=step;
+        less.disabled=count===0;
+        more.disabled=count===9999;
+        value.textContent=count+" today";
+      };
+      const less=button("−",change(-1)),more=button("+",change(1));
+      less.disabled=true;
+      less.setAttribute("aria-label","Decrease preview count");
+      more.setAttribute("aria-label","Increase preview count");
+      line.append(less,value,more);
+      hint.textContent="Try the counter. It starts at zero when installed.";
+      trial.append(line,hint);
+    }
+    if(draft.feeds.length)trial.append(el("small","Uses "+draft.feeds.join(", ")));
+    return trial;
+  }
   function show(next,open=true,spoken=false){
     input.readOnly=false;
     untouched=spoken&&!next.ai;
@@ -205,21 +254,24 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
     box.dataset.token=draft.token;
     box.replaceChildren();
     const meta=draft.items?"Checklist":draft.tool==="count"?"Counter":"Briefing";
-    box.append(el("small",(draft.ai?"ChatGPT preview · ":"Preview · ")+meta),el("h3",draft.title));
-    if(draft.items){
-      const list=el("ul");
-      for(const title of draft.items)list.append(el("li",title));
-      box.append(list);
+    box.append(el("small",(draft.ai?"ChatGPT preview · ":"Preview · ")+meta),el("h3",draft.title),tryWidget());
+    const location=el("div","","widget-placement");
+    const plan=placement(draft,draft);
+    location.append(el("strong","After install · Today → Widgets"));
+    if(plan){
+      if(draft.when!=="manual")location.append(el("div",plan.label));
+      location.append(el("small",plan.detail));
     }
-    if(draft.tool==="count")box.append(el("strong","0 today"));
-    if(draft.feeds.length)box.append(el("small","Uses "+draft.feeds.join(", ")));
-    if(draft.time)box.append(el("small",(draft.days?.map(i=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]).join(", ")||"Daily")+" at "+draft.time));
-    if(!draft.time&&draft.when&&draft.when!=="manual")box.append(el("small","Shows on the wall · "+draft.when));
-    if(draft.ai)box.append(revision());
+    location.append(el("small",demo()?"This demo resets on restart.":window.HUB_TABLET_HOME?"Saved on this tablet.":
+      window.MEADOW_PHONE?"Visible on this screen and the home PC.":"Only here until shared in More → Access."));
+    box.append(location);
     const actions=el("div","","bar");
     const touch=s=>()=>{
       if(!ready())return;
-      act(async()=>reply((await run(s)).message));
+      act(async()=>{
+        const result=await run(s);
+        if(result.message)reply(result.message,result.kind);
+      });
     };
     actions.append(button("Install widget",touch("Install this widget"),"primary"),
       button("Edit details",editDetails,"soft edit-details"));
@@ -232,7 +284,9 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
       });
     }));
     actions.append(button("Discard",touch("Discard")));
-    box.append(el("small",help()),actions,el("small",window.HUB_TABLET_HOME?"Saved on this tablet after installation.":window.MEADOW_PHONE?"Once installed, visible here and on the home PC.":"Saved on this computer. Share with other screens in More → Access."));
+    box.append(actions);
+    if(draft.ai)box.append(revision());
+    box.append(el("small",help()));
     const list=new Intl.ListFormat("en");
     const labels=draft.items?.slice(0,4)??[];
     if(draft.items?.length>4)labels.push((draft.items.length-4)+" more");
@@ -292,11 +346,15 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}
           }
         }
         if(!result)return {};
-        const open=visible();
-        close();
+        const open=visible()&&draft.token===token,sample=demo(),scheduled=draft?.when!=="manual";
+        if(draft?.token===token)close();
         await refresh();
-        if(open&&wall.current()==="request")wall.open("widgets",false);
-        return {kind:"widgetInstalled",message:result.title+" installed. Find it in Today, under Widgets."};
+        if(!open||document.hidden||wall.current()!=="request")return {kind:"widgetInstalled"};
+        if(installed)installed(result.id);
+        else wall.open("widgets",false);
+        const where=sample?"This demo resets on restart.":scheduled?"It appears on the painting when due.":
+          "Choose “Pin on this screen” to keep it on the painting.";
+        return {kind:"widgetInstalled",message:"Installed. Find it in Today, under Widgets. "+where};
       }
       const next=await api("changeWidget",{token,...op});
       if(!visible()){show(next,false);return {};}

@@ -72,7 +72,7 @@ export function widgetCreator({api,act,wall,builder,interpreter,busy,refresh,rep
     try{
       const {key,widgetKey}=interpreter.applet();
       await api("widgetAIStatus",{key,widgetKey},undefined,control.signal);
-      if(!control.signal.aborted&&visible())paint("Signed in on the home PC. Describe a checklist, counter or briefing. You can include weather, daylight or space readings.",true);
+      if(!control.signal.aborted&&visible())paint("Signed in on the home PC. Describe a checklist, counter or briefing. Include days and a time for a reminder on the painting.",true);
     }catch(e){
       if(visible())paint(message()||(e.status?e.message:"Check the home PC connection, then try again."));
     }finally{

@@ -174,7 +174,7 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await preview.getByText("Prune basil").waitFor();
     const edited=await preview.innerText();
     t.check("revision keeps manual edits and days while updating tasks, time and readings",
-      /Patio herbs/.test(edited)&&/Tue, Thu at 17:00/.test(edited)&&/daylight/.test(edited)&&edits.length===1&&!installed());
+      /Patio herbs/.test(edited)&&/Tue, Thu at 5:00 PM/.test(edited)&&/daylight/.test(edited)&&edits.length===1&&!installed());
     t.check("the spoken preview separates list items from the weekday schedule",
       (await tab.locator("#reply").textContent()).includes("Water, Shovel, and Prune basil. Every Tuesday and Thursday at 5 PM."));
     await t.shot("revision",tab);
@@ -256,9 +256,9 @@ await runCheck({id:"tablet-creator",shots:"previews/v0.2/tablet-creator",brain:{
     await click(tab,"Update preview");
     await preview.getByText("Balcony care").waitFor();
     const items=async()=>(await preview.locator("li").allTextContents()).join("\n");
-    const before=async()=>await items()===privateItems&&await preview.getByText("Mon, Thu at 16:15").isVisible();
+    const before=async()=>await items()===privateItems&&await preview.getByText("Mon, Thu at 4:15 PM").isVisible();
     const changed=async()=>await items()==="Water\nSmall spade\nGreen can\nMint cuttings\nTrowel"&&
-      await preview.getByText("Wed at 16:30").isVisible()&&await preview.getByText("Balcony care").isVisible();
+      await preview.getByText("Wed at 4:30 PM").isVisible()&&await preview.getByText("Balcony care").isVisible();
     const change=tab.getByLabel("What would you change?");
     const apply=()=>click(tab,"Revise with ChatGPT");
     const undo=()=>click(tab,"Undo change");

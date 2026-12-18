@@ -1,4 +1,6 @@
 // Host-owned controls. No recipe supplies HTML, URLs, scripts or callbacks.
+import { displayTime } from "./hub-placement.js";
+
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -33,7 +35,7 @@ export function present(item, onTap) {
   const label = kind[item.kind] || "Meadow";
   const repeat = item.days?.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(" ") || "Daily";
   heading.append(
-    el("div", "lv-kicker", [label, item.time ? repeat + " · " + item.time : null].filter(Boolean).join("   /   ")),
+    el("div", "lv-kicker", [label, item.time ? repeat + " · " + displayTime(item.time) : null].filter(Boolean).join("   /   ")),
     el("h2", "lv-title", item.title)
   );
   area.append(heading);
