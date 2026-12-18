@@ -354,6 +354,12 @@ async function refresh(){
   try {
     const result=await api("home",{offset,mine},current);
     if(current!==epoch)return;
+    // Spoken list and calendar answers can outlive their panel. Remove
+    // the text, playback and any attached undo control on loss of access.
+    if(phone&&data&&["shopping","canBook","kitchen","member","display","canReadNotes"].some(k=>data[k]&&!result[k])){
+      reply("");
+      readAloud("");
+    }
     data=result;
     // Access may have expired or been locked in another local tab. Only
     // dismiss owner information, never a task or an appointment draft.

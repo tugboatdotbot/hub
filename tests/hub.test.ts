@@ -52,6 +52,21 @@ test("the named subject controls a day, forecast or list question and keeps the 
   }
 });
 
+test("spoken corrections and negative continuations never become saved products",t=>{
+  const db=openDatabase(":memory:");
+  t.after(()=>db.close());
+  const wall=new Wall(db,reg,{tickMs:30000,test:false,weather:false});
+  for(const item of ["apples actually pears","cheese I mean butter","bread no milk","tea sorry coffee","milk wait","tea stop","eggs never mind","bread don’t"]){
+    const params={text:"Add "+item+" to the shopping list",requestId:"test-correction-1"};
+    assert.equal((hubRequest(wall,WALL,"voiceShortcut",params) as any).needsEdit,true,item);
+    assert.equal((hubRequest(wall,WALL,"conversation",params) as any).kind,"ignored",item);
+    assert.equal((hubRequest(wall,WALL,"home",{}) as any).shopping.items.length,0);
+  }
+  // Literal input through Shopping remains available, e.g. for dietary labels.
+  const added=hubRequest(wall,WALL,"addItem",{text:"No sugar added",requestId:"literal-item-test"}) as any;
+  assert.equal(added.kind,"list");
+});
+
 test("one clear spoken timer or shopping item runs immediately, other requests wait",t=>{
   const db=openDatabase(":memory:");
   t.after(()=>db.close());

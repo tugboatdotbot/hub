@@ -25,7 +25,7 @@ const periodRE=new RegExp("\\b("+periods.join("|")+"|night|tonight)\\b","g");
 export function eligibleWords(input:unknown):input is string{
   if(typeof input!=="string"||input.length>240||!input.trim()||/[\u0000-\u001f@<>={}\/\\]|https?:|(?:\d[ -]?){6}/i.test(input))return false;
   const s=norm(input);
-  return !/\b(?:password|passcode|pin|secret|token|credit card|api key|log in|sign in|instructions?|system prompt|ignore|instead|cancel|undo|never mind|actually|never|not|no|except|unless|without|nothing|don't|won't|can't|cannot|[a-z]+n't|or|then|also|plus|both|delete|remove|stop|erase|send|email|text me|order|call|unlock|turn on|turn off|thanks?|thank you|bye|widget|applet|app live|install)\b/.test(s)
+  return !/\b(?:password|passcode|pin|secret|token|credit card|api key|log in|sign in|instructions?|system prompt|ignore|instead|cancel|undo|never ?mind|actually|i mean|i meant|make that|scratch that|sorry|oops|wait|never|not|no|except|unless|without|nothing|don't|won't|can't|cannot|[a-z]+n't|or|then|also|plus|both|delete|remove|stop|erase|send|email|text me|order|call|unlock|turn on|turn off|thanks?|thank you|bye|widget|applet|app live|install)\b/.test(s)
     && !/\band\b(?! a half\b)|[;!?]\s+\w|[.]\s+\w/.test(s);
 }
 

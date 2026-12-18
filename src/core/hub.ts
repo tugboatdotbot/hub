@@ -245,8 +245,13 @@ function startKitchenTimer(wall:Wall,from:Asker,p:Record<string,unknown>){
   return {kind:"timer",message,timer:{id:timer.id,dueAt:timer.dueAt},t};
 }
 
+// A correction is not a product name. Never silently truncate to either
+// side of a change of mind, including when a follow-up supplied the list.
+function correctedItem(text:string){
+  return /\b(?:actually|i mean|i meant|make that|scratch that|sorry|oops|wait|stop|forget (?:it|that)|never|never ?mind|no|rather|instead|don['’]?t|do not|not|cancel|undo|except|unless|without|maybe|but)\b/i.test(text);
+}
 function simpleItem(text:string) {
-  return text.length<=48 && /^[\p{L}\p{N}][\p{L}\p{N} '’-]*$/u.test(text)
+  return !correctedItem(text) && text.length<=48 && /^[\p{L}\p{N}][\p{L}\p{N} '’-]*$/u.test(text)
     && !/\b(and|or|then|if|instead|don't|not|add|remove|set|cancel|task|list|timer)\b/i.test(text);
 }
 // A short set of shopping homophones, never an automatic substitution.
@@ -356,6 +361,8 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
   }
   const simple=c.kind==="list" && simpleItem(c.text);
   if(c.kind==="list"&&p.quick===true){
+    if(correctedItem(c.text))return mode==="conversation"?{kind:"ignored"}:
+      {kind:"review",needsEdit:true,message:"Nothing added. Say one item or edit the request."};
     const suggestion=shoppingSounds.get(c.text.toLowerCase());
     if(suggestion)return {kind:"review",suggestion,message:"Did you mean "+suggestion+"? Check the item before adding it."};
   }
