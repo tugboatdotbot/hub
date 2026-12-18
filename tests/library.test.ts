@@ -126,6 +126,100 @@ test("model transport sends only the prompt and recipe contract, refuses executa
   assert.throws(() => remote("https://key@example.com"));
   assert.throws(() => configuredModel({ MEADOW_AI_MODEL: "x" }));
 });
+test("model edits merge into the edited preview locally, keeping the original intent private", async (t) => {
+  const calls: any[] = [];
+  let reply: any;
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const part of req) body += part;
+    calls.push(JSON.parse(body));
+    res.end(JSON.stringify(reply));
+  });
+  const base = await listen(server);
+  t.after(() => server.close());
+  const model = configuredModel({ MEADOW_AI_BASE: base, MEADOW_AI_MODEL: "fixture", MEADOW_AI_FORMAT: "json" })!;
+  const home = house(t, { model });
+  const idea = "Every Friday at 8 pm help us pack for astronomy club and check the sky";
+  const answer = (value: any) => ({ choices: [{ message: { content: JSON.stringify(value) } }] });
+  reply = answer({
+    supported: true, title: "Star night", tool: "check", topic: "sky", kind: "collection", when: "daily",
+    time: "20:00", days: [5], scene: "meadow", items: ["Tripod"], steps: ["bag"], feeds: ["space"],
+  });
+  const { recipe, config } = await draft(idea, model);
+  const item = { recipe, config };
+  item.config.title = "Orion club";
+  item.config.items!.push("Red torch");
+  item.config.days = [3, 5];
+  const edit = { supported: true, addItems: ["Star chart"], addFeeds: ["daylight"], time: "08:45", keepPeriod: true, days: [] };
+  reply = answer(edit);
+  const prompt = "Include sunset and a star chart and push it back to 8:45";
+  const { item: result } = await home.request("draft", { prompt, revise: item });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].store, false);
+  assert.equal(calls[1].response_format.type, "json_object");
+  assert.match(calls[1].messages[0].content, /addItems/);
+  assert.deepEqual(calls[1].messages.slice(1), [{ role: "user", content: prompt }]);
+  assert.doesNotMatch(JSON.stringify(calls[1]), /astronomy club|Orion club|Red torch|Tripod|20:00/);
+  assert.deepEqual(result.config, {
+    title: "Orion club", items: ["Tripod", "Red torch", "Star chart"], days: [3, 5], time: "20:45",
+  });
+  assert.deepEqual(result.recipe, { ...item.recipe, feeds: ["daylight", "space"] });
+  assert.deepEqual(item.config.items, ["Tripod", "Red torch"]);
+  assert.deepEqual(home.live(Date.now()).cards, []);
+  assert.deepEqual(home.data.queue, {});
+  assert.match(await home.request("brief", { revise: true }), /addItems/);
+  const manual = await home.request("import", { revise: item, bundle: edit });
+  assert.deepEqual(manual.item, result);
+  assert.equal(calls.length, 2);
+  const { added, queue } = await home.request("install", result);
+  assert.deepEqual(queue, []);
+  const night = new Date(2026, 11, 16, 20, 45);
+  assert.equal(home.live(+night).cards[0].active, true);
+  assert.equal(home.live(+night - 60_000).cards[0].active, false);
+  assert.equal(home.live(+night + 86_400_000).cards[0].active, false);
+  const exported = await home.request("export", { id: added });
+  assert.doesNotMatch(JSON.stringify(exported), /Orion|torch|chart|20:45|days|Tripod|prompt/);
+  assert.deepEqual((await home.request("import", { bundle: exported })).item.config, {
+    title: "Night sky", time: "07:00", items: ["Bag"],
+  });
+});
+test("refusals, partial responses and invalid or unsupported edits cannot replace a preview", async (t) => {
+  let response = "", calls = 0;
+  const s = createServer((_, res) => { calls++; res.end(response); });
+  const model = configuredModel({ MEADOW_AI_MODEL: "fixture", MEADOW_AI_BASE: await listen(s) })!;
+  t.after(() => s.close());
+  const home = house(t);
+  const entry = await draft("Travel checklist at 8 am: Badge, Map");
+  const revise = { recipe: entry.recipe, config: entry.config };
+  const prompt = "Add a pencil";
+  const orig = structuredClone(revise);
+  const edit = { supported: true, addItems: ["Pencil"], time: "", keepPeriod: false, days: [], addFeeds: [] };
+  const content = JSON.stringify(edit);
+  for (const bad of [
+    "broken", "{}", JSON.stringify({ choices: [{ message: { refusal: "No", content } }] }),
+    JSON.stringify({ choices: [{ message: { content }, finish_reason: "length" }] }),
+    JSON.stringify({ choices: [{ message: { content, tool_calls: [{}] } }] }),
+    JSON.stringify({ choices: [{ message: { content: "not JSON" } }] }),
+    ...[{ supported: false }, { addItems: ["Map"] }, { addItems: ["<script>"] }, { addItems: ["https://private.example"] },
+      { addItems: ["Turn the lights on"] }, { addFeeds: ["calendar"] }, { time: "32:01" }, { days: [8] },
+      { title: "Replace title" }, { js: "run" }, { keepPeriod: true }, { addItems: [] }, { days: undefined }]
+      .map(extra => JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ...edit, ...extra }) } }] })),
+  ]) {
+    response = bad;
+    await assert.rejects(draft(prompt, model, revise));
+    assert.deepEqual(revise, orig);
+  }
+  const count = calls;
+  await assert.rejects(draft("Turn the lights on", model, revise), /cannot operate/);
+  await assert.rejects(draft("Add password: private", model, revise), /private/);
+  await assert.rejects(draft(prompt, model, { ...revise, config: { title: "", time: "25:99" } }));
+  await assert.rejects(home.request("draft", { prompt, revise }), /AI is off/);
+  const pc = house(t, { model: { chatgpt: true } });
+  await assert.rejects(pc.request("draft", { prompt, via: "chatgpt", revise }, false), /host PC/);
+  await assert.rejects(pc.request("draft", { prompt, revise }, true), /host PC/);
+  assert.equal(count, calls);
+  assert.deepEqual(home.live(Date.now()).cards, []);
+});
 test("catalog lifecycle is durable and preserves private progress across updates", async (t) => {
   let c = house(t);
   const list = await c.request("list");
