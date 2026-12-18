@@ -28,8 +28,15 @@ function calendarTarget(text:string){
   return unknown||choices.size>1?"choose":choices.values().next().value||"";
 }
 export function appointmentDraft(text:string,today:string,t?:number){
-  if(/\btimers?\b/i.test(text))return;
-  if(/^(?:leave|note|post|remind|set (?!up)|add (?:a )?task|delete|cancel|move|remove|change|what|show|read|how|when|where|is |do |don't)\b/i.test(text))return;
+  // Ask passes the original transcript. Strip a polite question only when
+  // what follows is a scheduling command, never a question about a booking.
+  text=text.trim().replace(/’/g,"'").replace(/\s+/g," ");
+  if(/\b(?:timers?|not|never|[a-z]+n't)\b/i.test(text))return;
+  const request=text.replace(/^(?:please[ ,]+)?(?:(?:can|could|would|will) you[ ,]+)?(?:please[ ,]+)?/i,"");
+  if(starts.test(request)&&!/^i\b/i.test(request)){
+    text=request.replace(/[.?!]+$/,"").replace(/,? please$/i,"").trim();
+  }else if(request!==text)return;
+  if(/^(?:leave|note|post|remind|set (?!up)|add (?:a )?task|delete|cancel|move|remove|change|what|show|read|how|when|where|which|who|is|are|do|did|does|can|could|would|will|check|tell|open)\b/i.test(text))return;
   const named=/\b(?:calendar|appointment|meeting|event|schedule|book|set up)\b/i.test(text);
   const explicit=starts.test(text)&&named;
   const target=calendarTarget(text);
@@ -72,7 +79,7 @@ export function appointmentDraft(text:string,today:string,t?:number){
     rest=rest.slice(0,hit.index).replace(/\b(?:on|at|from|for|this|by|around) *$/i,"")+" "+rest.slice(hit.index+hit.text.length);
   }
   rest=rest.replace(/\s+/g," ").replace(/^[, :]+|[, :]+$/g,"").trim()
-    .replace(/^(?:an? |the )?(?:calendar )?(?:event|appointment|meeting) (?:titled|called|named|for) /i,"")
+    .replace(/^(?:an? |the )?(?:calendar )?(?:event|appointment|meeting)[ ,]+(?:titled|called|named|for) /i,"")
     .replace(/^(?:(?:an?|the|for|on) )+/i,"").replace(/(?:,| |^)(?:at|on|for|to|in)$/i,"").trim();
   if(/^(?:calendar )?(?:event|appointment|meeting)$/i.test(rest))rest="";
   if(/\b(every|weekly|recurring|repeat|monthly|daily)\b/i.test(text))help="Only one event will be created. Set up repeats in your calendar app.";

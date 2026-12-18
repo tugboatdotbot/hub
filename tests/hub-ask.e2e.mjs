@@ -23,12 +23,14 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
   const rain="Should I pack a raincoat tomorrow?",oats="Could you pop oat milk onto our grocery list?";
   const idea=(kind,day="",detail="")=>({kind,day,period:"",detail});
   const items=()=>hubRequest(wall,WALL,"home",{}).shopping.items;
+  const swim="Can you add an appointment at 11 a.m. on Sunday for swimming?";
   let ready=0,hold;
   offerInterpretation(wall,{
     ready:async()=>{ready++;return "ready";},
     propose:async(text,context)=>{
       sent.push(text);
       contexts.push(context);
+      if(text===swim)return idea("appointment");
       if(/what time is it/i.test(text))return idea("time");
       if(/^add cream cheese and bananas to my shopping list[.!]?$/i.test(text))
         return {...idea("grocery"),items:["cream cheese","bananas"]};
@@ -211,12 +213,29 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       await tab.locator("#words").inputValue()==="Could you pop grapes onto our grocery list?"&&items().length===1);
     await click(pc,"Allow ChatGPT for Ask");
     await pc.getByRole("button",{name:"Stop ChatGPT for Ask"}).waitFor();
+    await click(pc,"Allow calendar additions");
+    await pc.getByRole("button",{name:"Stop calendar access"}).waitFor();
     await pc.locator("#close").click();
     await sync(tab);
     await tab.waitForFunction(()=>!document.getElementById("interpretation").hidden);
     t.check("a new grant never restores an old confirmation",await tab.locator("#use-item").isHidden());
     await tab.locator("#words").fill("");
     await tab.locator("#dismiss").click();
+    await tab.waitForFunction(()=>!document.getElementById("new-event").hidden);
+    await say("Hey Tugboat, "+swim);
+    const appointment=tab.locator(".appointment");
+    await appointment.waitFor();
+    const title=appointment.getByLabel("Event title");
+    t.check("a polite spoken question opens the swimming draft at 11 AM on Sunday",
+      sent.at(-1)===swim&&await title.inputValue()==="Swimming"&&
+      await appointment.getByLabel("Start time").inputValue()==="11:00"&&
+      new Date((await appointment.getByLabel("Date",{exact:true}).inputValue())+"T12:00:00").getDay()===0);
+    await title.fill("Swimming practice");
+    await appointment.getByLabel("Start time").fill("11:30");
+    await appointment.getByRole("button",{name:"Cancel",exact:true}).click();
+    await tab.locator("#sheet").waitFor({state:"hidden"});
+    t.check("manually editing and cancelling the draft never saves an appointment",
+      !routes.includes("saveAppointment")&&!db.prepare("SELECT 1 FROM hub_appointments").get());
     const start=sent.length;
     await say("Hey Tugboat, Set a timer for five minutes");
     await say("Add an apple to my shopping list",true);

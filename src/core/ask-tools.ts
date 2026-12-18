@@ -84,7 +84,7 @@ export function answer(wall:Wall,from:Asker,intent:Intent,text:string,preview:bo
     case "appointment":{
       const draft=appointmentDraft(text,dayOf(now()),now());
       if(draft)return run(draft);
-      break;
+      return {kind:"review",needsEdit:true,message:"I couldn’t prepare an appointment. Check the name, day and time, or open Calendar to enter it by hand. Nothing was saved."};
     }
     case "widget":return run({kind:"applet",text});
     case "widgetEdit":case "widgetInstall":case "widgetDiscard":

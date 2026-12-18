@@ -315,6 +315,46 @@ test("spoken fifteen and fifty require review, named timers and calendar events 
   assert.equal(runningTimers(wall.db).length,0);
 });
 
+test("polite AI appointment proposals remain editable, require calendar access and never save",async t=>{
+  const {wall,ai,enable,access,grant}=home(t);
+  const swim="Can you add an appointment at 11 a.m. on Sunday for swimming?";
+  const requests:string[]=[];
+  offerInterpretation(wall,{ready:async()=>"ready",propose:async text=>{
+    requests.push(text);
+    return proposal("appointment");
+  }});
+  await enable();access("allowKitchen");await grant();
+  const ask=(text:string,user:Asker=WALL,mode="speech")=>ai("interpretAsk",{
+    text,mode,requestId:"swim-review-"+requests.length,key:askState(wall,user)?.key
+  },user);
+  const blocked=await ask(swim,tablet);
+  assert.equal(blocked.kind,"review");
+  assert.match(blocked.message,/allow calendar additions/);
+  access("allowBooking");
+  for(const [user,mode] of [[WALL,"typed"],[tablet,"speech"],[tablet,"conversation"]] as const){
+    const draft=await ask(swim,user,mode);
+    assert.equal(requests.at(-1),swim);
+    assert.deepEqual([draft.kind,draft.title,draft.time,draft.target],["appointment","Swimming","11:00",""]);
+    assert.equal(new Date(draft.day+"T12:00:00").getDay(),0);
+    assert.equal(draft.ticket,undefined);
+  }
+  for(const [name,target] of [["Google","google"],["family","home"],["work","choose"],["Apple","file"]]){
+    const draft=await ask("Could you put swimming on my "+name+" calendar Sunday at 11 AM?",tablet);
+    assert.deepEqual([draft.title,draft.time,draft.target],["Swimming","11:00",target]);
+  }
+  const incomplete=await ask("Could you fit swimming in?",tablet);
+  assert.ok(incomplete.needsEdit&&incomplete.kind==="review");
+  assert.match(incomplete.message,/appointment.*name, day and time.*Nothing was saved/);
+  for(const words of ["Don’t add swimming on Sunday at 11 AM","Did you add swimming on Sunday at 11 AM?"]){
+    const result=await ask(words,tablet);
+    assert.equal(result.kind,"review");
+    assert.equal(result.ticket,undefined);
+  }
+  access("stopBooking");
+  assert.equal((await ask(swim,tablet)).kind,"review");
+  assert.equal(wall.db.prepare("SELECT 1 FROM hub_appointments").get(),undefined);
+});
+
 test("issuer stores only durable permissions for this home, never keys, history or stale consent",async t=>{
   const {wall,access,grant,enable,interpret}=home(t);
   const dir=mkdtempSync(join(tmpdir(),"ask-settings-")),file=join(dir,"home.ask.json");

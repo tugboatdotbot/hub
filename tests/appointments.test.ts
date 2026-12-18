@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {openCalendars} from "../src/core/calendar.ts";
 import {understand} from "../src/core/hub.ts";
-import {appointmentDetails} from "../src/core/appointments.ts";
+import {appointmentDetails,appointmentDraft} from "../src/core/appointments.ts";
 import {dayOf,momentAt} from "../src/shared/days.js";
 const today="2026-12-14",now=momentAt(today,"07:40");
 test("voice and typed appointment wording become drafts with editable fields",()=>{
@@ -33,6 +33,38 @@ test("voice and typed appointment wording become drafts with editable fields",()
     assert.notEqual(understand(raw,today,now).kind,"appointment");
   const repeat=understand("Schedule yoga every Tuesday at 3 pm",today,now);
   assert(repeat.kind==="appointment"&&repeat.help.includes("one event"));
+});
+
+test("direct appointment drafts handle polite questions and spoken punctuation",()=>{
+  for(const words of [
+    "Can you add an appointment at 11 a.m. on Sunday for swimming?",
+    "Can you add an appointment at 11 a.m. on Sunday for swimming",
+    "Could you please add an appointment, at 11 A. M., on Sunday, for swimming?",
+    "Would you add an appointment on Sunday, at 11:00 AM, for swimming, please?",
+    "Will you schedule swimming on Sunday at eleven AM?",
+    "Please, can you book an appointment for swimming Sunday at eleven a.m.?",
+    "Can you add swimming on Sunday at 11 am?",
+    "Please add an appointment at eleven a m on Sunday for swimming."
+  ]){
+    const draft=appointmentDraft(words,today,now);
+    assert.ok(draft,words);
+    assert.deepEqual([draft.title,draft.day,draft.time,draft.ambiguous,draft.target],
+      ["Swimming","2026-12-20","11:00","",""],words);
+  }
+  const ambiguous=appointmentDraft("Can you add an appointment at eleven on Sunday for swimming?",today,now);
+  assert.equal(ambiguous?.time,"");
+  assert.equal(ambiguous?.ambiguous,"11:00");
+  for(const words of [
+    "Can you tell me when my swimming appointment is Sunday at 11 AM?",
+    "Could you show the swimming appointment Sunday at 11 AM",
+    "Please show the swimming appointment Sunday at 11 AM",
+    "Did you add swimming on Sunday at 11 AM",
+    "Can we go swimming on Sunday at 11 AM?",
+    "Swimming Sunday at 11 AM?",
+    "Can you not add swimming on Sunday at 11 AM?",
+    "Please don’t add an appointment for swimming on Sunday at eleven AM.",
+    "Can you add an appointment at 11 AM on Sunday for swimming? Actually, don't."
+  ])assert.equal(appointmentDraft(words,today,now),undefined,words);
 });
 
 test("a named calendar overrides the browser preference without becoming part of the title",()=>{
