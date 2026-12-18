@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.50 · Revise an applet before installing
+
+- Rename, add and remove checklist items in one change. On a linked tablet, use **What would you change? → Revise with ChatGPT** to send the change directly. Check the result, adjust the schedule or choose **Undo change**. Installation still needs your approval.
+- With a preview open, Ask sends just the current instruction for interpretation. The PC returns the result as soon as it is ready. Cancelling a linked Ask request also tells the PC to stop working on it.
+- Hub can prepare an enabled local reply voice while it transcribes speech. It trims quiet padding from spoken replies. If you pause after “Hey Tugboat” on the PC, Hub can start transcribing again when you continue. Only the final recording can lead to an action.
+
 ## v0.2.0-preview.49 · Resume hands-free after editing
 
 - On Android, saved hands-free listening can resume when you finish editing or close setup. Wait for **Listening for Hey Tugboat** and start with the name again. **Stop** still turns off automatic listening.
