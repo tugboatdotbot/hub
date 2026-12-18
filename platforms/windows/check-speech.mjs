@@ -13,7 +13,8 @@ const cases=[
   ["Tell me what the weather is going to be tomorrow.", "weather", /tomorrow/i],
   ["What's the weather tomorrow look?", "weather", /tomorrow/i],
   ["Let me know when five minutes are up.", "timer", /(?:five|5) minutes/i],
-  ["We're out of oat milk. Put it on the list.", "list", /oat milk/i],
+  ["Add oat milk to the shopping list. Actually, don't.", "review", /oat milk.*(?:don't|do not)/i, 0],
+  ["We're out of oat milk. Put it on the list.", "list", /oat milk.*put it on the list/i, 1],
   ["Is it going to rain tonight?", "weather", /tonight/i],
   ["What about this afternoon?", "weather", /afternoon/i],
   ["What time is it?", "time", /time/i],
@@ -92,17 +93,33 @@ export async function checkSpeech(origin,folder,recognizer){
     if(recognizer)await page.locator("#recognition-now").filter({hasText:recognizer}).waitFor({state:"attached",timeout:5000});
     const field=page.locator("#words");
     const answersMs=[];
-    for(const [request,kind,keyword] of cases){
+    // A pause can yield a speculative transcript. Only the final audio
+    // response and the command it ultimately produced belong in the report.
+    let audio;
+    const received=r=>{if(r.url()===origin+"/api/speech")audio=r;};
+    page.on("response",received);
+    for(const [request,kind,keyword,oatCount] of cases){
+      audio=undefined;
       if(!await field.isVisible())await ask.click();
       assert.equal(await field.inputValue(),"","A new request inherited old words");
       await page.evaluate(data=>window.clip=data,synthesize(request,folder));
-      const [audio,action]=await Promise.all([
-        page.waitForResponse(r=>r.url()===origin+"/api/speech"),
+      const [action]=await Promise.all([
         page.waitForResponse(r=>r.url()===origin+"/api/hub" && r.request().postDataJSON()?.action==="voiceShortcut"),
         page.getByRole("button",{name:"Speak",exact:true}).first().click(),
       ]);
+      assert.ok(audio,"No audio response for "+request);
       const transcript=(await audio.json()).result?.text;
+      const command=action.request().postDataJSON().params.text;
       assert.match(transcript,keyword);
+      if(oatCount!==undefined){
+        assert.equal(command,transcript);
+        const items=await page.evaluate(async()=>{
+          const res=await fetch("/api/hub",{method:"POST",headers:{"Content-Type":"application/json","X-Meadow-Token":window.MEADOW_TOKEN},
+            body:JSON.stringify({action:"home",params:{}})});
+          return (await res.json()).result.shopping.items.map(x=>x.text.toLowerCase());
+        });
+        assert.equal(items.filter(x=>x==="oat milk").length,oatCount,command);
+      }
       const response=(await action.json()).result;
       assert.equal(response?.kind,kind);
       if(kind==="timer")assert.match(response.message,/\b5 minutes\b/i);
@@ -127,9 +144,10 @@ export async function checkSpeech(origin,folder,recognizer){
       const elapsed=Math.round(answer.startTime+answer.responseEnd-end);
       assert(answer.responseEnd>=0&&elapsed>=0,"Missing or premature command response");
       answersMs.push(elapsed);
-      console.log("Generated:",request,"Heard:",transcript,"→",kind,
+      console.log("Generated:",request,"Heard:",transcript,...(command===transcript?[]:["Resolved:",command]),"→",kind,
         "(recognition request",Math.round(timing.responseEnd),"ms, last sound to answer",elapsed,"ms)");
     }
+    page.off("response",received);
     answersMs.sort((a,b)=>a-b);
     const mid=answersMs.length/2;
     console.log("Last sound to command response, excluding spoken playback. Median",
