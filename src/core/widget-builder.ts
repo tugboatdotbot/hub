@@ -3,12 +3,12 @@
 import { randomBytes } from "node:crypto";
 import { type Entry } from "./blueprint.ts";
 import { checkEntry } from "./library-runtime.ts";
-import { checkIdea, starterEntry } from "./studio.ts";
+import { checkIdea, modelEntry, reviseEntry, starterEntry } from "./studio.ts";
 import { WALL, type Asker } from "./lock.ts";
 import { Refusal } from "./refusal.ts";
 import type { Wall } from "./wall.ts";
 
-type Draft = { entry:Entry; token:string; until:number; installed?:{id:string;edit:string} };
+type Draft = { entry:Entry; permission?:AbortSignal; token:string; until:number; installed?:{id:string;edit:string} };
 const homes=new WeakMap<Wall, Map<string,Draft>>();
 function previews(wall:Wall){
   let map=homes.get(wall);
@@ -42,12 +42,12 @@ function access(wall:Wall,from:Asker){
   }
   return devices;
 }
-function preview(wall:Wall,from:Asker,entry:Entry){
-  if(!screenSafe(entry))throw new Refusal(400,"Try a checklist, counter or daily briefing without private feeds.");
+function preview(wall:Wall,from:Asker,entry:Entry,permission?:AbortSignal){
+  if(!screenSafe(entry))throw new Refusal(400,"This screen supports checklists, counters and briefings with weather, daylight or space. For private readings, use the home PC.");
   const token=randomBytes(18).toString("hex");
-  previews(wall).set(from.device,{entry,token,until:Date.now()+15*60_000});
+  previews(wall).set(from.device,{entry,permission,token,until:Date.now()+15*60_000});
   const {title,items,time,days}=entry.config;
-  return {kind:"widgetDraft",token,title,items,time,days,tool:entry.recipe.tool,feeds:entry.recipe.feeds};
+  return {kind:"widgetDraft",token,title,items,time,days,tool:entry.recipe.tool,feeds:entry.recipe.feeds,when:entry.recipe.when,...permission?{ai:true}:{}};
 }
 export function startWidget(wall:Wall,from:Asker,example:unknown){
   access(wall,from);
@@ -59,7 +59,30 @@ export function startWidget(wall:Wall,from:Asker,example:unknown){
 function current(wall:Wall,from:Asker,token:unknown){
   const draft=previews(wall).get(from.device);
   if(!draft||token!==draft.token)throw new Refusal(409,"This preview expired or changed. Make a new preview first.","expired");
+  if(draft.permission?.aborted)throw new Refusal(403,"Applet access changed. Check permission on the home PC.","expired");
   return draft;
+}
+
+// Capture the exact server-owned edition before waiting for the PC. A manual
+// change, new preview, discard, expiry or install wins over a late response.
+export function prepareTabletDraft(wall:Wall,from:Asker,token:unknown,permission:AbortSignal){
+  access(wall,from);
+  const before=previews(wall).get(from.device);
+  const base=token===undefined?undefined:current(wall,from,token);
+  if(base&&(!base.permission||base.installed))throw new Refusal(409,"Open a current AI preview to revise it.");
+  return (raw:unknown)=>{
+    access(wall,from);
+    if(permission.aborted||previews(wall).get(from.device)!==before||base?.installed)
+      throw new Refusal(409,"The preview changed while ChatGPT was working. Check it before trying again.");
+    try{
+      const entry=base?reviseEntry(base.entry,raw):modelEntry(raw);
+      return preview(wall,from,entry,permission);
+    }catch(e){
+      if(e instanceof Refusal)throw e;
+      throw new Refusal(400,base?"Couldn’t apply this change. Try adding an item, changing days or moving the time. Your preview is unchanged.":
+        "ChatGPT didn’t return a usable preview. Try a simpler checklist, counter or briefing.");
+    }
+  };
 }
 export function changeWidget(wall:Wall,from:Asker,p:Record<string,unknown>){
   access(wall,from);
@@ -78,7 +101,7 @@ export function changeWidget(wall:Wall,from:Asker,p:Record<string,unknown>){
   if(Array.isArray(p.items))entry.config.items=p.items;
   try{
     for(const label of [p.title,...(entry.config.items??[])])checkIdea(label);
-    return preview(wall,from,checkEntry(entry));
+    return preview(wall,from,checkEntry(entry),draft.permission);
   }catch(e){throw new Refusal(400,(e as Error).message);}
 }
 export function installWidget(wall:Wall,from:Asker,p:Record<string,unknown>,t:number){

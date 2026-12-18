@@ -15,7 +15,7 @@ import {
   triggers,
   type Entry,
 } from "./blueprint.ts";
-import { chatGptRecipe } from "./codex-draft.ts";
+import { chatGptRecipe, chatGptStructured } from "./codex-draft.ts";
 import { checkEntry } from "./library-runtime.ts";
 import { Refusal } from "./refusal.ts";
 
@@ -125,8 +125,18 @@ const guide = [
   "Use manual otherwise. Empty time if unused and empty items unless check. Title up to 60 chars, tasks up to 64.",
 ].join("\n");
 
-// This public brief is also suitable for a chat chosen by the user. Never
-// include the typed idea, current household, service address or credentials.
+// A linked screen can request a recipe or a change, never supply the
+// contract, previous draft, household details or a provider.
+export function tabletRecipe(text: string, revise: boolean, signal: AbortSignal) {
+  const rules = [
+    revise ? changeGuide : guide,
+    "This shared screen supports checklists, counters and briefings. Only weather, daylight and space readings are allowed.",
+    "Set supported=false for private readings, window checks, unsupported schedules such as alternate days or any request you cannot satisfy in full.",
+  ].join("\n");
+  return chatGptStructured(rules, revise ? changeSchema : schema, text, "applet", undefined, signal);
+}
+
+// This public brief must not include the idea, household or credentials.
 export function chatBrief(revising = false) {
   const instructions = revising ? changeGuide : guide;
   return instructions + "\nReturn raw JSON without Markdown.\nSchema " + JSON.stringify(revising ? changeSchema : schema)

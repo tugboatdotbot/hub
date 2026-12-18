@@ -117,6 +117,10 @@ export class Library {
   private lastModel = 0;
   private chatGptEnabled = false;
   private chatGptPaused = false;
+  // Turning off creation also cancels any in-flight tablet drafts. Resuming
+  // creates a new signal so a late result cannot restore an old preview.
+  private tabletApplets = new AbortController();
+  get tabletAppletSignal() { return this.tabletApplets.signal; }
   private setupVersion = 0;
   private timer?: ReturnType<typeof setInterval>;
   constructor(db: DB, reg: Registry, changed: () => void, cfg: Settings = settings()) {
@@ -199,6 +203,8 @@ export class Library {
       if (version !== this.setupVersion) throw new Refusal(409, "ChatGPT setup changed. Reopen the catalog.");
     }
     if (p.enabled !== undefined) this.chatGptPaused = !p.enabled;
+    if (this.chatGptPaused) this.tabletApplets.abort();
+    else if (this.tabletApplets.signal.aborted) this.tabletApplets = new AbortController();
     this.chatGptEnabled = status === "ready" && (p.enabled ?? (p.open || this.chatGptEnabled));
     return { status, enabled: this.chatGptEnabled, provider: modelLabel(this.model(localHost)) };
   }

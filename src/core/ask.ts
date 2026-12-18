@@ -10,16 +10,25 @@ import {now} from "./clock.ts";
 import {hubRequest,runHubIntent} from "./hub.ts";
 import {chatGptStatus,chatGptStructured} from "./codex-draft.ts";
 import {eligibleWords,intentInstructions,intentSchema,validateIntent,type Context} from "./ask-intent.ts";
+import {checkIdea,tabletRecipe} from "./studio.ts";
+import {prepareTabletDraft} from "./widget-builder.ts";
 import {answer,plan,type Plan,type Mode} from "./ask-tools.ts";
 
-type Provider={ready:()=>Promise<string>;propose:(text:string,context:Context,signal:AbortSignal)=>Promise<unknown>};
+type Provider={
+  ready:()=>Promise<string>;
+  build?:(text:string,revise:boolean,signal:AbortSignal)=>Promise<unknown>;
+  propose:(text:string,context:Context,signal:AbortSignal)=>Promise<unknown>};
 export const askProvider:Provider={
-  ready:chatGptStatus,
+  ready:chatGptStatus,build:tabletRecipe,
   propose:(text,context,signal)=>chatGptStructured(intentInstructions,intentSchema,JSON.stringify({...context,text}),"intent",undefined,signal)
 };
 type History={key:string;turns:Context["turns"];expires:number};
 type Ticket={key:string;requestId:string;plan:Plan;expires:number;history:History};
+type Build={id:string;stop:AbortController;result?:()=>unknown};
+type Grant={key:string;stop:AbortController;build?:Build};
+const widgetGrant=():Grant=>({key:randomUUID(),stop:new AbortController()});
 type State={
+  widgets:Map<string,Grant>;
   provider:Provider;session:string;screens:Map<string,string>;revision:number;
   active:Set<string>;timeout:number;file?:string;
   history:Map<string,History>;tickets:Map<string,Ticket>;
@@ -32,13 +41,14 @@ const unavailable=()=>review("ChatGPT didn’t answer. Nothing ran. Check the co
 
 // Keep permissions out of portable backups. An unrelated database at the
 // same path cannot inherit a previous household's opt-in.
-function save(wall:Wall,s:State,enabled:boolean,screens:Map<string,string>){
+function save(wall:Wall,s:State,enabled:boolean,screens:Map<string,string>,widgets=s.widgets){
   if(!s.file)return;
   const temp=s.file+"."+randomUUID();
   try{
     let home=getKV(wall.db,binding,"");
     if(!home){home=randomUUID();setKV(wall.db,binding,home);}
-    writeFileSync(temp,JSON.stringify({home,enabled,screens:enabled?[...screens.keys()]:[]}),{flag:"wx",mode:0o600});
+    writeFileSync(temp,JSON.stringify({home,enabled,screens:enabled?[...screens.keys()]:[],
+      widgets:enabled?[...widgets.keys()].filter(id=>screens.has(id)):[]}),{flag:"wx",mode:0o600});
     renameSync(temp,s.file);
   }catch{
     try{unlinkSync(temp);}catch{}
@@ -47,7 +57,8 @@ function save(wall:Wall,s:State,enabled:boolean,screens:Map<string,string>){
 }
 export function offerInterpretation(wall:Wall,provider=askProvider,timeout=20000,file?:string){
   if(wall.demo||wall.opts.test)return;
-  const s:State={provider,timeout,file,session:"",screens:new Map(),revision:0,active:new Set(),history:new Map(),tickets:new Map()};
+  for(const grant of homes.get(wall)?.widgets.values()??[])grant.stop.abort();
+  const s:State={provider,timeout,file,widgets:new Map(),session:"",screens:new Map(),revision:0,active:new Set(),history:new Map(),tickets:new Map()};
   homes.set(wall,s);
   if(!file)return;
   try{
@@ -56,6 +67,9 @@ export function offerInterpretation(wall:Wall,provider=askProvider,timeout=20000
       !row.screens.every((d:unknown)=>typeof d==="string"))return;
     s.session=randomUUID();
     for(const id of row.screens)s.screens.set(id,randomUUID());
+    // Earlier Ask permissions alone never enable applet generation.
+    if(Array.isArray(row.widgets)&&provider.build)
+      for(const id of row.widgets)if(s.screens.has(id))s.widgets.set(id,widgetGrant());
   }catch{/* Missing or corrupt settings always start off. */}
 }
 
@@ -70,6 +84,8 @@ function revoke(wall:Wall,s:State,id:string){
   const key=s.screens.get(id);
   if(!key)return;
   clear(s,key);
+  s.widgets.get(id)?.stop.abort();
+  s.widgets.delete(id);
   s.screens.delete(id);
   save(wall,s,!!s.session,s.screens);
 }
@@ -86,7 +102,8 @@ export function askState(wall:Wall,from:Asker){
   const s=homes.get(wall);
   if(!s)return;
   const key=access(wall,from,s);
-  if(from===WALL||key)return {enabled:!!key,key};
+  const grant=key&&from.phone?s.widgets.get(from.device):undefined;
+  if(from===WALL||key)return {enabled:!!key,key,...grant?{widgetKey:grant.key,widgetPaused:wall.library.tabletAppletSignal.aborted}:{}};
 }
 export function updateScreens(wall:Wall,action:string,device:unknown,info:unknown){
   const s=homes.get(wall);
@@ -95,7 +112,10 @@ export function updateScreens(wall:Wall,action:string,device:unknown,info:unknow
   if(!s.session||!info||typeof info!=="object"||!("screens" in info)||!Array.isArray(info.screens))return;
   for(const screen of info.screens){
     if(!screen.kitchen)revoke(wall,s,screen.id);
-    else screen.askAI=s.screens.has(screen.id);
+    else {
+      screen.askAI=s.screens.has(screen.id);
+      if(screen.askAI&&s.provider.build)screen.widgetAI=s.widgets.has(screen.id);
+    }
   }
 }
 function hold<T extends {expires:number}>(group:Map<string,T>,entry:T){
@@ -107,6 +127,77 @@ function hold<T extends {expires:number}>(group:Map<string,T>,entry:T){
 }
 function continuation(s:State,h:History){
   return hold(s.history,{...h,expires:Date.now()+120000});
+}
+
+// The screen can supply words and an opaque preview token. The PC owns
+// the recipe, revision base, schema, sign-in and all installation checks.
+async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:string,p:Record<string,unknown>,
+    action:string,closed:()=>boolean,signal?:AbortSignal){
+  const grant=s.widgets.get(from.device);
+  const deniedAccess=()=>new Refusal(403,"On the home PC, open More → Access and allow ChatGPT for applets on this screen.");
+  if(!from.phone||!s.provider.build||!grant||grant.key!==p.widgetKey)throw deniedAccess();
+  const permission=AbortSignal.any([grant.stop.signal,wall.library.tabletAppletSignal]);
+  if(permission.aborted)throw new Refusal(403,"Applet creation is paused. On the home PC, open Create with AI and choose Use ChatGPT.");
+  const verify=()=>{
+    const current=who();
+    if(closed()||permission.aborted||signal?.aborted||homes.get(wall)!==s||current.device!==from.device||
+        access(wall,current,s)!==key||s.widgets.get(from.device)!==grant)throw deniedAccess();
+  };
+  if(action==="widgetResult"||action==="cancelWidgetDraft"){
+    const job=grant.build;
+    if(!job||job.id!==p.id)throw new Refusal(409,"This request expired. Review your words and try again.");
+    if(action==="cancelWidgetDraft"){
+      job.stop.abort();
+      delete grant.build;
+      return {cancelled:true};
+    }
+    if(!job.result)return {pending:true};
+    delete grant.build;
+    return job.result();
+  }
+  const statusOnly=action==="widgetAIStatus";
+  if(!statusOnly&&grant.build&&!grant.build.result)throw new Refusal(409,"A preview is already being created.");
+  const allowed=statusOnly?["key","widgetKey"]:["key","widgetKey","text","token"];
+  if(Object.keys(p).some(k=>!allowed.includes(k)))throw new Refusal(400,"Use only the words for this preview.");
+  const text=typeof p.text==="string"?p.text.trim():"";
+  if(!statusOnly){
+    if(!text||text.length>1200||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text))
+      throw new Refusal(400,"Describe your idea in up to 1,200 characters.");
+    try{checkIdea(text.replace(/\s+/g," "));}catch(e){throw new Refusal(400,(e as Error).message);}
+  }
+  if(s.active.has(key))throw new Refusal(409,"Wait for the current request to finish.");
+  const finish=statusOnly?undefined:prepareTabletDraft(wall,from,p.token,permission);
+  s.active.add(key);
+  const build=s.provider.build;
+  let started=false;
+  try{
+    const ready=await s.provider.ready().catch(()=>"unavailable");
+    verify();
+    if(ready!=="ready")throw new Refusal(503,ready==="missing"?
+      "Install Codex on the home PC and sign in with ChatGPT. Then check again.":
+      "Check that Codex opens on the home PC and sign in with ChatGPT. Then check again.","sign-in");
+    if(!finish)return {ready:true};
+    // Android's bridge allows 22 seconds per request. Run once, then let
+    // that screen collect the preview in a short, authenticated request.
+    const job:Build={id:randomUUID(),stop:new AbortController()};
+    grant.build=job;
+    started=true;
+    const stop=AbortSignal.any([permission,job.stop.signal,AbortSignal.timeout(88000)]);
+    const failed=()=>{throw new Refusal(503,"ChatGPT couldn’t finish. Check the home PC’s connection, Codex sign-in and plan limits, then try again.");};
+    const expiry=setTimeout(()=>{if(grant.build===job)delete grant.build;},110000);
+    expiry.unref();
+    void (async()=>{
+      try{
+        const aborted=new Promise<never>((_,reject)=>stop.addEventListener("abort",()=>reject(),{once:true}));
+        const raw=await Promise.race([aborted,build(text,p.token!==undefined,stop)]);
+        job.result=stop.aborted?failed:()=>finish(raw);
+      }catch{job.result=failed;}
+      finally{s.active.delete(key);}
+    })();
+    return {id:job.id};
+  }finally{
+    if(!started)s.active.delete(key);
+  }
 }
 
 // Only the PC owner controls setup. A client cannot provide instructions,
@@ -130,15 +221,28 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
     }
     save(wall,s,enable,s.screens);
     if(enable)s.session||=randomUUID();
-    else{s.session="";s.screens.clear();s.history.clear();s.tickets.clear();}
+    else{
+      for(const grant of s.widgets.values())grant.stop.abort();
+      s.widgets.clear();
+      s.session="";s.screens.clear();s.history.clear();s.tickets.clear();
+    }
     return askState(wall,from);
   }
-  if(action==="allowAskAI"||action==="stopAskAI"){
+  if(["allowAskAI","stopAskAI","allowWidgetAI","stopWidgetAI"].includes(action)){
     owner(wall,from);
     const info=hubRequest(wall,from,"manage",{}) as {screens:Array<{id:string,kitchen:boolean}>};
     const id=info.screens.find(d=>d.id===p.device&&d.kitchen)?.id;
     if(!s.session||!id)throw denied();
-    if(action==="allowAskAI"){
+    if(action==="allowWidgetAI"||action==="stopWidgetAI"){
+      if(!s.provider.build||!s.screens.has(id))throw denied();
+      const next=new Map(s.widgets);
+      if(action==="allowWidgetAI"){
+        if(!next.has(id))next.set(id,widgetGrant());
+      }else next.delete(id);
+      save(wall,s,true,s.screens,next);
+      if(!next.has(id))s.widgets.get(id)?.stop.abort();
+      s.widgets=next;
+    }else if(action==="allowAskAI"){
       const next=new Map(s.screens);
       if(!next.has(id))next.set(id,randomUUID());
       save(wall,s,true,next);
@@ -149,6 +253,8 @@ export async function askAction(wall:Wall,who:()=>Asker,action:string,p:Record<s
   }
   const key=access(wall,from,s);
   if(!key||p.key!==key||closed())throw denied();
+  if(["widgetAIStatus","draftWidget","widgetResult","cancelWidgetDraft"].includes(action))
+    return tabletAction(wall,s,who,from,key,p,action,closed,signal);
   const id=p.requestId;
   if(typeof id!=="string"||!/^[\w-]{12,58}$/.test(id))throw new Refusal(400,"Try this request again.");
   if(action==="commitAsk"){
