@@ -160,8 +160,12 @@ public final class WidgetCheck extends Instrumentation {
                     if(!"0".equals(js("document.querySelectorAll('#widgets article').length")))
                         throw new IOException("Use an empty test home");
                     say("create",false);
-                    waitFor("!testDraft.hidden&&testDraft.querySelectorAll('li').length===2&&hubVoice.canFollow()");
-                    say("name",true);
+                    waitFor("testDraft.hidden&&document.querySelector('#words[data-voice-review]')");
+                    js("document.getElementById('dismiss').click();document.querySelector('#dock [data-open=today]').click();"+
+                        "document.getElementById('open-widgets').click();"+
+                        "Array.from(document.querySelectorAll('#widgets button')).find(b=>b.textContent==='New checklist').click()");
+                    waitFor("!testDraft.hidden&&testDraft.querySelectorAll('li').length===2");
+                    say("name",false);
                     waitFor("testDraft.querySelector('h3').textContent.toLowerCase()==='summer trip'");
                     say("add",true);
                     waitFor("testDraft.querySelectorAll('li').length===3&&testDraft.textContent.includes('sunscreen')");

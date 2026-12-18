@@ -19,14 +19,15 @@ export function mountWidgets({el,button,api,act,host,create}) {
       choices.append(button("New checklist",()=>create("checklist")),
         button("New counter",()=>create("counter")));
       if(host){
-        const idea=el("a","Create from an idea");
+        const idea=el("a","Create with AI");
         idea.href="/catalog#create";
         idea.target="_blank";
         idea.rel="noopener";
         choices.append(idea);
       }
       start.append(button("Resume widget preview",()=>create(),"primary resume-widget"),choices);
-      if(!cards.length)start.append(el("p","Start with an example and edit it before installing. Or say “Make a packing checklist with keys and wallet.”"));
+      start.append(el("p","Choose a template and edit the example before installing."+
+        (host?"":" To describe your own applet, use Create with AI on the home PC.")));
       start.append(el("small","Checkmarks and counts reset each day."));
       panel.append(start);
     }
@@ -72,21 +73,8 @@ export function mountWidgets({el,button,api,act,host,create}) {
 }
 
 export function previewIdea({box,el,button,result,edit,send}){
-  const {text,preview}=result;
-  box.append(el("p",text));
-  if(preview){
-    const card=el("article","","widget");
-    card.append(el("small","Offline preview"),el("h3",preview.title));
-    if(preview.tool==="count")card.append(el("strong","0 today"));
-    if(preview.items?.length){
-      const list=el("ul");
-      for(const label of preview.items)list.append(el("li",label));
-      card.append(list);
-    }
-    if(preview.feeds.length)card.append(el("small","Uses "+preview.feeds.join(", ")));
-    box.append(card);
-  }else box.append(el("p","No matching offline template. You can edit this idea in Applets on your home PC."));
-  box.append(el("p","Send just the words to More → Applet ideas on your home PC for review. They expire in an hour or when Hub restarts. No AI request or installation."));
+  box.append(el("p",result.text));
+  box.append(el("p","Send just these words to More → Applet ideas on your home PC? They expire in an hour or when Hub restarts. Creating a draft is a separate step in Create with AI on the PC."));
   const controls=el("div","","bar");
   controls.append(button("Edit words",edit),button("Send idea to PC",send,"primary"));
   box.append(controls);

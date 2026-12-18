@@ -158,8 +158,8 @@ test("a linked device and a stale offline form cannot spend the owner's allowanc
   const prompt = "Make a garden checklist";
   await assert.rejects(c.request("draft", { prompt, via: "chatgpt", localHost: true }, false), /host PC/);
   await assert.rejects(c.request("draft", { prompt }, true), /host PC/);
-  const offline = await c.request("draft", { prompt, offline: true }, false);
-  assert.match(offline.why, /offline/);
+  await assert.rejects(c.request("draft", { prompt, offline: true }, false), /template/);
+  assert.match((await c.request("starter", { id: "checklist" }, false)).why, /Local template/);
   assert.equal((await c.request("balcony")).item.config.title, "Balcony Garden Checklist");
   assert.equal(c.live(Date.now()).cards.length, 0);
 });

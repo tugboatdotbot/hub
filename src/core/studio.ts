@@ -1,7 +1,6 @@
 // Provider calls are made by the brain. A prompt never carries the household,
 // its feed readings, calendar, device list, existing labels or past messages.
 import {
-  CLOCK,
   clean,
   defaults,
   ensure,
@@ -15,7 +14,6 @@ import {
   topics,
   triggers,
   type Entry,
-  type Recipe,
 } from "./blueprint.ts";
 import { chatGptRecipe } from "./codex-draft.ts";
 import { checkEntry } from "./library-runtime.ts";
@@ -45,6 +43,14 @@ export async function exchange(target: Remote, path: string, body?: unknown, tim
     });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
+      if ("model" in target) {
+        if ([401, 403].includes(response.status))
+          throw new Refusal(409, "The AI service denied access. Ask whoever set up Hub to check the key and model access on the home PC.", "ai-unavailable");
+        if (response.status === 404)
+          throw new Refusal(409, "The AI service couldn’t find that model or address. Check both on the home PC.", "ai-unavailable");
+        if (response.status === 429)
+          throw new Refusal(429, "The AI service has reached a usage limit. Try again later or use a template.", "ai-unavailable");
+      }
       throw Error();
     }
     let size = 0;
@@ -55,7 +61,11 @@ export async function exchange(target: Remote, path: string, body?: unknown, tim
       chunks.push(Buffer.from(bytes));
     }
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    if ("model" in target) throw new Refusal(503, target.local
+      ? "The local AI didn’t respond correctly. Check that the model is running on the home PC, then try again."
+      : "The AI service didn’t respond correctly. Check the home PC’s internet connection and try again.", "ai-unavailable");
     throw new Error("The configured service did not return a usable response. Check the service and try again.");
   }
 }
@@ -124,9 +134,12 @@ export function chatBrief(revising = false) {
 }
 export type Model = (Remote & { model: string; jsonOnly?: boolean }) | { chatgpt: true };
 export function configuredModel(env: NodeJS.ProcessEnv = process.env): Model | undefined {
-  if (!env.MEADOW_AI_MODEL) return;
+  if (!env.MEADOW_AI_MODEL) {
+    ensure(!env.MEADOW_AI_BASE && !env.MEADOW_AI_KEY && !env.MEADOW_AI_FORMAT, "Set the model name on the home PC.");
+    return;
+  }
   const endpoint = remote(env.MEADOW_AI_BASE || "https://api.openai.com/v1", env.MEADOW_AI_KEY);
-  ensure(endpoint.local || !!endpoint.key, "Set the Meadow model key on the brain.");
+  ensure(endpoint.local || !!endpoint.key?.trim(), "Set the Meadow model key on the brain.");
   return { ...endpoint, model: clean(env.MEADOW_AI_MODEL, 120), jsonOnly: env.MEADOW_AI_FORMAT === "json" };
 }
 export function modelLabel(model?: Model) {
@@ -187,7 +200,9 @@ function checkLabel(label: unknown) {
 }
 export function modelEntry(raw: any): Entry {
   fields(raw, Object.keys(responseFields));
-  ensure(raw.supported === true, "That request needs a building block Meadow does not have yet.");
+  if (raw.supported === false)
+    throw new Refusal(400, "Hub can’t build that applet yet. Try a checklist, counter, reminder or briefing using the readings in Sources.", "unsupported-idea");
+  ensure(raw.supported === true, "The AI returned an incomplete recipe.");
   ensure(
     typeof raw.title === "string" && Array.isArray(raw.items) && typeof raw.time === "string",
     "The draft needs a title and setup."
@@ -237,148 +252,7 @@ export function reviseEntry(base: Entry, edit: any): Entry {
   ensure(JSON.stringify(next) !== JSON.stringify(base), "That change is already in the preview.");
   return next;
 }
-const intent: [RegExp, number][] = [
-  [/\b(trash|bins?|recycling|garbage)\b/i, 12],
-  [/\b(dinner|meal prep|suppers?)\b/i, 13],
-  [/\b(groceries|shopping|pantry)\b/i, 14],
-  [/\b(windows?|air out|ventilat\w*)\b/i, 2],
-  [/\b(laundry|clothes|washing)\b/i, 8],
-  [/\b(pets?|dog|kitten|cats?|puppy|feed the)\b/i, 0],
-  [/\b(garden|gardening|harvest)\b/i, 9],
-  [/\b(plants?|flowers?|watering)\b/i, 1],
-  [/\b(leave|leaving|out the door|pack|packing|school)\b/i, 4],
-  [/\b(aurora|sky|northern lights|geomagnetic)\b/i, 7],
-  [/\b(lights?|bulbs?)\b/i, 6],
-  [/\b(night|bedtime|evening)\b/i, 10],
-  [/\b(morning|briefing|agenda|calendar|events?)\b/i, 3],
-  [/\b(water|hydration|glasses)\b/i, 5],
-  [/\b(weather|rain|forecast|sunrise|sunset)\b/i, 11],
-];
-function timeIn(text: string) {
-  const m = text.match(/\b(?:at\s+)?(\d{1,2})(?::(\d\d))?\s*(am|pm)\b|\bat\s+(\d{1,2})(?::(\d\d))?\b/i);
-  if (!m) return;
-  let hh = Number(m[1] || m[4]);
-  if (m[3]) {
-    ensure(hh >= 1 && hh <= 12, "Check that time.");
-    hh = (hh % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0);
-  }
-  const time = String(hh).padStart(2, "0") + ":" + (m[2] || m[5] || "00");
-  ensure(CLOCK.test(time), "Check that time.");
-  return time;
-}
-function repeatOn(text: string) {
-  if (/\b(weekdays?|school days?)\b/i.test(text)) return [1, 2, 3, 4, 5];
-  if (/\bweekends?\b/i.test(text)) return [0, 6];
-  const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const days = names.flatMap((day, i) => (new RegExp("\\b" + day + "s?\\b", "i").test(text) ? [i] : []));
-  const range = text.match(/\b([a-z]+day)\s*(?:through|until|to|-)\s*([a-z]+day)\b/i);
-  if (range) {
-    const indices = range.slice(1).map((value) => names.findIndex((name) => name.toLowerCase() === value.toLowerCase()));
-    if (indices.every((n) => n >= 0)) {
-      let i = indices[0];
-      while (i !== indices[1]) {
-        if (!days.includes(i)) days.push(i);
-        i = (i + 1) % 7;
-      }
-    }
-  }
-  return days.length ? days : undefined;
-}
-// Separate user-supplied tasks before looking for schedules or data sources.
-function checklistParts(input: string) {
-  const unchanged = { head: input, items: [] as string[] };
-  const [title, ...lines] = input.split(/:(?!\d)|\r?\n/);
-  const named = /\b(?:check ?list|list|routine|to[ -]?do)\b/i.test(title);
-  if (lines.length && (named || input.startsWith(title + ":"))) {
-    const items = lines.flatMap(line => line.split(/[,;]/))
-      .map(s => s.trim().replace(/^and\s+/i, "")).filter(Boolean);
-    return { head: title.trim(), items };
-  }
-  if (!named) return unchanged;
-  const groceries = /^(?:please\s+)?(?:put|add)\s+(.+?)\s+(?:on|to|onto)\s+(?:(?:the|my|a|our)\s+)?((?:shopping|grocery) list)[.!?]*$/i.exec(input);
-  // Prefer "with" in "a checklist for travel with tickets and a passport".
-  const parts = /^(.{1,150}?)\s+(?:with(?: the following(?: items| steps)?)?|including|that includes|containing)[, ]+(.+)$/i.exec(input)
-    ?? /^(.{0,150}?\b(?:check ?)?list)\s+of\s+(.+)$/i.exec(input);
-  const list = groceries ? [input, groceries[2], groceries[1]] :
-    parts ?? /^(.{0,150}?\b(?:check ?)?list)\s+for\s+(.+)$/i.exec(input);
-  if (!list) return unchanged;
-  const items = list[2].replace(/[.!?]+$/, "").split(/[,;]|\s+and\s+/i)
-    .map(s => s.trim().replace(/^and\s+/i, "")).filter(Boolean);
-  // "For school" names a list. "For milk and eggs" gives its contents.
-  if (items.length < (parts || groceries || /\b(?:shopping|grocery) (?:check ?)?list$/i.test(list[1]) ? 1 : 2)) return unchanged;
-  return { head: list[1].replace(/,$/, ""), items };
-}
-
-const noTemplate = "Offline templates couldn’t match this idea. Try “Remind me to stretch at 4 pm”.";
-function offline(input: string): Entry | undefined {
-  const { head, items: manualList } = checklistParts(input);
-  // A literal list can contain "Thursday folder" or "check calendar". A
-  // schedule or a request for a reading is not a task. Decline mixed
-  // requests the quick local parser cannot represent without dropping data.
-  if (manualList.length && (
-    manualList.some(item => timeIn(item) || /\b(?:every day|(?:every|on|for) (?:weekdays?|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?))\b/i.test(item)) ||
-    /\b(?:show|include|display|add)\s+(?:(?:the|today['’]s|tomorrow['’]s)\s+)?(?:weather|forecast|sunset|sunrise|daylight|calendar|aurora)\b/i.test(input)
-  )) return;
-  const time = timeIn(head),
-    days = repeatOn(head);
-  const reminder = /\b(?:remind me|reminder)\b/i.test(head);
-  // A repeating wall card would misrepresent a one-off or relative reminder.
-  if (reminder && ((!time && !days) ||
-      /\b(?:today|tomorrow|tonight|once|next \w+|in \w+ (?:minutes?|hours?))\b/i.test(head))) return;
-  const tally = !manualList.length && /\b(counts?|tally|how many times|counter)\b/i.test(head);
-  const explicit = /\b(check ?list|list|routine|habit|track|remember|check off|to[ -]?do)\b/i.test(head);
-  // The catalog's "Packing list: ..." syntax customizes an existing checklist.
-  // Keep its identity so installing it cannot enqueue a new contribution.
-  const match = !tally && intent.find(([re, index]) => re.test(head) &&
-    (!manualList.length || (input.startsWith(head + ":") && picks[index].tool === "check")));
-  // Local readings cover only the home. Don't substitute its forecast
-  // for a named place or a stock card for an unavailable transport feed.
-  if (!manualList.length && !tally && !reminder) {
-    if (/\b(train|bus|flight|transit)\s+(?:times?|schedule|arrivals?|departures?|status)\b/i.test(head)) return;
-    if (/\b(?:weather|forecast|sunrise|sunset)\s+(?:in|for|at)\s+(?!home\b|today\b|the (?:morning|evening)\b|\d)/i.test(head)) return;
-  }
-  if (!match && !tally && !explicit && !manualList.length && !reminder) return;
-  const topic = /\b(?:trash|bin|recycling|garbage)\b/i.test(head)
-    ? "pickup"
-    : /\b(?:groceries|grocery|shopping)\b/i.test(head)
-      ? "supplies"
-      : tally
-        ? "counter"
-        : "routine";
-  const r: Recipe = match ? structuredClone(picks[match[1]]) : recipe(topic, tally ? "count" : "check");
-  if (time || days) {
-    r.when = "daily";
-    if (!match) r.kind = "automation";
-  }
-  if (/\b(collection|kit|bundle)\b/i.test(head)) r.kind = "collection";
-  else if (/\bslides?\b/i.test(head)) r.kind = "slide";
-  else if (/\bcards?\b/i.test(head)) r.kind = "card";
-  const c = defaults(r);
-  if (time) c.time = time;
-  if (days) c.days = days;
-  if (manualList.length) c.items = manualList;
-  if (!match || manualList.length) {
-    const label = head
-      .replace(/^(?:(?:can|could|would) you )?(?:please[ ,]+)?(?:(?:make|build|create|design|give|add)(?: me| us)?|i(?: need| want| would like|'d like)) (?:an? )?/i, "")
-      .replace(/^(?:custom )?(?:widget|app ?let|app) (?:for |with |to |that )?/i,"")
-      .replace(/^(?:check ?list|counter|tally) (?:called|named|for|of) /i,"")
-      .replace(/^(?:counts?|tracks?) (?:the number of )?/i, "")
-      .replace(/ (?:counter|tally)$/i,"")
-      .replace(/ (?:widget|app ?let|app)$/i,"")
-      .replace(/^(?:remind me|(?:set )?(?:a )?reminder) (?:(?:at |for )?\d{1,2}(?::\d\d)?\s*(?:am|pm)? )?to /i, "")
-      .replace(/^(?:remember to |track |count )/i, "")
-      .replace(/\s+at\s+\d.*$/i, "")
-      .trim()
-      .slice(0, 60);
-    if (label) {
-      c.title = label.charAt(0).toUpperCase() + label.slice(1);
-      if (!manualList.length && r.tool === "check" && topic === "routine") c.items = [c.title];
-    }
-  }
-  return checkEntry({ recipe: r, config: c });
-}
-// Catalog buttons select fixed, editable entries. No typed, dictated or
-// translated description goes through the quick-command parser here.
+// Only an explicit template choice can start a draft without AI.
 export function starterEntry(id: unknown): Entry {
   switch (id) {
     case "checklist":
@@ -398,12 +272,6 @@ export function starterEntry(id: unknown): Entry {
   }
 }
 
-export function offlinePreview(text:string){
-  checkIdea(text);
-  const plan = offline(text);
-  ensure(plan, noTemplate);
-  return plan;
-}
 export async function draft(prompt: unknown, model?: Model, revise?: Entry) {
   ensure(
     typeof prompt === "string" && prompt.trim().length > 0 && prompt.length <= 1200,
@@ -411,18 +279,14 @@ export async function draft(prompt: unknown, model?: Model, revise?: Entry) {
   );
   const text = prompt.trim();
   checkIdea(text);
+  if (!model) throw new Refusal(409, "AI is off. Open Create with AI on the home PC to set it up or choose a template.", "ai-unavailable");
   if (revise !== undefined) {
-    ensure(model, "AI is off. Edit the fields here or use an AI chat.");
     const current = checkEntry(revise);
     const edit = await generate(model, text, true);
     return { ...reviseEntry(current, edit), why: "Revised with " + modelLabel(model) + ". Review the changes before installing." };
   }
-  const plan = model ? modelEntry(await generate(model, text)) : offline(text);
-  if (!plan) throw new Refusal(400, noTemplate, "no-template");
   return {
-    ...plan,
-    why: model
-      ? "Created with " + modelLabel(model) + ". Review the draft before adding it."
-      : "Matched on this device using offline templates. No AI request was sent.",
+    ...modelEntry(await generate(model, text)),
+    why: "Created with " + modelLabel(model) + ". Review the draft before adding it.",
   };
 }

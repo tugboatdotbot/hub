@@ -39,8 +39,12 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   const example=await app.call("widgetExample",{example:"counter"});
   assert.equal(example.kind,"widgetDraft");
   await app.call("widgetExample",{example:"Add tea to my shopping list"},400);
-  const preview=await app.call("voiceShortcut",{text:"Make a packing checklist with keys and phone"});
-  assert.deepEqual(preview.items,["keys","phone"]);
+  const idea=await app.call("voiceShortcut",{text:"Make a packing checklist with keys and phone"});
+  assert.equal(idea.kind,"review");
+  assert.match(idea.message,/Today → Widgets/);
+  assert.equal(idea.token,undefined);
+  const preview=await app.call("widgetExample",{example:"checklist"});
+  assert.deepEqual(preview.items,["keys","wallet"]);
   const edit=await app.call("changeWidget",{token:preview.token,title:"Travel",items:["wallet","towel"]});
   const held=await app.call("conversation",{text:"Make a gardening widget",widgetBuilder:"resume"});
   assert.equal(held.kind,"widgetPending");
@@ -48,7 +52,8 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   await app.call("installWidget",{token:edit.token,confirmed:true});
   const [card]=(await app.call("home")).widgets;
   await app.call("widgetTap",{id:card.id,revision:card.revision,day:card.day,op:"toggle",index:1});
-  const pending=await app.call("conversation",{text:"Make a gardening widget"});
+  assert.equal((await app.call("conversation",{text:"Make a gardening widget"})).kind,"review");
+  const pending=await app.call("widgetExample",{example:"counter"});
   assert.equal(pending.kind,"widgetDraft");
   await app.close();
   // Launch the same child with no database path. A demo cannot read or

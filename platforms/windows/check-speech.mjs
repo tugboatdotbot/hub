@@ -219,8 +219,7 @@ export async function checkSpeech(origin,folder,recognizer){
     assert.match(replies[6].message,/bananas.*already.*shopping/i);
     console.log("Conversation: four answers, one timer, a grocery and a duplicate check, then back to the wake phrase.");
 
-    // PC and tablet now share an inline preview. Check the real spoken
-    // request and require separate confirmation before installation.
+    // Speech opens review. Only a template choice starts a local preview.
     await page.reload();
     await ask.click();
     await page.evaluate(data=>window.clip=data,synthesize("Build a widget for my garden.",folder));
@@ -230,9 +229,16 @@ export async function checkSpeech(origin,folder,recognizer){
     const draft=await requested;
     const idea=draft.request().postDataJSON().params.text;
     assert.match(idea,/widget.*garden/i);
-    assert.equal((await draft.json()).result.kind,"widgetDraft");
+    assert.equal((await draft.json()).result.kind,"review");
     const preview=page.locator("#widget-draft");
-    await preview.getByText("Garden round",{exact:true}).waitFor();
+    await page.locator("#words[data-voice-review]").waitFor();
+    assert.equal(await page.locator("#words").inputValue(),idea);
+    assert.ok(await preview.isHidden());
+    await page.locator("#dismiss").click();
+    await page.locator('#dock [data-open="today"]').click();
+    await page.locator("#open-widgets").click();
+    await click("New checklist");
+    await preview.getByText("Packing checklist",{exact:true}).waitFor();
     await click("Edit details");
     await page.locator("#widget-editor input").fill("Kitchen herbs");
     await page.locator("#widget-editor textarea").fill("Check the basil\nWater the mint");

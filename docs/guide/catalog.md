@@ -12,20 +12,20 @@ The catalog at `/catalog` is a settings page. The brain checks the local screen 
 
 ## Spoken ideas and shared widgets
 
-Follow the [widget walkthrough](README.md#make-a-widget-by-voice). The [widget builder](../../src/core/widget-builder.ts) uses validated local templates. Each screen can keep one draft for 15 minutes. Every edit replaces its confirmation token. A configured PIN authorizes one installation. The home saves the widget and grants access to the creating screen together. This flow uses no external model and sends nothing to a community catalog.
+Follow the [widget walkthrough](README.md#make-a-widget-by-voice). The [widget builder](../../src/core/widget-builder.ts) starts only from **New checklist** or **New counter**. A spoken or typed description never chooses a template. Each screen can keep one draft for 15 minutes. Every edit replaces its confirmation token. A configured PIN authorizes one installation. The home saves the widget and grants access to the creating screen together. Template buttons need no AI and send nothing to a community catalog. If [Ask with ChatGPT](README.md#ask-with-chatgpt) is on, it still processes spoken and typed Ask turns, including edits.
 
-Older linked apps can still **Send idea to PC** for review in **More → Applet ideas**. The inbox holds four ideas per screen and twelve in total. Ideas expire after an hour or a restart. Stopping kitchen access clears that screen’s suggestions.
+Linked kitchen screens can choose **Send idea to PC** for review in **More → Applet ideas**. The inbox holds four ideas per screen and twelve in total. Ideas expire after an hour or a restart. Stopping kitchen access clears that screen’s suggestions.
 
 The [widget service](../../src/core/hub-widgets.ts) checks permission for each screen and widget. Installation, sharing with a screen and publishing a reusable recipe are separate choices. Editing, disabling or reinstalling a widget requires a new sharing decision. Checklists and counters without feeds can be shared. Only weather, daylight and space feeds are eligible. Calendar, lighting and indoor readings stay on the home computer.
 
 ## Revise a draft
 
-On the home PC, choose **Today → Widgets → Create from an idea**. Pick how to start.
+On the home PC, choose **Today → Widgets → Create with AI**. Pick how to start.
 
 - **Create with AI** checks the local Codex sign-in. If it’s ready, try “Make a swimming checklist with goggles and a towel.” Select **Create with ChatGPT** to send it.
 - **Start from a template** opens a checklist, daily reminder, counter, plant routine, morning briefing or window check. Edit the example by hand. A template uses only the button you picked. It leaves any separate idea in this tab.
 
-Review the preview before installing. If a model request fails, your text and previous draft stay in the tab. **Try again** repeats that request. Hub never substitutes a template.
+Review the preview before installing. If the service fails, your text and previous draft stay in the tab. **Try again** repeats that request. If Hub cannot build what you described, **Edit idea** returns you to the original words. Hub never substitutes a template.
 
 - To compare another idea, use **Edit request** or **Back to creator**. **Keep draft** cancels a replacement. **Resume draft** returns to your work in that tab. Keep the tab open until you install.
 - With an [AI connection](#optional-ai-on-the-home-computer), try “Add a snack and show the weather on Tuesdays and Thursdays at 4:30 PM.” The provider receives the new instruction and a description of the allowed changes. Hub applies a validated response locally. It leaves your existing labels, readings and original idea out of that request.
@@ -53,24 +53,24 @@ The [interpreter](../../src/core/library-runtime.ts) checks each draft with samp
 
 ## Optional AI on the home computer
 
-**On the PC running your saved home**, open **Today → Widgets → Create from an idea**. Each time you open the creator, Hub checks the local [Codex sign-in](https://developers.openai.com/codex/auth/). Opening and typing make no model request. If setup needs attention, follow the message before writing an idea. Sign in to the Codex CLI with ChatGPT on this PC and select **Check again**. An API key cannot enable this option.
+**On the PC running your saved home**, open **Today → Widgets → Create with AI**. Each time you open the creator, Hub checks the local [Codex sign-in](https://developers.openai.com/codex/auth/). Opening and typing make no model request. If setup needs attention, follow the message before writing an idea. Sign in to the Codex CLI with ChatGPT on this PC and select **Check again**. An API key cannot enable this option.
 
 **Create with ChatGPT** sends your idea and Hub’s recipe instructions and format. **Revise with ChatGPT** sends only your new words and the edit instructions and format. Each request uses the ChatGPT plan signed in to Codex on this PC. Leave private details out. Hub checks sign-in each time, runs Codex in a separate read-only session and validates the JSON reply. Review the result before choosing **Install**.
 
 **Turn off ChatGPT** pauses applet creation with ChatGPT on this PC, including other tabs. Choose **Use ChatGPT** to resume. The pause ends when the home stops. After a restart, opening the creator checks sign-in again. This setting stays out of backups and transfers. Linked screens, the sample home and offline homes do not offer setup. Installed applets work without AI.
 
-The creator uses the same PIN and host checks as the catalog. Only an eligible PC can call `chatGptSetup`. Opening the editor sends `{open:true}` to check readiness unless paused. An empty parameter object only checks sign-in, `{enabled:true}` checks and enables, and `{enabled:false}` turns off without a check. A draft or revision still requires `via: "chatgpt"` on the host. The separate developer trial `node tools/trial.mjs --catalog --chatgpt` selects ChatGPT at startup. Restart that trial without the flag to return to offline templates.
+The creator uses the same PIN and host checks as the catalog. Only an eligible PC can call `chatGptSetup`. Opening the editor sends `{open:true}` to check readiness unless paused. An empty parameter object only checks sign-in, `{enabled:true}` checks and enables, and `{enabled:false}` turns off without a check. A draft or revision still requires `via: "chatgpt"` on the host. The separate developer trial `node tools/trial.mjs --catalog --chatgpt` also checks sign-in when you open the creator. Restart that trial without the flag to use templates only.
 
 To connect other services, set the following in the host process environment and run `node tools/trial.mjs --catalog --services`. This also enables normal weather and any explicitly configured readers. Keep secrets out of files distributed to screens.
 
 | Variable | Use |
 |---|---|
-| `MEADOW_AI_MODEL` | Model ID available to your account. Leave unset for offline templates. |
+| `MEADOW_AI_MODEL` | Model ID available to your account. Clear all four AI settings to use templates only. |
 | `MEADOW_AI_KEY` | Provider key, required for a remote endpoint. Calls may incur charges. |
 | `MEADOW_AI_BASE` | Defaults to `https://api.openai.com/v1`. Choose a compatible HTTPS endpoint, or a loopback server such as `http://127.0.0.1:11434/v1`. |
 | `MEADOW_AI_FORMAT` | Default is strict [structured output](https://developers.openai.com/api/docs/guides/structured-outputs/). Use `json` for a compatible JSON-only model, including a suitable [local server](https://docs.ollama.com/api/openai-compatibility). |
 
-The user chooses **Create with AI**. The brain sends the typed request, general instructions, model ID and schema to `/chat/completions` with `store: false`. No stored household data or feed snapshots are appended. Input text itself can be personal. The provider's own data terms still apply. No automatic model calls occur on the wall. If unavailable, choose **Start from a template**. The protocol test uses a local stand-in.
+Hub flags incomplete settings before inviting the user to type. A configured service is contacted only when the user submits a request. The brain sends the typed request, general instructions, model ID and schema to `/chat/completions` with `store: false`. No stored household data or feed snapshots are appended. Input text itself can be personal. The provider's own data terms still apply. No automatic model calls occur on the wall. If unavailable, choose **Start from a template**. The protocol test uses a local stand-in.
 
 ## Separate review service
 

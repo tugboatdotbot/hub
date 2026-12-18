@@ -8,7 +8,7 @@ Test [hands-free conversation](../../docs/guide/README.md#hands-free-conversatio
 
 - In airplane mode, [try the offline demo](../../docs/guide/README.md#show-an-offline-demo). Change a light, reset the sample and check the original state. Restart Hub before exiting. Check that it stays in the demo, then exit and verify the saved home. For the automated version run the same emulator check with `-OfflineDemo` in airplane mode with Wi-Fi off.
 - On a test device, [start a home on the tablet](../../docs/guide/README.md#start-on-the-tablet-alone). Ask someone to add basil to Shopping, find it again and start a two-minute timer. See where they need help.
-- With permission, tap **Speak** and [make a checklist by voice](../../docs/guide/README.md#make-a-widget-by-voice). Reopen Hub and check the list. [Back up and restore](../../docs/guide/README.md#back-up-or-restore-a-tablet) on an empty test device.
+- Choose **New checklist**, then tap **Speak** to [edit the preview by voice](../../docs/guide/README.md#make-a-widget-by-voice). Reopen Hub and check the list. [Back up and restore](../../docs/guide/README.md#back-up-or-restore-a-tablet) on an empty test device.
 - On a separate test screen, [link to a computer](../../docs/guide/README.md#link-an-android-screen). Check that an update preserves pairing and the shopping list.
 
 Record the version, device model, steps and any surprises. Use sample data. These trials do not count toward Google's closed test.

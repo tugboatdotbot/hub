@@ -43,7 +43,7 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       if(text==="Add an apple to my shopping list")return idea("grocery","","an apple");
       if(text==="And add beans too")return idea("grocery","","beans");
       if(text==="Add bread to the shopping list")throw Error("provider unavailable");
-      if(text==="Make a garden checklist with water and shovel")return idea("widget");
+      if(text==="Make a garden checklist with water and shovel"||text==="I would love something to count the birds on my balcony")return idea("widget");
       if(text==="Add mulch")return idea("widgetEdit");
       if(text==="Discard this widget")return idea("widgetDiscard");
       if(hold)await hold.promise;
@@ -62,7 +62,7 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
     wall.start();
     const pc=await (await t.newContext({viewport:{width:1240,height:800}})).newPage();
     const ctx=await t.newContext({ignoreHTTPSErrors:true,viewport:{width:686,height:1097},hasTouch:true,
-      userAgent:"Android TugboatHubScreen/3 HubPainting/1 HubConversation/2"});
+      userAgent:"Android TugboatHubScreen/3 HubPainting/1 HubConversation/2 HubWidget/1"});
     const tab=await ctx.newPage();
     for(const p of [pc,tab]){
       p.setDefaultTimeout(8000);
@@ -207,8 +207,22 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       /nothing ran/i.test(await tab.locator("#voice").textContent()));
     await tab.locator("#dismiss").click();
     await say("Hey Tugboat, Make a garden checklist with water and shovel");
+    await click(tab,"Edit words");
+    t.check("Ask can recognize an idea without turning it into a guessed widget",
+      await tab.locator("#widget-draft").isHidden()&&await tab.locator("#words").inputValue()==="Make a garden checklist with water and shovel");
+    const wording="I would love something to count the birds on my balcony";
+    await ask(tab,wording);
+    await tab.getByRole("button",{name:"Send idea to PC"}).waitFor();
+    const beforeSend=sent.length;
+    await click(tab,"Send idea to PC");
+    await tab.locator("#reply").filter({hasText:"Idea sent"}).waitFor();
+    t.check("sending the reviewed idea preserves unfamiliar phrasing without another interpretation",
+      sent.length===beforeSend&&hubRequest(wall,WALL,"widgetIdeas",{})[0].text===wording);
+    await tab.locator('#dock [data-open="today"]').click();
+    await tab.locator("#open-widgets").click();
+    await click(tab,"New checklist");
     await tab.locator("#widget-draft").waitFor();
-    await say("Add mulch",true);
+    await say("Hey Tugboat, Add mulch");
     t.check("a spoken widget edit also reaches AI and edits the preview only",
       contexts.at(-1).preview&&/mulch/i.test(await tab.locator("#widget-draft").textContent())&&items().length===3);
     await say("Discard this widget",true);
