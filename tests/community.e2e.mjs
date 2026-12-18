@@ -105,7 +105,9 @@ await runCheck({ id: "community", shots: "previews/v0.2/community" }, async (t) 
     await b.page.getByLabel("Title", { exact: true }).fill("Balcony garden");
     await b.click("Install");
     await b.page.waitForURL("**#installed");
-    await b.page.getByText("Balcony garden", { exact: true }).waitFor();
+    // The install receipt also names the widget. Check the installed entry itself.
+    await b.page.getByRole("link", { name: /^Balcony garden\b/ })
+      .getByRole("heading", { name: "Balcony garden", exact: true }).waitFor();
     t.check("using a shared recipe never submits another copy", JSON.parse(admin("pending")).length === 0);
     await a.go("sharing");
     await a.click("Check decisions");
