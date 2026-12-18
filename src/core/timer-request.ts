@@ -56,6 +56,15 @@ export function timerLabel(seconds:number){
   return full.length<=30?full:Math.floor(seconds/3600)+"h "+Math.floor(seconds/60)%60+"m "+seconds%60+"s";
 }
 
+// Accept only a complete relative countdown. Dates, calendar times,
+// alternate durations and other clauses must not initiate a timer.
+export function relativeTimer(text:string){
+  const match=/^(?:let (?:me|us) know|tell (?:me|us)|alert (?:me|us)) when (.+?) (?:is up|are up|has passed|have passed|has gone by|have gone by)$/i.exec(text)
+    ?? /^(?:let (?:me|us) know|alert (?:me|us)) in (.+)$/i.exec(text);
+  const seconds=match&&durationSeconds(match[1]);
+  if(seconds)return {kind:"timer",seconds,label:timerLabel(seconds),named:false,relative:true} as const;
+}
+
 export function timerRequest(input:string){
   // A pause can split a single timer instruction into two sentences.
   // Join only the timer header. The entire duration must still parse.

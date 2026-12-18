@@ -310,4 +310,16 @@ await runCheck({id:"hub-conversation",shots:"previews/v0.2/hub-conversation",bra
   await speak("Set a timer for 9 minutes");
   t.check("a dismissed review never reopens the six-second window",requests.at(-1).text==="Add piers to the shopping list."&&
     await current.locator("#words").inputValue()==="");
+  await speak("Hey Tugboat, what's the weather tomorrow look?",false);
+  t.check("a natural tomorrow question answers directly and opens the follow-up window",
+    await waiting()&&await current.locator("#words").isHidden()&&/tomorrow/i.test(await current.locator("#reply").innerText()));
+  await speak("Let me know when five minutes are up.");
+  t.check("a spoken countdown does not become an appointment",await waiting()&&
+    /Started a timer for 5 minutes/.test(await current.locator("#reply").innerText())&&await current.locator("#sheet").isHidden());
+  await speak("We're out of oat milk. Put it on the list.");
+  t.check("a restock names one grocery and leaves the conversation open",await waiting()&&
+    /Added oat milk/.test(await current.locator("#reply").innerText()));
+  await speak("And add pairs too");
+  t.check("a misheard follow-up still needs review",await current.locator("#use-item").isVisible()&&!await waiting());
+  await current.locator("#dismiss").click();
 });

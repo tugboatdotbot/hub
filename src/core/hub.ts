@@ -11,7 +11,7 @@ import { openNotes } from "./notes.ts";
 import { runningTimers } from "./timers.ts";
 import { lastForecast } from "./weather.ts";
 import { forecastAnswer, missingForecast, weatherQuestion, weekdays } from "./hub-weather.ts";
-import { durationSeconds, durationWords, timerLabel, timerRequest } from "./timer-request.ts";
+import { durationSeconds, durationWords, relativeTimer, timerLabel, timerRequest } from "./timer-request.ts";
 import { listRecords } from "./records.ts";
 import { CALENDAR_RULES } from "./calendar.ts";
 import { forgetIdeas, reviewIdea, suggestWidget, visibleWidgets, widgetIdeas, widgetOptions, widgetTap } from "./hub-widgets.ts";
@@ -64,6 +64,24 @@ export function understand(raw:unknown, today:string, t?:number) {
   if(/^(?:what (?:day|date)(?: of the week)? is it(?: today)?|what day is today|(?:what(?:'s| is)|tell me) (?:today's date|the date(?: today)?)|today's date)$/i.test(text))return {kind:"date"} as const;
   if(/^(?:what (?:day|date)(?: of the week)? is (?:it )?tomorrow|what(?:'s| is) tomorrow's date|what day will it be tomorrow)$/i.test(text))return {kind:"date",tomorrow:true} as const;
   if(/^(?:what can (?:i (?:say|ask)|you do)|help(?: me)?|give me (?:an example|some examples))$/i.test(text))return {kind:"help"} as const;
+  // These phrases are explicit instructions. A statement about running
+  // out, or a duration on its own, never authorizes a change.
+  const restock=/^(?:we're|we are|i'm|i am|we ran|i ran|we've run|i've run) out of (.+?)[.,!]? (?:(?:so|and) )?(?:(?:can|could|would) you )?(?:please )?(?:put|add) (?:it|that|them) (?:on|to) (?:the |our |my )?(?:(?:shopping|grocery|groceries) )?list$/i.exec(text);
+  if(restock){
+    const item=restock[1].trim();
+    if(!simpleItem(item)||/\b(?:it|that|those|them|this|something|anything|more|no|never|none|unless|except|without|but|maybe|plus|minus|also|should|please|put|buy|start|stop|forget|do|did|can|could|would|need|want|calendar|remind|reminder|minutes?|seconds?|hours?|\w+n't)\b/i.test(item))
+      throw new Refusal(400,"Say one item, like “Add oat milk to the shopping list.”","unrecognized");
+    return {kind:"list",text:item} as const;
+  }
+  const countdown=relativeTimer(text);
+  if(countdown)return countdown;
+  // A clock parser might mistake "five" in an incomplete countdown for
+  // 5 PM. Ask for a duration instead of offering a calendar event.
+  if(/\b(?:let (?:me|us) know|tell (?:me|us)|alert (?:me|us)) (?:when|in)\b/i.test(text)&&
+    /\b(?:seconds?|minutes?|hours?|mins?|secs?|hrs?|up|passed)\b/i.test(text))
+    throw new Refusal(400,"Try one countdown, like “Set a timer for five minutes.”","unrecognized");
+  if(/^(?:make|create|build|design)\b.*\bapp live\b/i.test(text))
+    throw new Refusal(400,"Did you mean an applet? Try “Build a widget for my garden.”","unrecognized");
   // Keep the complete idea for review, including details after the noun.
   if(/^(?:(?:make|create|build|design)(?: me| us)?|give me|i(?: want| would like|'d like))(?: [\p{L}\p{N}'-]+){0,10} (?:app ?let|widget|app|check ?list|counter|habit tracker)\b/iu.test(text))
     return {kind:"applet",text} as const;
@@ -284,7 +302,7 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
     if(mode==="follow"&&e instanceof Refusal)return {kind:"ignored"};
     if(mode==="conversation"&&e instanceof Refusal){
       if(typeof p.text==="string"&&p.text.length<=500&&/^(?:please[ ,]+)?(?:set|start) (?:me )?(?:a )?timer\b/i.test(p.text))
-        return {kind:"review",message:"Check the timer duration and include the units, then choose Go."};
+        return {kind:"review",needsEdit:true,message:"Check the timer duration and include the units, then choose Go."};
       return {kind:"ignored"};
     }
     if(p.quick===true&&e instanceof Refusal)return {kind:"review",needsEdit:true,message:e.message};
@@ -324,7 +342,7 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
   if(c.kind==="timer"){
     // The small offline tablet recognizer has confused fifty with fifteen.
     // Never guess which duration was meant. Typed or reviewed input can run.
-    if(p.quick===true&&p.tabletSpeech===true&&!c.named&&(c.seconds===900||c.seconds===3000))
+    if(p.quick===true&&(p.tabletSpeech===true||"relative" in c)&&!c.named&&(c.seconds===900||c.seconds===3000))
       return {kind:"review",message:"I heard "+durationWords(c.seconds)+". Check the minutes, then choose Go to start the timer."};
     if(!c.named)return startKitchenTimer(wall,from,{requestId:p.requestId,seconds:c.seconds});
     if(from.phone&&!member&&!kitchen)throw new Refusal(403,"Ask the host to allow kitchen controls under Access.");

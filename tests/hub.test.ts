@@ -220,6 +220,60 @@ test("conversation permits two quick actions with fresh checks, single receipts 
   assert.equal(ask("Weather tomorrow").kind,"weather");
 });
 
+test("a complete restock or countdown needs the existing grants and is idempotent on every path",t=>{
+  const restock="We’re out of oat milk. Put it on the list.";
+  const countdown="Let me know when five minutes are up.";
+  for(const route of ["command","voiceShortcut","conversation"]){
+    const db=openDatabase(":memory:");
+    t.after(()=>db.close());
+    const wall=new Wall(db,reg,{tickMs:30000,test:false,weather:false});
+    const ask=(text:string,id:string)=>hubRequest(wall,phone,route,{text,requestId:"kitchen-test-"+id}) as any;
+    const grant=(a:string)=>wall.household.manage(a,{device:phone.device},[],[{id:phone.device,pairedAt:Date.now()}]);
+    const items=()=>listRecords(db,reg.applets.get("lists")!.records,"lists","item").records;
+    assert.throws(()=>ask(countdown,"timer"),{status:403});
+    assert.throws(()=>ask(restock,"oatmilk"),{status:403});
+    grant("allowKitchen");
+    for(const text of [restock,countdown]){
+      assert.deepEqual(hubRequest(wall,phone,"followUp",{text}),{kind:"ignored"});
+    }
+    assert.equal(items().length+runningTimers(db).length,0);
+    for(let i=0;i<2;i++){
+      assert.equal(ask(countdown,"timer").kind,"timer",route);
+      assert.equal(ask(restock,"oatmilk").kind,"list",route);
+    }
+    assert.deepEqual(runningTimers(db).map(x=>x.durationMs),[300000]);
+    assert.deepEqual(items().map(x=>x.data.text),["oat milk"]);
+    assert.equal((hubRequest(wall,phone,"home",{}) as any).shopping,null);
+    grant("stopKitchen");
+    assert.throws(()=>ask(countdown,"timer-2"),{status:403});
+    assert.throws(()=>ask(restock,"oatmilk-2"),{status:403});
+  }
+});
+
+test("do not mistake room talk, multiple requests, uncertain minutes or misheard words for an action",t=>{
+  const db=openDatabase(":memory:");
+  t.after(()=>db.close());
+  const wall=new Wall(db,reg,{tickMs:30000,test:false,weather:false});
+  let turn=0;
+  for(const action of ["voiceShortcut","conversation"]){
+    for(const text of ["Don't set a timer for five minutes","Don’t let me know when five minutes are up",
+      "Let me know when five or ten minutes are up","Let me know when five minutes are up and add milk to the shopping list",
+      "Let me know when five are up","Let me know when five minutes are up tomorrow",
+      "Let me know when fifteen minutes are up","Let me know when fifty minutes are up",
+      "We're out of oat milk","We aren’t out of oat milk. Put it on the list.",
+      "We're out of milk. Don't put it on the list","We’re out of milk and eggs. Put them on the list.",
+      "We're out of tea. Put it on the list and start a timer", "We're out of it. Put it on the list",
+      "We're out of pairs. Put them on the list.", "We ran out of owed milk, put it on the grocery list",
+      "Add pairs to the shopping list","Make me a gardening app live."]){
+      const out=hubRequest(wall,WALL,action,{text,widgetBuilder:true,requestId:"natural-guard-"+(++turn)}) as any;
+      assert.ok(["review","ignored"].includes(out.kind),text+" became "+out.kind);
+      if(action==="voiceShortcut"&&text.includes("app live"))assert.equal(out.needsEdit,true);
+    }
+  }
+  assert.equal(listRecords(db,reg.applets.get("lists")!.records,"lists","item").records.length,0);
+  assert.equal(runningTimers(db).length,0);
+});
+
 test("real applet operations respect permissions, retries and disabled inputs",t=>{
   const db=openDatabase(":memory:");
   t.after(()=>db.close());
