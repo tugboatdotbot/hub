@@ -1,13 +1,22 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
 # Use the same development key directory as build.ps1, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume","back","feedback")][string]$Step='check',[string]$Voice='heart',[string]$Samples,
+      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume","back","feedback","quiet")][string]$Step='check',[string]$Voice='heart',[string]$Samples,
       [string]$SigningDirectory="$PSScriptRoot\..\..\..\build\android")
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
 if($Emulator -notmatch '^emulator-[0-9]+$' -or
    ((& $adb -s $Emulator emu avd name | Select-Object -First 1) -notmatch '^HubLocal')){
   throw 'Use a disposable HubLocal emulator only.'
+}
+if($Step -eq 'quiet'){
+  $port=$Emulator.Substring('emulator-'.Length)
+  $muted=Get-CimInstance Win32_Process -Filter "Name LIKE 'qemu-system%'" | Where-Object {
+    $_.CommandLine -match "\b$port\b" -and $_.CommandLine -match '\bHubLocal' -and $_.CommandLine -match ' -no-audio\b'
+  }
+  if(!$muted -or (& $adb -s $Emulator shell settings get global airplane_mode_on) -ne '1'){
+    throw 'Use an offline HubLocal emulator started with -no-audio and an explicit port.'
+  }
 }
 $dir=(Resolve-Path -LiteralPath $AppBuild).Path
 if($Samples){$Samples=(Resolve-Path -LiteralPath $Samples).Path}
@@ -25,7 +34,7 @@ Push-Location $work
 try{
   $xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.tugboathub.widgetcheck"><application android:hasCode="true"/><instrumentation android:name="org.tugboathub.preview.WidgetCheck" android:targetPackage="org.tugboathub.preview"/></manifest>'
   [IO.File]::WriteAllText("$work\AndroidManifest.xml",$xml)
-  if($Step -in 'seed','restore','reopen','resume','back'){
+  if($Step -in 'seed','restore','reopen','resume','back','quiet'){
     New-Item -ItemType Directory -Path "$work\assets" | Out-Null
   }elseif($Samples){
     # Reuse only the named synthetic clips from widget-audio.mjs.

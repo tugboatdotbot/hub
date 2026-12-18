@@ -208,6 +208,55 @@ public final class WidgetCheck extends Instrumentation {
         waitFor("window.remain===0");
         report("PASS separate dictation, native consent, approved image, one save, 413 recovery and erase");
     }
+    // Only the muted, offline emulator. Observe both Android and the
+    // WebView. Never forward any unexpected audio to the home.
+    private void quiet(Activity activity)throws Exception{
+        SharedPreferences prefs=activity.getSharedPreferences("screen",0);
+        String home=prefs.getString("tabletId","");
+        if(home.isEmpty()||prefs.contains("handsFreeHome")||prefs.contains("handsFreeFollow")||prefs.contains("tabletVoice")||
+            activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            throw new IOException("Use a fresh muted emulator with microphone permission");
+        android.widget.TextView status=(android.widget.TextView)member(activity,"status");
+        java.util.List<String> changes=new CopyOnWriteArrayList<>();
+        android.text.TextWatcher watcher=new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void afterTextChanged(android.text.Editable s){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){changes.add(s.toString());}
+        };
+        js("window.quietTurns=0;window.alerts=[];window.unexpected=0;"+
+           "const failed=hubVoice.fail,live=document.getElementById('voice-live');"+
+           "hubVoice.fail=(id,text)=>{if(text==='No speech detected.')quietTurns++;return failed(id,text)};"+
+           "hubVoice.audio=hubVoice.preview=()=>window.unexpected++;"+
+           "new MutationObserver(()=>{if(!live.hidden)alerts.push(document.getElementById('voice-label').textContent)})"+
+           ".observe(live,{childList:true,attributes:true,subtree:true});true");
+        waitFor("window.hubKitchen&&hubVoice.local&&!document.hidden");
+        try{
+            prefs.edit().putString("handsFreeHome",home).putBoolean("handsFreeFollow",true).apply();
+            runOnMainSync(()->{status.addTextChangedListener(watcher);callActivityOnPause(activity);callActivityOnResume(activity);});
+            waitFor("window.quietTurns>=2");
+            waitFor("document.body.dataset.voicePhase==='wake'");
+            SystemClock.sleep(500);
+            String banner="Listening for Hey Tugboat · Keep talking on · Tap Stop to end";
+            int first=changes.indexOf(banner);
+            if(first<0||!banner.equals(changes.get(changes.size()-1)))throw new IOException("Missing active indicator "+changes);
+            boolean stable=changes.subList(first,changes.size()).stream().allMatch(banner::equals);
+            boolean silent="true".equals(js("alerts.length===0&&!unexpected"));
+            report("After initial ready: "+changes.subList(first,changes.size())+" Web alerts: "+js("alerts"));
+            runOnMainSync(()->toolbarButton(activity.getWindow().getDecorView(),"Stop").performClick());
+            waitFor("!hubVoice.busy()");
+            if(prefs.contains("handsFreeHome"))throw new IOException("Stop did not clear listening");
+            prefs.edit().putBoolean("tabletVoice",true).apply();
+            js("alerts=[];true");
+            runOnMainSync(()->toolbarButton(activity.getWindow().getDecorView(),"Speak").performClick());
+            waitFor("alerts.includes('No speech detected.')&&!hubVoice.busy()&&!unexpected");
+            if(!changes.contains("Listening… Pause when done, or tap Stop."))throw new IOException("Missing manual indicator");
+            report("PASS manual Speak retained the microphone indicator and the silence alert");
+            if(!stable||!silent)throw new IOException("Quiet hands-free flashed");
+        }finally{
+            runOnMainSync(()->status.removeTextChangedListener(watcher));
+            prefs.edit().remove("handsFreeHome").remove("handsFreeFollow").remove("tabletVoice").commit();
+        }
+    }
     private String js(String code)throws Exception{
         BlockingQueue<String> out=new ArrayBlockingQueue<>(1);
         runOnMainSync(()->view.evaluateJavascript(code,v->out.offer(v==null?"null":v)));
@@ -309,6 +358,10 @@ public final class WidgetCheck extends Instrumentation {
                 js("window.testDraft=document.getElementById('widget-draft');document.getElementById('read-replies').checked=false;"+
                    "const original=window.fetch;window.fetch=async(...args)=>{let r=await original(...args);"+
                    "if(args[0]==='/api/speech')window.heard=(await r.clone().json()).result?.text;return r;};true");
+                if(step.equals("quiet")){
+                    quiet(activity);
+                    result.putString("stream","\nPASS offline quiet\n");finish(Activity.RESULT_OK,result);return;
+                }
                 if(step.equals("feedback")){
                     feedback(activity);
                     result.putString("stream","\nPASS offline feedback\n");finish(Activity.RESULT_OK,result);return;
