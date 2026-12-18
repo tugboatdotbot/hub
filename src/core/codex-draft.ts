@@ -33,6 +33,7 @@ const disabled = [
 
 export const optionsForDraft = [
   "exec",
+  "--json",
   "--ignore-user-config",
   "--ephemeral",
   "--skip-git-repo-check",
@@ -69,7 +70,8 @@ export function windowsCodex(path: string, exists = existsSync) {
   throw Object.assign(Error(signIn), { code: "ENOENT" });
 }
 
-type Run = (args: string[], dir: string, input?: string, signal?: AbortSignal) => Promise<string>;
+type Run = (args: string[], dir: string, input?: string, signal?: AbortSignal,
+  onClose?: (done: Promise<void>) => void) => Promise<string>;
 export type ChatGptStatus = "ready" | "missing" | "signed-out" | "api-key" | "unavailable";
 
 // Never return CLI output to a browser. Even a status check can print part of
@@ -80,10 +82,49 @@ function loginMethod(report: string): ChatGptStatus {
   return /^Logged in using ChatGPT\s*$/im.test(report) ? "ready" : "unavailable";
 }
 
-const run: Run = (args, dir, input, signal) =>
+// The CLI spends time shutting down after the documented turn.completed
+// event. Accept exactly one finished message from one successful turn.
+// A complete-looking item alone is never enough to release a proposal.
+export function readProposal(accept: (text: string) => void) {
+  let pending = "", bytes = 0, started = false, closed = false;
+  let message: string | undefined;
+  return (chunk: string) => {
+    if (closed) return;
+    bytes += Buffer.byteLength(chunk);
+    if (bytes > 256 * 1024) { closed = true; return; }
+    const lines = (pending + chunk).split("\n");
+    pending = lines.pop()!;
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let event;
+      try { event = JSON.parse(line); } catch { closed = true; return; }
+      if (event?.type === "thread.started" && !started) continue;
+      if (event?.type === "turn.started" && !started) { started = true; continue; }
+      if (!started) { closed = true; return; }
+      if (event?.type === "item.started" || event?.type === "item.completed") {
+        const item = event.item;
+        if (item?.type === "reasoning") continue;
+        if (item?.type !== "agent_message") { closed = true; return; }
+        if (event.type === "item.started") continue;
+        if (message !== undefined || typeof item.text !== "string") { closed = true; return; }
+        message = item.text;
+        continue;
+      }
+      closed = true;
+      if (event?.type === "turn.completed" && message !== undefined) accept(message);
+      return;
+    }
+  };
+}
+
+const run: Run = (args, dir, input, signal, onClose) =>
   new Promise((resolve, reject) => {
     const fail = () => reject(new Error(input === undefined ? signIn : unavailable));
     const command = process.platform === "win32" ? windowsCodex(process.env.PATH || "") : { file: "codex", prefix: [] };
+    const read = input === undefined ? undefined : readProposal(text => {
+      if (!signal?.aborted) resolve(text);
+      else fail();
+    });
     const child = execFile(
       command.file,
       [...command.prefix, ...args],
@@ -105,9 +146,16 @@ const run: Run = (args, dir, input, signal) =>
           if (loginMethod(stdout + "\n" + stderr) === "signed-out") return resolve("Not logged in");
         }
         if (error) return fail();
-        resolve(input === undefined ? stdout + "\n" + stderr : stdout);
+        if (!read) return resolve(stdout + "\n" + stderr);
+        read("\n"); // A final line without a newline is complete only after a clean exit.
+        fail(); // No effect after a completed turn, reject truncated streams.
       }
     );
+    if (read) {
+      onClose?.(new Promise<void>(done => child.once("close", () => done())));
+      child.stdout?.setEncoding("utf8");
+      child.stdout?.on("data", read);
+    }
     child.stdin?.on("error", fail);
     child.stdin?.end(input);
   });
@@ -142,6 +190,7 @@ export async function chatGptStructured(
 ): Promise<unknown> {
   const dir = await mkdtemp(join(tmpdir(), "meadow-request-"));
   const file = join(dir, "recipe.schema.json");
+  let closed: Promise<void> | undefined;
   try {
     signal?.throwIfAborted();
     // A linked screen can share this request's check, never a previous
@@ -159,7 +208,8 @@ export async function chatGptStructured(
       "\nRequest: " +
       JSON.stringify(text);
     signal?.throwIfAborted();
-    const raw = await execute([...optionsForDraft], dir, prompt, signal);
+    const raw = await execute([...optionsForDraft], dir, prompt, signal, done => { closed = done; });
+    signal?.throwIfAborted();
     ensure(Buffer.byteLength(raw) < 32 * 1024, "The reply is too large. Try a shorter request.");
     try {
       return JSON.parse(raw);
@@ -167,9 +217,14 @@ export async function chatGptStructured(
       throw Error(unavailable);
     }
   } finally {
-    // No user files or messages are stored here. Remove only the file we created.
-    await unlink(file).catch(() => {});
-    await rmdir(dir).catch(() => {});
+    // The Windows CLI may still hold this directory after reporting a
+    // completed turn. Leave it intact until the process and pipes close.
+    const release = async () => {
+      await unlink(file).catch(() => {});
+      await rmdir(dir).catch(() => {});
+    };
+    if (closed) void closed.then(release);
+    else await release();
   }
 }
 
