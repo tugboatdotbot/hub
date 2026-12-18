@@ -14,7 +14,7 @@ Work through these in order on a disposable home. Keep the painting clear, ask b
 4. **Kitchen use.** Keep a shopping draft open as a timer finishes. Read and dismiss the alert in portrait and landscape. Disconnect and reconnect a linked screen and verify the draft, timer controls and permissions.
 5. **Voice speed.** Compare [Fast English and Standard](guide/README.md#voice) on the same PC. Try both with the kitchen fan on and another person speaking. Record missed words, wrong actions and time to the first spoken reply. Repeat while the PC is busy.
 
-The [paired kitchen test](../tests/hub-kitchen.e2e.mjs) covers rotation, reconnection and revoked access with a draft. The [Ask test](../tests/hub-ask.e2e.mjs) checks consent, editing, cancellation and confirmation with a simulated provider. For the next kitchen trial, compare unfamiliar spoken requests with Ask off and on. Check for missed words, delays, unhelpful previews and unintended saves.
+The [paired kitchen test](../tests/hub-kitchen.e2e.mjs) covers rotation, reconnection and revoked access with a draft. The [Ask check](../tests/hub-ask.e2e.mjs) uses a simulated provider for known commands, follow-ups, cancellation and confirmation. For the next [ChatGPT kitchen trial](guide/README.md#ask-with-chatgpt), restart the PC home, check approved screens, switch forecast days and try 15 versus 50 minutes. Time the whole reply and check that a failed request leaves the home unchanged.
 
 ## More questions for testing
 

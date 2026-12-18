@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.45 · Ask remembers your choice
+
+- When you turn on **ChatGPT for Ask**, every Ask request and follow-up goes to ChatGPT as text, including familiar commands. Hub keeps the PC choice and approved kitchen screens across restarts.
+- Try “What’s the weather tomorrow?”, “What about Thursday?” and “Will I need a raincoat that day?” Start each follow-up within six seconds with **Keep talking** on.
+- Hub checks permissions and handles the action. Spoken 15 and 50 minute timers need confirmation. If ChatGPT is unavailable, nothing runs. See [what gets sent](docs/guide/README.md#ask-with-chatgpt).
+
 ## v0.2.0-preview.44 · Help with unfamiliar requests
 
 - On a saved home PC, choose **More → Voice → Understanding requests with ChatGPT**. Ask checks local commands first. Turn on help for trusted kitchen screens separately under **Access**. Review a proposed change before it runs.

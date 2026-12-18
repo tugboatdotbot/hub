@@ -19,15 +19,17 @@ The [Android app](../platforms/android/) displays a linked home over a pinned TL
 
 ## Conversation and widgets
 
-[The screen](../src/shell/hub-context.js) keeps the topic and time period during a short exchange. The topic clears when the conversation ends. Typed requests and taps on Speak have separate, two-minute context. The [household service](../src/core/hub.ts) checks each request against the screen’s current permissions. The wake phrase does not identify a person.
+In local mode, [the screen](../src/shell/hub-context.js) keeps the topic and time period during a short exchange. The topic clears when the conversation ends. Typed requests and taps on Speak have separate, two-minute context. The [household service](../src/core/hub.ts) checks each request against the screen’s current permissions. The wake phrase does not identify a person.
 
-The older `followUp` action answers read-only questions. With Keep talking enabled, `conversation` also allows a simple timer or a single grocery addition. The [widget builder](../src/core/widget-builder.ts) lets a kitchen screen or standalone tablet preview, edit and confirm a template. A PIN, when configured, authorizes that installation only. See [widget permissions](guide/catalog.md#spoken-ideas-and-shared-widgets).
+In local mode the older `followUp` action answers read-only questions. With Keep talking enabled, `conversation` also allows a simple timer or a single grocery addition. The [widget builder](../src/core/widget-builder.ts) lets a kitchen screen or standalone tablet preview, edit and confirm a template. A PIN, when configured, authorizes that installation only. See [widget permissions](guide/catalog.md#spoken-ideas-and-shared-widgets).
 
 ### Optional interpretation
 
-[Ask](../src/core/ask.ts) and the applet creator share one [Codex adapter](../src/core/codex-draft.ts). Each has separate permission to send text. An online saved PC home can opt into Ask for the current run and grant individual kitchen screens access. Session keys expire on a restart or revocation. A stale result cannot authorize a new command.
+[Ask](../src/core/ask.ts) and the applet creator share one [Codex adapter](../src/core/codex-draft.ts) and have separate permissions. A saved online PC stores the Ask choice and approved kitchen screen IDs in `<database>.ask.json`, bound to the home by a random identifier. Portable backups omit that file. Restarting rotates session keys and discards history and pending approvals.
 
-The [intent contract](../src/core/ask-intent.ts) maps one phrase to a constrained proposal. The PC checks that local matching failed before calling the provider. Hub validates the result and handles facts locally. The user must confirm a proposed change or private view. The ordinary command path checks current access and handles retries. See the [linked screen check](../tests/hub-ask.e2e.mjs).
+When enabled, every Ask turn goes to the model before any command matching. Listening controls stay on the device. The service supplies up to five previous turns from the same conversation, scoped to the screen and permission, with a two-minute idle timeout. The [intent contract](../src/core/ask-intent.ts) constrains the model to one proposal. Invalid replies and outages stop the request. The server rejects stale local Ask calls.
+
+[Hub tools](../src/core/ask-tools.ts) validate the details and keep all execution local. For a change or a protected view, the active client must return a one-use ticket bound to the request and screen. Clear simple timers, single grocery additions and typed views can do this automatically. Drafts and uncertain actions require review. Hub rechecks permissions before execution. See the [linked screen check](../tests/hub-ask.e2e.mjs).
 
 Personal Tugboat owns private account access, longer conversations and work across services. It can use the task handoff below. The interpreter has no household tools, agent session or personal memory. If another client adopts these proposals, share the contract and fixtures while keeping permissions and execution in Hub.
 
