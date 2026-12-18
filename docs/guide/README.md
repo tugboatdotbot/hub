@@ -24,6 +24,19 @@ Open **More** at the top right of Hub or choose **Today → More & settings**. I
 - **Voice** shows the available reply voices and speech options. On the home computer, choose **Access** to review what other screens can do.
 - Use the back arrow or **Escape** to return to the activity you left. **×** returns to the painting. When a link opens in a separate tab to keep a draft, switch back to the original tab to finish it.
 
+## Feedback and bug reports
+
+Feedback starts off. On the PC or standalone tablet that runs your saved home, choose **More → Feedback → Turn on feedback**. Tell everyone who uses the home. Linked kitchen screens can contribute and see whether feedback is on. Only the device running the home can review or erase entries. The grown-up PIN applies if set.
+
+- When Hub can’t understand a submitted request, it saves the words and a short reason. Tap **That’s wrong** beside an answer to flag the request. This won’t undo the action or teach Hub a correction.
+- For other problems choose **More → Report a bug**. Type a description or use **Dictate** if local speech is available. Dictation fills the form without running a command. Check the words before saving.
+- To include a picture, start from the painting or **Today**, choose **Capture screen** and approve the Hub view. In a supported browser choose this Hub tab. You can also **Attach image** in a browser. Check for private details and use **Remove image** if needed.
+- Choose **Save locally** to submit. **Keep draft** keeps unfinished work on this screen until you leave the session. To erase a draft, choose **Discard report → Discard**.
+
+Hub keeps up to 100 entries for seven days. The log includes no audio. A linked tablet uses the home PC for dictation and storage. A standalone tablet does both locally. Reports stay out of backups and never go to the developers or an AI service. [Ask with ChatGPT](#ask-with-chatgpt) has its own settings.
+
+Under **More → Feedback**, choose **Delete** for one entry, **Clear all** to erase the log and keep saving, or **Turn off & erase** to stop and remove the log.
+
 ## A saved home
 
 Choose **More → Set up home → Privacy** to set a PIN. It protects setup and approvals. Anyone passing the wall can still see what is on screen.
