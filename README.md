@@ -82,7 +82,7 @@ Weather, calendars, speech and optional AI features can use the network. Read [w
 
 The sample uses a still painting. To explore the animated scene and build extensions, run the [original Meadow wall](docs/wall.md#start-it). Meadow is the earlier name for Hub and still appears in the code.
 
-Try [hands-free conversation](docs/guide/README.md#voice) or [make a widget](docs/guide/README.md#make-a-widget-by-voice). With **Keep talking** enabled, anyone nearby can start a timer or add a grocery item during a follow-up. If you enable [Ask with ChatGPT](docs/guide/README.md#ask-with-chatgpt), every request and follow-up on approved screens goes to ChatGPT as text.
+Try [hands-free conversation](docs/guide/README.md#voice) or [make a widget](docs/guide/README.md#make-a-widget-by-voice). With **Keep talking** enabled, anyone nearby can start a timer or add groceries during a follow-up. If you enable [Ask with ChatGPT](docs/guide/README.md#ask-with-chatgpt), every request and follow-up on approved screens goes to ChatGPT as text.
 
 [Setup and privacy](docs/guide/README.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 

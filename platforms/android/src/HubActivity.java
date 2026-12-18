@@ -701,7 +701,7 @@ public final class HubActivity extends Activity {
             if("1".equals(state)){notice("On the home computer, choose More → Access → Allow kitchen controls.");return;}
             if(!"2".equals(state)&&!"3".equals(state)){notice("This trial needs local speech on the home computer.");return;}
             new AlertDialog.Builder(this).setTitle("Listen with the screen off?")
-                .setMessage("While the screen is off, the tablet checks for Hey Tugboat locally. After a match, the command goes to the paired PC over encrypted Wi-Fi. When ChatGPT for Ask is on for this screen, each request goes to ChatGPT as text. Tell people nearby.\n\nTimers and single groceries can run automatically. Repeat other requests on screen to confirm.\n\nWake the screen or use Stop in the notification to end. Ends after 15 minutes.")
+                .setMessage("While the screen is off, the tablet checks for Hey Tugboat locally. After a match, the command goes to the paired PC over encrypted Wi-Fi. When ChatGPT for Ask is on for this screen, each request goes to ChatGPT as text. Tell people nearby.\n\nTimers and shopping additions can run automatically. Repeat other requests on screen to confirm.\n\nWake the screen or use Stop in the notification to end. Ends after 15 minutes.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Start trial",(d,w)->{
                     if(id!=turn||!samePage())return;
                     trialReplies="3".equals(state);
@@ -806,8 +806,9 @@ public final class HubActivity extends Activity {
                     if(tabletHome())description=handsFree?
                         "While Hub is visible, listen for “Hey Tugboat”. Speech is recognized on this tablet. Tap Stop to end.":
                         "Tap Speak for one request. Speech stays on this tablet. Hub does not save recordings.";
+                    if(!tabletHome()&&!demoMode())description+=" With ChatGPT for Ask on, each request and follow-up goes to ChatGPT as text with recent turns.";
                     follow.setText(kitchen?
-                        "Keep talking\nStart within six seconds after each reply. Anyone nearby can ask questions, start simple timers, add single groceries or edit a widget preview without the name. Say “Install this widget” to confirm. The next phrase goes to the PC. Say “Thanks” or pause to go back to “Hey Tugboat”.":
+                        "Keep talking\nStart within six seconds after each reply. Anyone nearby can ask questions, start simple timers, add groceries or edit a widget preview without the name. Say “Install this widget” to confirm. The next phrase goes to the PC. Say “Thanks” or pause to go back to “Hey Tugboat”.":
                         conversation?
                         "Keep talking\nStart within six seconds after each reply. The next phrase goes to the PC, even if someone else speaks. Without the name, Hub only answers weather, time, date or timer questions. Say “That’s all” or pause to return to “Hey Tugboat”.":
                         "Allow one follow-up after weather, time, date or timers. The next phrase starting within six seconds goes to the PC even without the name. Only questions on these topics can be answered without it.");

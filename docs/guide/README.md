@@ -123,11 +123,11 @@ If Windows cannot load the optional voice pack, Hub can use an English voice ins
 
 Tell everyone nearby before listening. On the computer, open **More → Hey Tugboat**. On Android, choose **Menu → Listen for Hey Tugboat**. Say the name and request together. Try “Hey Tugboat, will it rain tomorrow?”
 
-On Android, check **Resume when Hub opens** to save your hands-free and **Keep talking** choices for this home. Tap **Listen**. After an update or restart, open Hub on the unlocked tablet. Wait for **Listening for Hey Tugboat**. You’ll start a new conversation with the name. Leaving Hub pauses the microphone. **Stop** also turns off automatic listening. Start the separate screen-off trial manually. Each request needs the wake phrase and follows this screen’s ChatGPT setting. Only simple timers and single shopping additions can run with the screen off. For other requests, wake the tablet and ask again.
+On Android, check **Resume when Hub opens** to save your hands-free and **Keep talking** choices for this home. Tap **Listen**. After an update or restart, open Hub on the unlocked tablet. Wait for **Listening for Hey Tugboat**. You’ll start a new conversation with the name. Leaving Hub pauses the microphone. **Stop** also turns off automatic listening. Start the separate screen-off trial manually. Each request needs the wake phrase and follows this screen’s ChatGPT setting. Only simple timers and shopping additions can run with the screen off. For other requests, wake the tablet and ask again.
 
 By default, say the name for each request. For follow-ups, select **Keep talking** before starting. When **No name needed** appears, start the next request within six seconds. You can finish the sentence after that. Each supported reply opens another window.
 
-**Anyone nearby can start a simple timer or add one grocery item immediately.** During a follow-up, neither action needs the wake phrase. Uncertain items and named timers need review. Say “Thanks” or let the window expire to require the name again. Hub is still listening for the name. To end foreground listening, say “Hey Tugboat, stop listening” or, during a follow-up, “Stop listening.” Check that the listening indicator disappears. You can always tap **Stop** on Android or **Stop listening** on the computer. Older tablets may require the button. The PC browser asks each session.
+**Anyone nearby can start a simple timer or add groceries immediately.** Local commands accept one grocery at a time. With ChatGPT for Ask on, one request can include up to eight. During a follow-up, neither action needs the wake phrase. Uncertain items and named timers need review. Say “Thanks” or let the window expire to require the name again. Hub is still listening for the name. To end foreground listening, say “Hey Tugboat, stop listening” or, during a follow-up, “Stop listening.” Check that the listening indicator disappears. You can always tap **Stop** on Android or **Stop listening** on the computer. Older tablets may require the button. The PC browser asks each session.
 
 Try “Set a timer for two minutes,” then “How much time is left on it?” Switch topics with “Add tea to my shopping list,” then “Could you also add green beans?” Saying just an item or a duration does not make a change.
 
@@ -137,9 +137,11 @@ On a saved PC home with internet access, sign in to Codex with your ChatGPT plan
 
 With **Keep talking** on, say “Hey Tugboat, what’s the weather tomorrow?” After the reply, try “What about Thursday?” and then “Will I need a raincoat that day?” Start each follow-up within six seconds. Say “Thanks” to finish. A new wake phrase starts a fresh conversation.
 
-Every Ask request goes to ChatGPT, even a simple timer. Hub checks the proposed action and uses the home’s data to answer. A clear, simple timer or one shopping addition can run immediately. Spoken 15 and 50 minute timers sound alike and need confirmation. Spoken requests to show private views need a tap. Typed requests can open an authorized view directly.
+Every Ask request goes to ChatGPT, even a simple timer. Hub checks the proposed action and uses the home’s data to answer. A clear, simple timer or shopping request can run immediately. Spoken 15 and 50 minute timers sound alike and need confirmation. Spoken requests to show private views need a tap. Typed requests can open an authorized view directly.
 
 If ChatGPT is unavailable, nothing runs. Try again or turn it off to use local commands. **Cancel** discards a pending answer. Requests already sent can count toward plan limits.
+
+Try “Add brown rice and pears to my shopping list,” then “And add a dozen eggs and green beans too.” Hub checks the whole request before saving. If any item is unclear, check all the words and try again. Repeating a name does not duplicate it. On screens with list access, **Undo addition** reverses the group while leaving existing items alone. If someone has changed one of those rows, check the list instead.
 
 **Turn off ChatGPT for Ask** ends access for all screens and clears their approvals. **Stop ChatGPT for Ask** in Access removes one screen. A standalone tablet, sample, offline home or unapproved screen uses local commands.
 

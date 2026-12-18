@@ -29,7 +29,9 @@ In local mode the older `followUp` action answers read-only questions. With Keep
 
 When enabled, every Ask turn goes to the model before any command matching. Listening controls stay on the device. The service supplies up to five previous turns from the same conversation, scoped to the screen and permission, with a two-minute idle timeout. The [intent contract](../src/core/ask-intent.ts) constrains the model to one proposal. Invalid replies and outages stop the request. The server rejects stale local Ask calls.
 
-[Hub tools](../src/core/ask-tools.ts) validate the details and keep all execution local. For a change or a protected view, the active client must return a one-use ticket bound to the request and screen. Clear simple timers, single grocery additions and typed views can do this automatically. Drafts and uncertain actions require review. Hub rechecks permissions before execution. See the [linked screen check](../tests/hub-ask.e2e.mjs).
+[Hub tools](../src/core/ask-tools.ts) validate the details and keep all execution local. For a change or a protected view, the active client must return a one-use ticket bound to the request and screen. Clear simple timers, grocery additions and typed views can do this automatically. Drafts and uncertain actions require review. Hub rechecks permissions before execution. See the [linked screen check](../tests/hub-ask.e2e.mjs).
+
+For a grocery group, the model supplies the individual names in order. Hub checks the complete span against the current words, including quantities. One SQLite transaction covers all rows, revisions and the device receipt. Undo checks each affected revision before reverting any row. An append-only screen gets the same response for new and existing items. See the [rollback and retry checks](../tests/ask.test.ts).
 
 Personal Tugboat owns private account access, longer conversations and work across services. It can use the task handoff below. The interpreter has no household tools, agent session or personal memory. If another client adopts these proposals, share the contract and fixtures while keeping permissions and execution in Hub.
 

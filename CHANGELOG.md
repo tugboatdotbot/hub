@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.46 · Add several groceries at once
+
+- With **ChatGPT for Ask** on, try “Add brown rice and pears to my shopping list.” With **Keep talking** on, follow up with “And add a dozen eggs and green beans too.”
+- Hub checks up to eight items together. A failed save leaves the whole list unchanged. On screens with list access, **Undo addition** reverses the group.
+- Spoken replies are shorter. The local voice now pronounces more grocery names and common words such as “details.”
+
 ## v0.2.0-preview.45 · Ask remembers your choice
 
 - When you turn on **ChatGPT for Ask**, every Ask request and follow-up goes to ChatGPT as text, including familiar commands. Hub keeps the PC choice and approved kitchen screens across restarts.
