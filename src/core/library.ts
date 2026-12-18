@@ -29,6 +29,7 @@ import {
   modelEntry,
   modelLabel,
   remote,
+  reviseEntry,
   type Model,
   type Remote,
 } from "./studio.ts";
@@ -366,7 +367,7 @@ export class Library {
       const entry = checkEntry({ recipe: p.recipe, config: p.config });
       return view(entry, now(), example(now(), p.mode === "missing"));
     }
-    if (action === "brief") return chatBrief();
+    if (action === "brief") return chatBrief(p.revise === true);
     if (action === "balcony")
       return this.offer(modelEntry(balcony), "Created with ChatGPT through Codex. This saved example costs no additional requests to preview.");
     if (action === "garden")
@@ -384,13 +385,16 @@ export class Library {
         this.inFlight.add("model");
       }
       try {
-        const result = await draft(p.prompt, model);
+        const result = await draft(p.prompt, model, p.revise);
         return this.offer(result, result.why);
       } finally {
-        this.inFlight.delete("model");
+        if (model) this.inFlight.delete("model");
       }
     }
     if (action === "import") {
+      if (p.revise !== undefined) {
+        return this.offer(reviseEntry(checkEntry(p.revise), p.bundle), "Applied an imported change locally. Review it before installing.");
+      }
       if (p.bundle && Object.hasOwn(p.bundle, "supported")) {
         return this.offer(
           modelEntry(p.bundle),

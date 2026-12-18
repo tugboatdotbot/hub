@@ -66,7 +66,7 @@ async function run(message, work) {
   notice();
   busy = true;
   const start = view;
-  const fields = [...main.querySelectorAll("textarea, input:not([type=search])")];
+  const fields = [...main.querySelectorAll("textarea, input:not([type=search])")].filter(field => !field.readOnly);
   for (const field of fields) field.readOnly = true;
   main.setAttribute("aria-busy", "true");
   $("progress").textContent = message;
@@ -548,6 +548,98 @@ function configFields(item, config, send) {
   return fields;
 }
 
+// A chat can suggest a change without seeing the old prompt or the form.
+// Copy only the public edit instructions. Validate the reply on this brain.
+function manualRevision(apply) {
+  const more = el("details", "manual-revision", el("summary", "", "Revise in an AI chat"));
+  const brief = attr(el("textarea"), { rows: 3, readonly: "", "aria-label": "AI edit instructions" });
+  const reply = attr(el("textarea"), { rows: 3, maxlength: 8192, spellcheck: false });
+  reply.value = draft.pasted || "";
+  reply.oninput = () => { draft.pasted = reply.value; reply.setCustomValidity(""); };
+  more.open = !!reply.value;
+  const copy = button("Copy edit instructions", async () => {
+    try {
+      await navigator.clipboard.writeText(brief.value);
+      notice("Copied. Add your change in the chat.");
+    } catch { brief.focus(); brief.select(); notice("Use Copy on this device."); }
+  });
+  copy.disabled = true;
+  more.ontoggle = () => {
+    if (!more.open || brief.value) return;
+    void run("Getting instructions…", async current => {
+      const result = await request("brief", { revise: true });
+      if (!current()) return;
+      brief.value = result;
+      copy.disabled = false;
+    });
+  };
+  more.append(text("Paste these instructions into a chat you trust. Add only the change, such as “Move it to Friday at 5 pm.” Your draft stays here.", "prompt-note"),
+    brief, copy, label("Paste the JSON change", reply), button("Preview imported change", () => {
+      let bundle;
+      try {
+        bundle = JSON.parse(reply.value.trim().replace(/^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i, "$1"));
+        if (!bundle || Array.isArray(bundle) || typeof bundle !== "object") throw new Error();
+      } catch {
+        reply.setCustomValidity("Paste a JSON change from your chat.");
+        reply.reportValidity();
+        return;
+      }
+      apply({ bundle });
+    }, "import"));
+  return more;
+}
+
+const repeatDays = days => days?.map(d => ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d]).join(", ") || "Every day";
+const displayTime = time => {
+  const [hour, minute] = time.split(":");
+  return (Number(hour) % 12 || 12) + ":" + minute + (Number(hour) < 12 ? " AM" : " PM");
+};
+function revision(item, config) {
+  const provider = providerName();
+  const chatgpt = provider.includes("ChatGPT via Codex");
+  const box = el("div", "revision");
+  const apply = params => {
+    const importing = !!params.bundle;
+    void run(importing ? "Checking this change…" : "Revising the preview…", async current => {
+      const result = await request(importing ? "import" : "draft", { ...params, revise: { recipe: item.recipe, config } });
+      if (!current()) return;
+      const next = result.item.config;
+      const changes = (next.items || []).slice(config.items?.length || 0).map(s => "Added “" + s + "”");
+      if (next.time !== config.time) changes.push((config.time ? displayTime(config.time) + " → " : "Time ") + displayTime(next.time));
+      if (String(next.days) !== String(config.days)) changes.push(repeatDays(next.days));
+      for (const f of sourcesFor(result.item)) if (!item.requires.includes(f.id)) changes.push("Added " + f.name);
+      const { why, checks, similar } = draft;
+      draft = { ...result, changes, previous: { item, why, checks, similar, edits: config } };
+      data = received(result.library);
+      render();
+    });
+  };
+  if (draft.previous) {
+    box.append(el("div", "spread", el("strong", "", draft.changes.join(" · ")),
+      button("Undo revision", () => {
+        const undo = () => { draft = draft.previous; render(); };
+        if (draft.followUp?.trim() || draft.pasted?.trim() || JSON.stringify(config) !== JSON.stringify(item.config)) {
+          dialog("Undo revision?", text("This will also discard your edits since that revision."), { label: "Undo revision", confirm: undo });
+        } else undo();
+      }, "undo", "plain")));
+  }
+  if (!provider.startsWith("Offline")) {
+    const field = attr(el("textarea"), { rows: 2, maxlength: 1200, "aria-describedby": "change-note",
+      placeholder: config.items ? "Add a hat and move it to 5 pm" : "Show sunset too" });
+    field.value = draft.followUp || "";
+    const send = button(chatgpt ? "Revise with ChatGPT" : "Revise with AI", () => {
+      apply({ prompt: field.value.trim(), ...(chatgpt ? { via: "chatgpt" } : {}) });
+    }, "spark", "secondary");
+    field.oninput = () => { draft.followUp = field.value; send.disabled = !field.value.trim(); };
+    send.disabled = !field.value.trim();
+    box.append(label("What would you change?", field),
+      attr(text("Hub sends only the change and edit instructions to " + provider + ". Leave out private details.", "prompt-note"), { id: "change-note" }),
+      send);
+  }
+  box.append(manualRevision(apply));
+  return box;
+}
+
 function detail(item, isDraft) {
   if (!item) {
     main.append(el("div", "empty", el("h1", "", "This item isn’t available"), back("browse")));
@@ -567,13 +659,27 @@ function detail(item, isDraft) {
   const footer = el("div", "save");
   const earlier = isDraft ? draftSource : origin;
   if (isDraft) {
+    // Enter while editing the title should never implicitly press Install.
+    form.onkeydown = e => {
+      if (e.key === "Enter" && e.target instanceof HTMLInputElement && !e.isComposing) e.preventDefault();
+    };
+    const summary = heading.querySelector(".meta");
+    const update = () => {
+      summary.textContent = [types[item.kind], config.time && repeatDays(config.days) + " at " + displayTime(config.time),
+        ...sourcesFor(item).map(f => f.name)].filter(Boolean).join(" · ");
+    };
+    update();
+    form.addEventListener("input", update);
+    body.append(el("section", "draft", draft.why && text(draft.why, "reason"), revision(item, config)));
+  }
+  if (item.editable) body.append(configFields(item, config, send));
+  if (isDraft) {
     const matches = draft.similar.map(find).filter((i) => i && i.kind !== "feed");
-    body.append(el("section", "draft", draft.why && text(draft.why, "reason"),
+    body.append(el("section", "draft",
       draft.checks.map((s) => el("div", "check", icon("check"), s)),
       matches.length > 0 && el("div", "similar", el("strong", "", "Similar items"),
         matches.map((i) => link(i.title, itemLink(i), "next", "plain")))));
   }
-  if (item.editable) body.append(configFields(item, config, send));
   if (item.kind === "automation") body.append(text("This displays a timed card on the wall. It cannot operate devices."));
   if (item.kind === "scene") body.append(text("This preset uses artwork already in Meadow."));
   const feeds = sourcesFor(item);
@@ -603,6 +709,13 @@ function detail(item, isDraft) {
     form.oninput();
     form.onsubmit = (event) => {
       event.preventDefault();
+      if (isDraft && (draft.followUp?.trim() || draft.pasted?.trim())) {
+        const manual = form.querySelector(".manual-revision");
+        if (draft.pasted?.trim()) manual.open = true;
+        (draft.pasted?.trim() ? manual : form.querySelector(".revision")).querySelector("textarea:not([readonly])")?.focus();
+        error("Preview your change or clear it before installing.");
+        return;
+      }
       if (installed && !dirty()) return;
       if (installed) void change("configure", { id, config }, "Changes saved.");
       else void change("install", { id, recipe: item.recipe, config }, "Installed. Open Today → Widgets. Share with a screen in More → Access.", "installed");
