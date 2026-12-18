@@ -478,11 +478,16 @@ export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,w
       return;
     }
     const from=who(),{action,params}=body;
-    if(["setAskAI","allowAskAI","stopAskAI","interpretAsk"].includes(action)){
-      const result=await askAction(wall,who,action,params,()=>res.destroyed);
+    if(["setAskAI","allowAskAI","stopAskAI","interpretAsk","commitAsk"].includes(action)){
+      const cancel=new AbortController();
+      res.once("close",()=>cancel.abort());
+      const result=await askAction(wall,who,action,params,()=>res.destroyed,cancel.signal);
       if(!res.destroyed)send(res,200,{ok:true,result});
       return;
     }
+    // An older tab may still be using the local command protocol.
+    if(["command","voiceShortcut","conversation","followUp"].includes(action)&&askState(wall,from)?.enabled)
+      throw new Refusal(409,"Ask settings changed. Refresh this screen and ask again.");
     const result=hubRequest(wall,from,action,params);
     if(from===WALL)updateScreens(wall,action,params.device,result);
     send(res,200,{ok:true,result,...action==="home"?{recognition:recognition?.(),ask:askState(wall,from)}:{}});

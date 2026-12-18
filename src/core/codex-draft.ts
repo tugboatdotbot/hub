@@ -69,7 +69,7 @@ export function windowsCodex(path: string, exists = existsSync) {
   throw Object.assign(Error(signIn), { code: "ENOENT" });
 }
 
-type Run = (args: string[], dir: string, input?: string) => Promise<string>;
+type Run = (args: string[], dir: string, input?: string, signal?: AbortSignal) => Promise<string>;
 export type ChatGptStatus = "ready" | "missing" | "signed-out" | "api-key" | "unavailable";
 
 // Never return CLI output to a browser. Even a status check can print part of
@@ -80,7 +80,7 @@ function loginMethod(report: string): ChatGptStatus {
   return /^Logged in using ChatGPT\s*$/im.test(report) ? "ready" : "unavailable";
 }
 
-const run: Run = (args, dir, input) =>
+const run: Run = (args, dir, input, signal) =>
   new Promise((resolve, reject) => {
     const fail = () => reject(new Error(input === undefined ? signIn : unavailable));
     const command = process.platform === "win32" ? windowsCodex(process.env.PATH || "") : { file: "codex", prefix: [] };
@@ -92,6 +92,7 @@ const run: Run = (args, dir, input) =>
         env: authoringEnvironment(process.env),
         shell: false,
         windowsHide: true,
+        signal,
         timeout: input === undefined ? 9000 : 75000,
         maxBuffer: 256 * 1024,
         encoding: "utf8",
@@ -136,12 +137,14 @@ export async function chatGptStatus(execute: Run = run): Promise<ChatGptStatus> 
 // The caller owns opt-in and local validation. Neither the connection nor the
 // prompt includes any history from another feature, user or request.
 export async function chatGptStructured(
-  instructions: string, schema: object, text: string, task: "applet" | "intent", execute: Run = run
+  instructions: string, schema: object, text: string, task: "applet" | "intent", execute: Run = run, signal?: AbortSignal
 ): Promise<unknown> {
   const dir = await mkdtemp(join(tmpdir(), "meadow-request-"));
   const file = join(dir, "recipe.schema.json");
   try {
+    signal?.throwIfAborted();
     ensure((await checkLogin(execute, dir)) === "ready", signIn);
+    signal?.throwIfAborted();
     await writeFile(file, JSON.stringify(schema), { flag: "wx", mode: 0o600 });
     const prompt =
       instructions +
@@ -149,7 +152,8 @@ export async function chatGptStructured(
       (task === "intent" ? "Return one JSON proposal. Never perform an action." : "Return one Meadow JSON draft.") +
       "\nRequest: " +
       JSON.stringify(text);
-    const raw = await execute([...optionsForDraft], dir, prompt);
+    signal?.throwIfAborted();
+    const raw = await execute([...optionsForDraft], dir, prompt, signal);
     ensure(Buffer.byteLength(raw) < 32 * 1024, "The reply is too large. Try a shorter request.");
     try {
       return JSON.parse(raw);

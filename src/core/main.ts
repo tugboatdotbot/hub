@@ -71,7 +71,7 @@ const wall = new Wall(db, registry, { tickMs, test, weather, weatherSample:!!sam
 // and --chatgpt never switch on interpretation of kitchen requests.
 if(process.argv.includes("--allow-chatgpt-setup")&&weather&&!sample&&!spaceSample&&!test&&
    !process.argv.includes("--calendar-sample")&&!process.argv.includes("--demo")&&!process.argv.includes("--offline"))
-  offerInterpretation(wall);
+  offerInterpretation(wall,undefined,undefined,dbFile===":memory:"?undefined:dbFile+".ask.json");
 if (process.argv.includes("--forget-pin")) {
   wall.lock.forget();
   console.log("The grown-ups' PIN is removed. Set a new one in Settings.");

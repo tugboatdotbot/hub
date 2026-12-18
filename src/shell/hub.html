@@ -145,8 +145,8 @@
               <details id="interpretation" hidden>
                 <summary>Understanding requests with ChatGPT</summary>
                 <strong id="interpret-status" role="status"></strong>
-                <p>Hub tries local commands first. If it can’t match one, it sends the words from Go, Speak or “Hey Tugboat” to ChatGPT using the PC owner’s Codex plan. Usage limits apply.</p>
-                <p>Audio, household records and previous turns stay local. Follow-ups without the wake word stay local too. Confirm changes and private views on screen.</p>
+                <p>Every Ask request and follow-up goes to ChatGPT using the PC owner’s plan. This includes nearby speech during Keep talking. Usage limits apply.</p>
+                <p>Hub sends text with up to five recent turns. It keeps audio and saved records out of these requests. Anyone using an approved screen can ask. This choice survives restarts.</p>
                 <button type="button" class="soft" id="interpret-toggle" hidden>Use ChatGPT for Ask</button>
               </details>
               <details id="voice-speed" hidden>
@@ -201,7 +201,7 @@
             </form>
             <small id="voice"></small>
             <button type="button" id="use-item" class="soft" hidden></button>
-            <small id="interpret-note" hidden>ChatGPT can help with unfamiliar requests. Only the current words are sent.</small>
+            <small id="interpret-note" hidden>ChatGPT is on for every request and follow-up, including recent conversation text.</small>
             <small id="voice-tip" hidden></small>
             <details><summary>Try a request</summary><div id="examples" class="bar"></div></details>
           </section>
@@ -241,6 +241,7 @@
     <p>Say the phrase and request together. Try “Hey Tugboat, add milk to the shopping list.”</p>
     <p>For 15 minutes, this tab sends each phrase it hears to Hub on this PC, including nearby conversations. Hub checks the name after transcription and does not save audio. An active conversation can finish after the 15 minutes.</p>
     <p>Simple timers and shopping additions run immediately. Other requests wait for review. To turn the microphone off, switch tabs, tap Stop listening or say “Hey Tugboat, stop listening.”</p>
+    <p id="interpret-wake" hidden>ChatGPT for Ask is on. Spoken requests and follow-ups, including nearby words during Keep talking, go to ChatGPT as text.</p>
     <label class="follow-option"><input type="checkbox" id="wake-follow" autocomplete="off"><span><strong>Keep talking</strong><br>Start within six seconds after each reply. Anyone nearby can ask questions, start simple timers or add a single grocery item without the name. Say “Thanks” or pause to go back to “Hey Tugboat”.</span></label>
     <div class="bar"><button type="button" id="wake-start" class="primary">Start listening</button><button type="button" id="wake-cancel" class="soft">Cancel</button></div>
   </dialog>

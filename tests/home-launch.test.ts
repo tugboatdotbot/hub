@@ -79,7 +79,7 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
       headers:{"Content-Type":"application/json","X-Meadow-Token":token,Origin:url},
       body:JSON.stringify({action:"home",params:{}})});
     assert.equal(ask.status,200);
-    assert.deepEqual((await ask.json()).ask,eligible?{enabled:false,key:""}:undefined);
+    assert.deepEqual((await ask.json()).ask,eligible||explicit&&desktop?{enabled:false,key:""}:undefined);
     const listed=await request("list");
     assert.equal(listed.status,200);
     const {result}=await listed.json();

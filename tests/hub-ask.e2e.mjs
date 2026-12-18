@@ -19,15 +19,26 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
   const temp=mkdtempSync(join(tmpdir(),"hub-ask-"));
   const db=openDatabase(":memory:"),paths={shell:join(OS,"shell"),extensions:join(OS,"extensions"),art:"",sceneBuild:""};
   const wall=new Wall(db,loadRegistry(paths.extensions),{test:false,tickMs:30000,weather:false});
-  const servers=[],sent=[];
+  const servers=[],sent=[],contexts=[],routes=[];
   const rain="Should I pack a raincoat tomorrow?",oats="Could you pop oat milk onto our grocery list?";
   const idea=(kind,day="",detail="")=>({kind,day,period:"",detail});
   const items=()=>hubRequest(wall,WALL,"home",{}).shopping.items;
   let ready=0,hold;
   offerInterpretation(wall,{
     ready:async()=>{ready++;return "ready";},
-    propose:async text=>{
+    propose:async(text,context)=>{
       sent.push(text);
+      contexts.push(context);
+      if(/what time is it/i.test(text))return idea("time");
+      if(text==="What about Thursday?")return idea("weather","thursday");
+      if(text==="Would I want a coat that day?")return idea("temperature","thursday");
+      if(text==="Set a timer for five minutes")return idea("timer","","five minutes");
+      if(text==="Add an apple to my shopping list")return idea("grocery","","an apple");
+      if(text==="And add beans too")return idea("grocery","","beans");
+      if(text==="Add bread to the shopping list")throw Error("provider unavailable");
+      if(text==="Make a garden checklist with water and shovel")return idea("widget");
+      if(text==="Add mulch")return idea("widgetEdit");
+      if(text==="Discard this widget")return idea("widgetDiscard");
       if(hold)await hold.promise;
       if(text==="Could you pop grapes onto our grocery list?")return idea("grocery","","grapes");
       if(text===oats)return idea("grocery","","oat milk");
@@ -79,7 +90,7 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
     await pc.locator("#tools-button").click();
     await pc.locator("#interpretation summary").click();
     await click(pc,"Use ChatGPT for Ask");
-    await pc.locator("#interpret-status").filter({hasText:"On for this PC"}).waitFor();
+    await pc.locator("#interpret-status").filter({hasText:"Saved on this PC"}).waitFor();
     t.check("setup checks readiness only",ready===1&&!sent.length);
     await pc.locator("#access").click();
     await click(pc,"Allow kitchen controls");
@@ -96,35 +107,56 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
     await pc.locator("#close").click();
     await sync(tab);
     await tab.waitForFunction(()=>!document.getElementById("interpretation").hidden);
+    for(const screen of [tab,pc]){
+      const statuses=await screen.evaluate(async()=>Promise.all(["command","voiceShortcut","conversation","followUp"].map(async action=>{
+        const headers={"Content-Type":"application/json"};
+        if(window.MEADOW_TOKEN)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
+        return (await fetch("/api/hub",{method:"POST",headers,body:JSON.stringify({action,params:{
+          text:"Add rice to my shopping list",widgetBuilder:true
+        }})})).status;
+      })));
+      t.check((screen===tab?"tablet":"PC")+" blocks stale local Ask requests",statuses.every(s=>s===409)&&!items().length);
+    }
+    for(const screen of [tab,pc])screen.on("request",req=>{
+      if(req.url().endsWith("/api/hub"))routes.push(req.postDataJSON().action);
+    });
     await say("Hey Tugboat, what time is it?");
     await say(rain,true);
-    t.check("recognized words and open-mic follow-ups stay local",!sent.length);
-    await say("Hey Tugboat, "+rain);
-    t.check("the addressed question sends only current words and uses local forecast data",
-      sent.length===1&&sent[0]===rain&&/rain|forecast|weather|tomorrow/i.test(await tab.locator("#reply").textContent()));
+    t.check("both a known command and a six-second follow-up reach AI exactly once",sent.length===2&&sent[1]===rain&&
+      contexts[1].turns.length===1&&contexts[1].turns[0].kind==="time");
     await say("What about Thursday?",true);
-    t.check("context stays local after a forecast",sent.length===1);
-    await tab.waitForTimeout(3050); // real server cooldown
+    await say("Would I want a coat that day?",true);
+    t.check("raw follow-ups carry recent context without any pre-rewriting",sent.length===4&&
+      sent[2]==="What about Thursday?"&&contexts[3].turns.at(-1).day==="thursday"&&
+      /Thursday/i.test(await tab.locator("#reply").textContent()));
+    await say("Thanks",true);
+    t.check("Thanks ends the recording window locally",sent.length===4&&!await tab.evaluate(()=>hubVoice.canFollow()));
+    await say("Hey Tugboat, "+rain);
+    t.check("the next conversation starts without prior text",contexts.at(-1).turns.length===0);
+    await say("Thanks",true);
+    await ask(pc,"What time is it?");
+    await pc.locator("#words").waitFor({state:"hidden"});
+    t.check("typed Ask uses AI with separate PC context",sent.at(-1)==="What time is it?"&&contexts.at(-1).turns.length===0);
     hold=Promise.withResolvers();
     await ask(pc,oats);
     await pc.locator("#interpret-working").waitFor();
     await pc.locator("#interpret-cancel").click();
     await pc.locator("#interpret-working").waitFor({state:"hidden"});
-    hold.resolve();hold=null;
     t.check("cancelling keeps typed words without saving or showing a late suggestion",
       await pc.locator("#words").inputValue()===oats&&await pc.locator("#use-item").isHidden()&&!items().length);
-    await pc.locator("#words").fill("");
-    await pc.locator("#dismiss").click();
-    await tab.waitForTimeout(3050);
+    await ask(pc,"What time is it?");
+    await pc.locator("#words").waitFor({state:"hidden"});
+    t.check("a new request can start before the cancelled one returns",sent.at(-1)==="What time is it?");
+    hold.resolve();hold=null;
     await say("Hey Tugboat, "+oats);
     await tab.locator("#use-item").waitFor();
     t.check("a proposed change is visible before any write",
       !items().length&&await tab.locator("#use-item").textContent()==="Add oat milk to the shopping list");
+    const beforeConfirm=sent.length;
     await tab.locator("#use-item").click();
     await tab.locator("#reply").filter({hasText:"Added oat milk"}).waitFor();
-    t.check("one explicit confirmation saves once through the local route",items().length===1&&items()[0].text==="oat milk"&&sent.length===3);
+    t.check("one explicit confirmation saves once through the local route",items().length===1&&items()[0].text==="oat milk"&&sent.length===beforeConfirm);
     // Edits while the provider is slow must win even after it replies.
-    await pc.waitForTimeout(3050);
     hold=Promise.withResolvers();
     await ask(pc,oats);
     await pc.locator("#interpret-working").waitFor();
@@ -136,7 +168,6 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       await pc.locator("#words").inputValue()==="keep this edit"&&await pc.locator("#use-item").isHidden()&&items().length===1);
     await pc.locator("#words").fill("");
     await pc.locator("#dismiss").click();
-    await tab.waitForTimeout(3050);
     await ask(tab,"Could you pop grapes onto our grocery list?");
     await tab.locator("#use-item").waitFor();
     await pc.locator("#tools-button").click();
@@ -153,6 +184,30 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
     await sync(tab);
     await tab.waitForFunction(()=>!document.getElementById("interpretation").hidden);
     t.check("a new grant never restores an old confirmation",await tab.locator("#use-item").isHidden());
+    await tab.locator("#words").fill("");
+    await tab.locator("#dismiss").click();
+    const start=sent.length;
+    await say("Hey Tugboat, Set a timer for five minutes");
+    await say("Add an apple to my shopping list",true);
+    await say("And add beans too",true);
+    t.check("one explicit timer and two groceries run over AI in one conversation",
+      sent.length===start+3&&contexts.at(-1).turns.at(-1).kind==="grocery"&&items().length===3&&
+      hubRequest(wall,WALL,"home",{}).timers.length===1);
+    await say("Thanks",true);
+    await say("Hey Tugboat, Add bread to the shopping list");
+    await tab.locator("#words[data-voice-review]").waitFor();
+    t.check("a model outage cannot fall back to local saves",items().length===3&&
+      /nothing ran/i.test(await tab.locator("#voice").textContent()));
+    await tab.locator("#dismiss").click();
+    await say("Hey Tugboat, Make a garden checklist with water and shovel");
+    await tab.locator("#widget-draft").waitFor();
+    await say("Add mulch",true);
+    t.check("a spoken widget edit also reaches AI and edits the preview only",
+      contexts.at(-1).preview&&/mulch/i.test(await tab.locator("#widget-draft").textContent())&&items().length===3);
+    await say("Discard this widget",true);
+    t.check("discarded by explicit request without installation",await tab.locator("#widget-draft").isHidden());
+    t.check("no Ask turn reached the old local command endpoints",!routes.some(name=>
+      ["command","voiceShortcut","followUp","conversation"].includes(name)),routes.join(","));
     if(!await pc.locator("#interpret-toggle").isVisible())await pc.locator("#interpretation summary").click();
     await click(pc,"Turn off ChatGPT for Ask");
     await sync(tab);

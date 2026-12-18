@@ -130,9 +130,11 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
     const items=draft.items?.length?" with "+draft.items.slice(0,4).join(", ")+(draft.items.length>4?" and more":""):"";
     return draft.title+items+". Say a change, or say, install this widget.";
   }
-  async function run(words){
+  async function run(words,operation){
     if(!visible())return {message:"Open Ask to review the widget."};
     const op=edit(draft,words),token=draft.token;
+    if(operation&&operation!==(op==="install"?"widgetInstall":op==="discard"?"widgetDiscard":"widgetEdit"))
+      return {kind:"widgetDraft",keep:true,message:"Please check your preview. Nothing was changed."};
     if(!op)return {kind:"widgetDraft",keep:true,message:/\b(?:shopping|grocery|groceries) list\b/i.test(words)?
       "Nothing added. Finish this preview before changing Shopping.":help()};
     if(op==="discard"){

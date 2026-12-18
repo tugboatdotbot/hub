@@ -255,7 +255,7 @@ function simpleItem(text:string) {
     && !/\b(and|or|then|if|instead|don't|not|add|remove|set|cancel|task|list|timer)\b/i.test(text);
 }
 // A short set of shopping homophones, never an automatic substitution.
-const shoppingSounds=new Map([["peers","pears"],["piers","pears"],["pairs","pears"],["pair","pear"],["flower","flour"],
+export const shoppingSounds=new Map([["peers","pears"],["piers","pears"],["pairs","pears"],["pair","pear"],["flower","flour"],
   ["paris","pears"],["t","tea"],["owed milk","oat milk"]]);
 
 // The only facts available without an addressed request. This accepts a
@@ -316,6 +316,11 @@ function command(wall:Wall,from:Asker,p:Record<string,unknown>,mode?:"list"|"not
     if(p.quick===true&&e instanceof Refusal)return {kind:"review",needsEdit:true,message:e.message};
     throw e;
   }
+  return runHubIntent(wall,from,c,p,mode);
+}
+
+export type HubIntent=ReturnType<typeof understand>;
+export function runHubIntent(wall:Wall,from:Asker,c:HubIntent,p:Record<string,unknown>,mode?:"list"|"note"|"follow"|"conversation"){
   const fact=readFact(wall,from,c);
   if(fact)return fact;
   // Older displays opted into read-only questions. Only the newer, explicit
@@ -484,6 +489,12 @@ export function hubRequest(wall:Wall,from:Asker,action:string,p:Record<string,un
   if(action==="startTimer")return startKitchenTimer(wall,from,p);
   if(action==="addItem")return command(wall,from,p,"list");
   if(action==="postNote")return command(wall,from,p,"note");
+  if(action==="widgetExample"){
+    const text=p.example==="checklist"?"Make a packing checklist with keys and wallet":
+      p.example==="counter"?"Build a widget that counts cups of coffee":"";
+    if(!text)throw new Refusal(400,"Choose a widget example.");
+    return startWidget(wall,from,text);
+  }
   if(action==="voiceShortcut")return command(wall,from,{...p,quick:true});
   if(action==="followUp")return command(wall,from,{text:p.text,quick:true},"follow");
   if(action==="conversation")return command(wall,from,{text:p.text,requestId:p.requestId,widgetBuilder:p.widgetBuilder,tabletSpeech:p.tabletSpeech,quick:true},"conversation");

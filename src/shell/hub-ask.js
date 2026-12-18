@@ -1,22 +1,25 @@
-// The PC explicitly opts in. Only the original, directly addressed turn
-// can go to the provider. Never use stored context or ambient follow-ups.
+// Only opaque continuations stay in this tab. Voice windows and deliberate
+// typed/tap requests have separate context, cleared on any grant change.
 const $=id=>document.getElementById(id);
 export function askHelper({api,request,act,host}){
   const setting=$("interpretation"),toggle=$("interpret-toggle"),status=$("interpret-status");
   const progress=$("interpret-working"),field=$("words");
-  let key="",pending;
+  let key="",pending,manual="",voice="";
+  function endWake(){voice="";}
   function show(state){
     const on=!!state?.enabled;
-    if(key&&key!==state?.key){
+    if(key!== (state?.key||"")){
       pending?.abort();
+      voice=manual="";
       field.dispatchEvent(new Event("hub:interpretation-ended"));
     }
     key=state?.key||"";
     setting.hidden=!state;
     toggle.hidden=!host;
     toggle.textContent=on?"Turn off ChatGPT for Ask":"Use ChatGPT for Ask";
-    status.textContent=on?host?"On for this PC until Hub stops. Choose individual kitchen screens in Access.":"On for this screen until the home stops. Ask the PC owner to turn it off.":"Off. Ask works locally.";
+    status.textContent=on?host?"On · Saved on this PC. Choose kitchen screens in Access.":"On · Saved for this screen by the PC owner.":"Off. Ask works locally.";
     $("interpret-note").hidden=!on;
+    $("interpret-wake").hidden=!on;
   }
   toggle.onclick=()=>act(async()=>{
     const enable=!key;
@@ -29,10 +32,8 @@ export function askHelper({api,request,act,host}){
       throw e;
     }finally{toggle.disabled=false;}
   });
-  // Capture consent with the original request. A settings change while
-  // local matching is in flight cannot turn an earlier phrase into consent.
   function ticket(){return key;}
-  async function interpret(text,consent,signal){
+  async function interpret(text,consent,signal,{requestId,mode,wake,preview=false,hasWidget=false}){
     if(!consent||consent!==key||document.hidden||signal?.aborted)return;
     const control=pending=new AbortController();
     const cancel=()=>control.abort();
@@ -48,12 +49,15 @@ export function askHelper({api,request,act,host}){
     document.addEventListener("visibilitychange",cancel,options);
     signal?.addEventListener("abort",cancel,{once:true});
     try{
-      const result=await api("interpretAsk",{text,key:consent},undefined,control.signal);
+      if(wake)manual="";
+      else voice="";
+      const continuation=wake?voice:manual;
+      const result=await api("interpretAsk",{text,key:consent,requestId,mode,continuation,preview,hasWidget},undefined,control.signal);
       if(!control.signal.aborted&&key===consent)return result;
     }catch(e){
       if(!control.signal.aborted)return {kind:"review",needsEdit:true,message:e.status===403?
-        "ChatGPT is off for this screen. Edit your words or try a local command.":
-        "ChatGPT didn’t answer. Edit your words or try a local command."};
+        "Ask access changed. Nothing ran. Check the setting on the home PC.":
+        "ChatGPT didn’t answer. Nothing ran. Check the connection and try again."};
     }finally{
       signal?.removeEventListener("abort",cancel);
       control.abort();
@@ -61,5 +65,9 @@ export function askHelper({api,request,act,host}){
       progress.hidden=true;
     }
   }
-  return {show,ticket,interpret};
+  function remember(wake,result){
+    if(wake)voice=result.continuation||"";
+    else manual=result.continuation||"";
+  }
+  return {show,ticket,interpret,remember,endWake};
 }

@@ -76,7 +76,7 @@ async function api(action,params={},poll,cancel){
   const headers={"Content-Type":"application/json"};
   if(host)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
   if(host&&action==="home")headers["X-Hub-Drafts"]=update.needsKey()?"1":"known";
-  const timeout=AbortSignal.timeout(action==="interpretAsk"?18000:action==="setAskAI"?12000:8500);
+  const timeout=AbortSignal.timeout(action==="interpretAsk"?23500:action==="setAskAI"?12000:8500);
   const res=await fetch(lock?"/api/call":"/api/hub",{
     method:"POST",headers,signal:cancel?AbortSignal.any([timeout,cancel]):timeout,
     body:JSON.stringify(lock?{caller:"shell",method:action,params}:{action,params})
@@ -595,7 +595,7 @@ async function manage(action="manage",p={},review=false,anchor=null) {
       const grant=(text,on,label,stop,enable,disable)=>connection(
         text+" · "+(on?"On":"Off"),on?stop:label,on?disable:enable,{device:d.id},group,enable);
       grant("Timers, grocery additions and local widget creation",d.kitchen,"Allow kitchen controls","Stop kitchen controls","allowKitchen","stopKitchen");
-      if(typeof d.askAI==="boolean")grant("Unmatched Ask requests use the PC owner’s ChatGPT plan",d.askAI,"Allow ChatGPT for Ask","Stop ChatGPT for Ask","allowAskAI","stopAskAI");
+      if(typeof d.askAI==="boolean")grant("All Ask requests and follow-ups use the PC owner’s ChatGPT plan, including after restart",d.askAI,"Allow ChatGPT for Ask","Stop ChatGPT for Ask","allowAskAI","stopAskAI");
       grant("View and update groceries",d.shopping,"Share shopping list","Hide shopping list","showShopping","hideShopping");
       grant("Read the calendar and add events",d.booking,"Allow calendar additions","Stop calendar access","allowBooking","stopBooking");
       grant("Read household notes and drawings",d.notes,"Show notes","Hide notes","showNotes","hideNotes");
@@ -687,8 +687,12 @@ async function readOnlyFollowUp(words,signal){
   if(!words||busy||document.hidden||signal.aborted)return;
   const current=()=>!signal.aborted&&!busy&&!document.hidden&&!$("words").value&&!document.querySelector("dialog[open]");
   try{
-    const result=await api("followUp",{text:conversation.resolve(words)});
-    if(!current()||result.kind==="ignored")return;
+    const consent=interpreter.ticket();
+    const result=consent?await interpreter.interpret(words,consent,signal,{
+      requestId:crypto.randomUUID(),mode:"follow",wake:true
+    }):await api("followUp",{text:conversation.resolve(words)});
+    if(!current()||!result||result.kind==="ignored")return;
+    if(consent)interpreter.remember(true,result);
     gotResult(signal,result.kind);
     conversation.remember(result);
     reply(result.message);
@@ -741,21 +745,60 @@ function submit(id,field,action) {
   if(field==="words")input.addEventListener("hub:discard",()=>{
     if(input.dataset.voiceReview)wall.open("rest");
   });
-  const send=(quick,signal,wake=false,follow="")=>{
+  const send=(quick,signal,wake=false,follow="",confirmation)=>{
     const words=follow||input.value.trim();
     if(!words||busy||document.hidden)return;
     if(follow&&(signal.aborted||input.value||document.querySelector("dialog[open]")||words.length>input.maxLength))return;
+    if(confirmation){
+      if(confirmation.consent!==interpreter.ticket())return;
+      key=confirmation.id;
+    }
     if(follow||!key)key=(!follow&&input.dataset.pending)||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
     const requestId=key;
     const memory=wake?conversation:manual;
-    const text=field==="words"?memory.resolve(words):words;
-    const consent=field==="words"&&!follow&&text===words?interpreter.ticket():"";
+    const consent=field==="words"?interpreter.ticket():"";
+    const text=field==="words"&&!consent?memory.resolve(words):words;
     const voice=field==="words"&&(dictated||!!follow);
     const canSpeak=()=>voice&&spoken.checked&&!document.hidden&&!signal?.aborted;
     const go=form.querySelector("button.primary");
     go.disabled=true;
     return act(async()=>{
-      if(field==="words"&&builder.resume(words)){
+      let result;
+      if(consent){
+        const preview=builder.visible(),hasWidget=builder.has();
+        if(quick&&!follow)input.dataset.voiceReview="true";
+        const plan=confirmation||await interpreter.interpret(words,consent,signal,{
+          requestId,mode:follow?"conversation":quick?"speech":"typed",wake,preview,hasWidget
+        });
+        if(requestId!==key)return;
+        if(!plan||signal?.aborted||document.hidden||sheet.open||consent!==interpreter.ticket()){
+          key="";
+          if(input.dataset.voiceReview)clear();
+          $("voice").textContent="Cancelled. Nothing was changed.";
+          return;
+        }
+        if(plan.ticket&&(confirmation||plan.auto)){
+          // Only acknowledge the exact, still-current proposal. The server
+          // looks up its typed action and checks access again at execution.
+          if(!follow)input.dataset.pending=requestId;
+          if(confirmation)correction.hidden=true;
+          delete input.dataset.voiceReview;
+          track(requestId);
+          try{result=await api("commitAsk",{key:consent,ticket:plan.ticket,requestId});}
+          catch(e){
+            if(e.status){
+              track(null);
+              delete input.dataset.pending;
+              key="";
+              if(quick&&!follow)input.dataset.voiceReview="true";
+            }
+            throw e;
+          }
+          track(null);
+        }else result=plan;
+        if(requestId===key)interpreter.remember(wake,result);
+      }
+      if(!consent&&field==="words"&&builder.resume(words)){
         if(quick)gotResult(signal,"widgetDraft");
         clear();
         const prompt="Review this preview first. Say install this widget to confirm.";
@@ -763,10 +806,10 @@ function submit(id,field,action) {
         if(canSpeak())readAloud(prompt,false,signal);
         return "widgetDraft";
       }
-      if(field==="words"&&builder.visible()){
+      if(field==="words"&&builder.visible()&&(!consent||result.kind==="previewInstruction")){
         if(quick)clear();
         try{
-          const out=await builder.run(words);
+          const out=await builder.run(words,result?.operation);
           if(quick&&out.kind)gotResult(signal,out.kind);
           if(!quick&&key===requestId&&!out.keep)clear();
           if(out.message){
@@ -779,21 +822,16 @@ function submit(id,field,action) {
           throw e;
         }
       }
-      if(!follow)input.dataset.pending=requestId;
-      if(quick||field==="grocery")track(requestId);
-      let result;
-      // Spoken widgets use the same preview on the PC and the tablet.
-      // Keep the full Applets editor for general PC ideas.
-      const inline=buildsWidgets||host&&(builder.has()||quick&&/\b(?:widget|check ?list|counter)\b/i.test(text));
-      try{result=await api(follow?"conversation":quick?"voiceShortcut":action,{text,requestId,
-        ...(quick&&localHome?{tabletSpeech:true}:{}),
-        ...(field==="words"?{reviewShared:true,widgetBuilder:!!inline&&(builder.has()?"resume":true)}:{})});}
-      catch(e){
-        if(e.code==="unrecognized"&&consent)result={kind:"review",needsEdit:true,message:e.message};
-        else{
+      if(!consent){
+        if(!follow)input.dataset.pending=requestId;
+        if(quick||field==="grocery")track(requestId);
+        // Local mode and direct form controls stay available without AI.
+        const inline=buildsWidgets||host&&(builder.has()||quick&&/\b(?:widget|check ?list|counter)\b/i.test(text));
+        try{result=await api(follow?"conversation":quick?"voiceShortcut":action,{text,requestId,
+          ...(quick&&localHome?{tabletSpeech:true}:{}),
+          ...(field==="words"?{reviewShared:true,widgetBuilder:!!inline&&(builder.has()?"resume":true)}:{})});}
+        catch(e){
           if(!(e instanceof TypeError||e.name==="TimeoutError")&&uncertain===requestId)track(null);
-          // A refusal is final. A request with no reply still needs its
-          // original wording and receipt ID until the next reconciliation.
           if(!quick&&field==="words"&&requestId===key&&e.code==="unrecognized"){
             delete input.dataset.pending;
             key="";
@@ -807,20 +845,7 @@ function submit(id,field,action) {
           }
           throw e;
         }
-      }
-      if(uncertain===requestId)track(null);
-      if(consent&&result.kind==="review"&&result.needsEdit&&key===requestId&&!signal?.aborted&&!document.hidden){
-        delete input.dataset.pending;
-        if(quick)input.dataset.voiceReview="true";
-        const proposed=await interpreter.interpret(words,consent,signal);
-        if(key!==requestId)return;
-        if(!proposed||signal?.aborted||document.hidden){
-          key="";
-          if(input.dataset.voiceReview)clear();
-          $("voice").textContent="Cancelled. Nothing was changed.";
-          return;
-        }
-        result=proposed;
+        if(uncertain===requestId)track(null);
       }
       if(follow&&(signal.aborted||document.hidden||requestId!==key||document.querySelector("dialog[open]"))){
         if(requestId===key)key="";
@@ -829,7 +854,7 @@ function submit(id,field,action) {
       if(quick&&requestId===key)gotResult(signal,result.kind);
       if(follow&&result.kind==="ignored"){
         key="";
-        if(!input.value&&memory.retryItem(words)){
+        if(!consent&&!input.value&&memory.retryItem(words)){
           const message="I didn’t add anything. For another grocery, say “add” and the item.";
           reply(message);
           if(canSpeak())readAloud(message,false,signal);
@@ -852,7 +877,7 @@ function submit(id,field,action) {
         if(canSpeak())readAloud(prompt,false,signal);
         return result.kind;
       }
-      if(field==="words"&&!signal?.aborted&&!document.hidden&&requestId===key)memory.remember(result);
+      if(!consent&&field==="words"&&!signal?.aborted&&!document.hidden&&requestId===key)memory.remember(result);
       if(result.kind==="appointment"){
         if(requestId!==key||document.hidden||sheet.open)return;
         // The appointment form takes ownership, including when closed by X.
@@ -900,9 +925,7 @@ function submit(id,field,action) {
             correction.onclick=()=>{
               if(busy||correction.hidden||consent!==interpreter.ticket())return;
               readAloud("");
-              input.value=proposed;
-              input.dispatchEvent(new Event("input"));
-              send(false);
+              send(false,undefined,false,"",{ticket:result.ticket,id:requestId,consent});
             };
           }
           if(quick&&result.suggestion&&correction){
@@ -978,7 +1001,7 @@ function submit(id,field,action) {
     dictated=true;
     if(wake)manual.clear();
     return send(true,signal,wake);
-  },(words,signal,actions)=>actions?send(true,signal,true,words):readOnlyFollowUp(words,signal),conversation.clear);
+  },(words,signal,actions)=>actions?send(true,signal,true,words):readOnlyFollowUp(words,signal),()=>{conversation.clear();interpreter.endWake();});
 }
 submit("ask","words","command");
 submit("add","task","add");
@@ -989,17 +1012,17 @@ const wall=wallScreen({
 });
 const timerForm=mountTimer({api,act,busy:()=>busy,track,reply,wall});
 const builder=widgetBuilder({api,act,wall,refresh,reply,el,button,busy:()=>busy});
-const renderWidgets=mountWidgets({el,button,api,act,host,create(text){
+const renderWidgets=mountWidgets({el,button,api,act,host,create(example){
   if(busy)return;
   if(builder.has()){builder.reopen();return;}
-  if(!text)return;
+  if(!example)return;
   if($("words").value.trim()){
     wall.open("request");
     reply("Finish or clear your request before starting a widget.");
     return;
   }
   act(async()=>{
-    const result=await api("command",{text,widgetBuilder:true});
+    const result=await api("widgetExample",{example});
     if(result.kind!=="widgetDraft")throw Error("Could not start a widget. Try Ask.");
     builder.show(result,wall.current()==="widgets"&&!document.hidden);
   });

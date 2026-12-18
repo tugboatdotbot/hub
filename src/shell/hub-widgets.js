@@ -16,8 +16,8 @@ export function mountWidgets({el,button,api,act,host,create}) {
     if(canCreate){
       const start=el("section","","widget-start");
       const choices=el("div","","bar");
-      choices.append(button("New checklist",()=>create("Make a packing checklist with keys and wallet")),
-        button("New counter",()=>create("Build a widget that counts cups of coffee")));
+      choices.append(button("New checklist",()=>create("checklist")),
+        button("New counter",()=>create("counter")));
       if(host){
         const idea=el("a","Create from an idea");
         idea.href="/catalog#create";
