@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.51 · Find settings and return to your work
+
+- Open **More** for Hub settings and **Tablet Menu** for Android controls. Use Back to return to your draft. On the PC, Home settings groups calendars, people, appearance and access.
+- During an update, Hub explains when a dialog, a draft or hands-free listening is keeping the screen from refreshing.
+- Ask can turn polite requests such as “Can you add an appointment at 11 a.m. on Sunday for swimming?” into an editable calendar draft. Check the time and calendar before saving. If Hub needs more detail, it tells you what to check.
+
 ## v0.2.0-preview.50 · Revise an applet before installing
 
 - Rename, add and remove checklist items in one change. On a linked tablet, use **What would you change? → Revise with ChatGPT** to send the change directly. Check the result, adjust the schedule or choose **Undo change**. Installation still needs your approval.
