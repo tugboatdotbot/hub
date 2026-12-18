@@ -34,8 +34,9 @@ try{
   mkdirSync(voice,{recursive:true});
   writeFileSync(join(voice,"model.txt"),"base.en\n");
   const clips=new Map();
-  for(const [,request] of cases){
-    if(clips.has(request))continue;
+  // The native gate strips the name before a linked screen sends PCM.
+  const phrase=(request,linked)=>linked?request:"Hey Tugboat, "+request;
+  for(const input of new Set(cases.flatMap(([,request])=>[phrase(request,true),phrase(request,false)]))){
     const file=join(lab,"input.wav");
     execFileSync(join(process.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe"),
       ["-NoProfile","-NonInteractive","-Command",[
@@ -45,8 +46,8 @@ try{
         "$v.SelectVoice($en.VoiceInfo.Name)",
         "$fmt=[System.Speech.AudioFormat.SpeechAudioFormatInfo]::new(16000,[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,[System.Speech.AudioFormat.AudioChannel]::Mono)",
         "try{$v.SetOutputToWaveFile($env:VOICE_FILE,$fmt);$v.Speak($env:VOICE_INPUT)}finally{$v.Dispose()}"
-      ].join(";")],{env:{...process.env,VOICE_INPUT:"Hey Tugboat, "+request,VOICE_FILE:file},windowsHide:true,timeout:15000});
-    clips.set(request,readFileSync(file).toString("base64"));
+      ].join(";")],{env:{...process.env,VOICE_INPUT:input,VOICE_FILE:file},windowsHide:true,timeout:15000});
+    clips.set(input,readFileSync(file).toString("base64"));
   }
   browser=await playwright().chromium.launch(browserLaunch(["--use-fake-device-for-media-stream",
     "--mute-audio","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]));
@@ -89,7 +90,7 @@ try{
       page.setDefaultTimeout(20000);
       const before=await call("home");
       page.on("pageerror",e=>console.error(e.message));
-      await page.addInitScript(instrument,{input:clips.get(request),linked});
+      await page.addInitScript(instrument,{input:clips.get(phrase(request,linked)),linked});
       await page.goto(origin+"/hub");
       assert(await page.evaluate(()=>window.HUB_LOCAL_SPEECH&&window.HUB_NEURAL_VOICE),"Local voice unavailable");
       if(linked)await page.evaluate(()=>window.simulateTablet());

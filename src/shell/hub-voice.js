@@ -490,12 +490,19 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     }catch{return {error:window.HUB_TABLET_HOME?"Tablet recognition unavailable. Try again or type.":
       "Can’t reach the home PC for recognition. Reconnect or type."};}
   }
-  // One speculative local transcription. No display, action, draft or
+  // One local transcription at a time. No display, action, draft or
   // conversation state until the microphone confirms the end of the turn.
   function candidate(id,pcm){
-    if(!local||!onWords||active?.id!==id||active.sealed||active.early||document.hidden)return;
+    if(!local||!onWords||active?.id!==id||active.sealed||document.hidden)return;
+    // Only the PC wake worklet can offer a second, longer recording.
+    // Never queue it behind a slow decode or delay the final recording.
+    if(active.early&&(android||!active.wake||!active.early.done))return;
     if(!acceptsTurn())return cancel();
-    active.early={pcm,result:recognize(active,pcm)};
+    const early=active.early={pcm,result:recognize(active,pcm),done:false};
+    early.result.then(()=>{early.done=true;});
+    // Overlap loading an opted-in reply voice with recognition. No text
+    // or audio in this request. Quiet listening still starts no worker.
+    if(active.wake&&document.getElementById("read-replies")?.checked)warmVoice();
   }
   async function decode(id,pcm,localWake=false,quiet=1400) {
     if(active?.id!==id||active.sealed||!local||document.hidden)return;

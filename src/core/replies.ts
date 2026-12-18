@@ -106,6 +106,21 @@ export function prepareReply(){
   const child=engine();
   idle=setTimeout(()=>close(child),90000).unref();
 }
+
+// Both local voices pad each clip. Remove only quiet edges before the
+// transfer to the screen. Keep 60 ms before soft consonants and 180 ms
+// after speech so adjacent sentences still have a natural pause.
+export function trimReply(pcm:Buffer){
+  const bytesPerMs=48; // signed 16-bit mono at 24 kHz
+  const cap=450*bytesPerMs;
+  const quiet=(i:number)=>Math.abs(pcm.readInt16LE(i))<=49;
+  let start=0,end=pcm.length;
+  while(start<end&&start<cap+60*bytesPerMs&&quiet(start))start+=2;
+  while(end>start&&pcm.length-end<cap+180*bytesPerMs&&quiet(end-2))end-=2;
+  if(start===end)return pcm;
+  return pcm.subarray(Math.max(0,start-60*bytesPerMs),Math.min(pcm.length,end+180*bytesPerMs));
+}
+
 export async function speakReply(text:unknown,voice:unknown,signal?:AbortSignal) {
   if(typeof text!=="string"||!text.trim()||text.length>360||/[\x00-\x1f]/.test(text)||(voice!=="heart"&&voice!=="michael"))
     throw new Refusal(400,"Choose a voice and a short reply.");
@@ -136,7 +151,7 @@ export async function speakReply(text:unknown,voice:unknown,signal?:AbortSignal)
         if(!Buffer.isBuffer(pcm)||pcm.length<2||pcm.length%2||pcm.length>48000*45)return fail();
         finish();
         idle=setTimeout(()=>close(child),90000).unref();
-        resolve(wave(pcm,24000));
+        resolve(wave(trimReply(pcm),24000));
       }
       const timer=setTimeout(fail,20000);
       child.channel?.ref();
