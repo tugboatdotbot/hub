@@ -3,6 +3,11 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.43 · Optional ChatGPT setup
+
+- On the computer running your saved home, open **Today → Widgets → Create from an idea** and choose **Use ChatGPT**. Hub checks the local Codex sign-in. Your idea stays on the PC until you choose **Create with ChatGPT**.
+- Turn the connection off in the editor. It also turns off when the home stops. Samples, offline homes and linked screens keep using local templates.
+
 ## v0.2.0-preview.42 · Applet drafts and local voice choices
 
 - On the home computer, open **Today → Widgets → Create from an idea**. Try a template without losing your words, resume an edited draft or undo the latest revision before installing.
