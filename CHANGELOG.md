@@ -3,6 +3,11 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.49 · Resume hands-free after editing
+
+- On Android, saved hands-free listening can resume when you finish editing or close setup. Wait for **Listening for Hey Tugboat** and start with the name again. **Stop** still turns off automatic listening.
+- A late voice result cannot fill a read-only field or become an applet request after you change screens, even if you reopen the same editor.
+
 ## v0.2.0-preview.48 · Create applets on a linked tablet
 
 - Give a kitchen screen its own **Allow ChatGPT for applets** permission under **More → Access** on the PC. It starts off. Anyone using that screen can use the PC owner’s ChatGPT plan for previews and revisions.
