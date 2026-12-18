@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/kit/theme.css">
   <link rel="stylesheet" href="/shell/pinpad.css">
   <link rel="stylesheet" href="/shell/hub.css">
+  <link rel="stylesheet" href="/shell/hub-builder.css">
   <link rel="stylesheet" href="/shell/hub-report.css">
   <script>window.MEADOW_TOKEN = "__MEADOW_TOKEN__";</script>
   <script src="/shell/hub-link.js"></script>
@@ -31,6 +32,25 @@
       <button id="tools-button" data-open="tools" aria-controls="tools" aria-expanded="false" title="More &amp; settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>More</button>
     </div>
     <div id="stage">
+      <section id="wall-widget" aria-label="Widget on this screen" hidden>
+        <button id="wall-widget-open" type="button" aria-controls="widgets">
+          <span class="wall-symbol" aria-hidden="true">
+            <span id="wall-progress"></span>
+            <svg viewBox="0 0 24 24" class="wall-count"><path d="M4 8h16M4 16h16M10 3 7 21M17 3l-3 18"/></svg>
+            <svg viewBox="0 0 24 24" class="wall-brief"><path d="M4 5h16v14H4zM8 10h8M8 14h4"/></svg>
+          </span>
+          <span class="wall-copy">
+            <span id="wall-reason"></span>
+            <strong id="wall-title"></strong>
+            <span id="wall-detail"></span>
+          </span>
+        </button>
+        <button id="wall-widget-hide" type="button">
+          <svg viewBox="0 0 24 24" class="wall-unpin" aria-hidden="true"><path d="M4 4l16 16M8 3h9m-2 0v5l4 5v1M9 9l-4 5v1h10m-3 0v6"/></svg>
+          <svg viewBox="0 0 24 24" class="wall-hide" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+          <span></span>
+        </button>
+      </section>
       <div id="messages">
         <div id="opening" role="status">Opening Hub… <a href="">Try again</a></div>
         <div id="welcome" hidden>
