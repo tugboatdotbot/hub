@@ -240,7 +240,7 @@ export async function checkSpeech(origin,folder,recognizer){
     await click("New checklist");
     await preview.getByText("Packing checklist",{exact:true}).waitFor();
     await click("Edit details");
-    await page.locator("#widget-editor input").fill("Kitchen herbs");
+    await page.locator("#widget-editor").getByRole("textbox",{name:"Widget name",exact:true}).fill("Kitchen herbs");
     await page.locator("#widget-editor textarea").fill("Check the basil\nWater the mint");
     await click("Update preview");
     await preview.getByText("Kitchen herbs",{exact:true}).waitFor();
