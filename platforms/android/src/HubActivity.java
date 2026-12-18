@@ -701,7 +701,7 @@ public final class HubActivity extends Activity {
             if("1".equals(state)){notice("On the home computer, choose More → Access → Allow kitchen controls.");return;}
             if(!"2".equals(state)&&!"3".equals(state)){notice("This trial needs local speech on the home computer.");return;}
             new AlertDialog.Builder(this).setTitle("Listen with the screen off?")
-                .setMessage("While the screen is off, the tablet checks for Hey Tugboat locally. After a match, the command goes to the paired PC over encrypted Wi-Fi. Tell people nearby.\n\nTimers and single groceries can run automatically. Repeat other requests on screen to confirm.\n\nWake the screen or use Stop in the notification to end. Ends after 15 minutes.")
+                .setMessage("While the screen is off, the tablet checks for Hey Tugboat locally. After a match, the command goes to the paired PC over encrypted Wi-Fi. When ChatGPT for Ask is on for this screen, each request goes to ChatGPT as text. Tell people nearby.\n\nTimers and single groceries can run automatically. Repeat other requests on screen to confirm.\n\nWake the screen or use Stop in the notification to end. Ends after 15 minutes.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Start trial",(d,w)->{
                     if(id!=turn||!samePage())return;
                     trialReplies="3".equals(state);

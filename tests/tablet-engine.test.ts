@@ -36,6 +36,9 @@ test("tablet brain runs privately over pipes, confirms a draft and restores only
   assert.equal(first.setup,undefined);
   for(const name of ["pairing","manage","allowKitchen","suggestWidget","speakReply","library.request"])
     await app.call(name,{},403);
+  const example=await app.call("widgetExample",{example:"counter"});
+  assert.equal(example.kind,"widgetDraft");
+  await app.call("widgetExample",{example:"Add tea to my shopping list"},400);
   const preview=await app.call("voiceShortcut",{text:"Make a packing checklist with keys and phone"});
   assert.deepEqual(preview.items,["keys","phone"]);
   const edit=await app.call("changeWidget",{token:preview.token,title:"Travel",items:["wallet","towel"]});

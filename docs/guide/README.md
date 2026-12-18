@@ -123,7 +123,7 @@ If Windows cannot load the optional voice pack, Hub can use an English voice ins
 
 Tell everyone nearby before listening. On the computer, open **More → Hey Tugboat**. On Android, choose **Menu → Listen for Hey Tugboat**. Say the name and request together. Try “Hey Tugboat, will it rain tomorrow?”
 
-On Android, check **Resume when Hub opens** to save your hands-free and **Keep talking** choices for this home. Tap **Listen**. After an update or restart, open Hub on the unlocked tablet. Wait for **Listening for Hey Tugboat**. You’ll start a new conversation with the name. Leaving Hub pauses the microphone. **Stop** also turns off automatic listening. The separate screen-off trial stays manual.
+On Android, check **Resume when Hub opens** to save your hands-free and **Keep talking** choices for this home. Tap **Listen**. After an update or restart, open Hub on the unlocked tablet. Wait for **Listening for Hey Tugboat**. You’ll start a new conversation with the name. Leaving Hub pauses the microphone. **Stop** also turns off automatic listening. Start the separate screen-off trial manually. Each request needs the wake phrase and follows this screen’s ChatGPT setting. Only simple timers and single shopping additions can run with the screen off. For other requests, wake the tablet and ask again.
 
 By default, say the name for each request. For follow-ups, select **Keep talking** before starting. When **No name needed** appears, start the next request within six seconds. You can finish the sentence after that. Each supported reply opens another window.
 

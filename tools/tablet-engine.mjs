@@ -13,7 +13,7 @@ import {Refusal} from "../src/core/refusal.ts";
 import {hubRequest} from "../src/core/hub.ts";
 
 const actions=new Set(["home","history","voiceShortcut","conversation","followUp","command",
-  "changeWidget","installWidget","widgetTap","startTimer","cancelTimer","dismissTimer",
+  "widgetExample","changeWidget","installWidget","widgetTap","startTimer","cancelTimer","dismissTimer",
   "addItem","undoShopping","receipt","checkItem","saveAppointment","prepareAppointment",
   "postNote","readNotes","doneNote","reopenNote","add","finishHere","reopenHere"]);
 // The Android preview never opens the saved tablet database in demo mode.

@@ -206,6 +206,25 @@ await runCheck({id:"hub-ask",shots:"previews/v0.2/hub-ask",brain:{lan:false}},as
       contexts.at(-1).preview&&/mulch/i.test(await tab.locator("#widget-draft").textContent())&&items().length===3);
     await say("Discard this widget",true);
     t.check("discarded by explicit request without installation",await tab.locator("#widget-draft").isHidden());
+    // Screen-off trial reads current consent on every wake, starts a fresh
+    // conversation and can only acknowledge an automatic speech proposal.
+    const beforeTrial=sent.length;
+    const trial=await tab.evaluate(async()=>{
+      const send=async(action,params={})=>(await fetch("/api/hub",{method:"POST",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({action,params})})).json();
+      const results=[];
+      for(const text of ["Could you pop oat milk onto our grocery list?","Set a timer for five minutes"]){
+        const {key}=(await send("home")).ask;
+        const requestId=crypto.randomUUID();
+        const plan=(await send("interpretAsk",{key,requestId,text,mode:"speech"})).result;
+        const result=plan.auto?(await send("commitAsk",{key,requestId,ticket:plan.ticket})).result:plan;
+        results.push(result.kind);
+      }
+      return results;
+    });
+    t.check("screen-off speech protocol holds uncertain changes and runs a clear timer once",
+      trial.join(",")==="review,timer"&&sent.length===beforeTrial+2&&contexts.slice(-2).every(c=>!c.turns.length)&&
+      items().length===3&&hubRequest(wall,WALL,"home",{}).timers.length===2);
     t.check("no Ask turn reached the old local command endpoints",!routes.some(name=>
       ["command","voiceShortcut","followUp","conversation"].includes(name)),routes.join(","));
     if(!await pc.locator("#interpret-toggle").isVisible())await pc.locator("#interpretation summary").click();

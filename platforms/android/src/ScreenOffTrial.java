@@ -109,14 +109,12 @@ public final class ScreenOffTrial extends Service {
     }
     private void process(String audio){
         try{
-            JSONObject transcript=post("/api/speech","audio/pcm",Base64.decode(audio,Base64.NO_WRAP));
+            JSONObject transcript=post("/api/speech",Base64.decode(audio,Base64.NO_WRAP)).optJSONObject("result");
+            if(transcript==null){handler.post(this::next);return;}
             String phrase=transcript.optString("text","").trim();
             String reply="";
             if(!phrase.isEmpty()&&stillOff()){
-                JSONObject params=new JSONObject().put("text",phrase)
-                    .put("requestId",UUID.randomUUID().toString());
-                JSONObject command=new JSONObject().put("action","voiceShortcut").put("params",params);
-                JSONObject result=post("/api/hub","application/json",command.toString().getBytes(StandardCharsets.UTF_8));
+                JSONObject result=ask(phrase);
                 String kind=result.optString("kind");
                 reply=("timer".equals(kind)||"list".equals(kind))?result.optString("message"):"Please repeat that in Hub and confirm with Go.";
             }
@@ -128,13 +126,33 @@ public final class ScreenOffTrial extends Service {
             });
         }catch(Exception e){handler.post(this::finish);}
     }
-    private JSONObject post(String path,String type,byte[] body)throws Exception{
+    // The trial has no WebView polling for grants. Read the current choice
+    // for every wake. Never retry a failed AI turn against the local parser.
+    private JSONObject ask(String phrase)throws Exception{
+        JSONObject state=hub("home",new JSONObject()).optJSONObject("ask");
+        String id=UUID.randomUUID().toString();
+        JSONObject params=new JSONObject().put("text",phrase).put("requestId",id);
+        if(state==null||!state.optBoolean("enabled"))
+            return hub("voiceShortcut",params).getJSONObject("result");
+        String key=state.getString("key");
+        JSONObject plan=hub("interpretAsk",params.put("key",key).put("mode","speech")).getJSONObject("result");
+        if(!plan.optBoolean("auto"))return plan;
+        // Only an unambiguous timer or shopping addition can be automatic
+        // in speech mode. Each post also checks that the trial is still active.
+        JSONObject receipt=new JSONObject().put("key",key).put("requestId",id).put("ticket",plan.getString("ticket"));
+        return hub("commitAsk",receipt).getJSONObject("result");
+    }
+    private JSONObject hub(String action,JSONObject params)throws Exception{
+        JSONObject msg=new JSONObject().put("action",action).put("params",params);
+        return post("/api/hub",msg.toString().getBytes(StandardCharsets.UTF_8));
+    }
+    private JSONObject post(String path,byte[] body)throws Exception{
         if(!stillOff())throw new IOException();
         HomeLink.Result result=home.request(path,body);
         if(!stillOff())throw new IOException();
         if(result.code==422&&path.equals("/api/speech"))return new JSONObject();
         if(result.code!=200)throw new IOException();
-        return result.json().getJSONObject("result");
+        return result.json();
     }
     private void finish(){
         active=false;
