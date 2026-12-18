@@ -1,6 +1,7 @@
 // Exercise the Android shell against the actual standalone Node engine. The
 // disposable browser supplies the app's bridge, without microphone or LAN.
 import {spawn} from "node:child_process";
+import {readFileSync} from "node:fs";
 import {createInterface} from "node:readline";
 import {join} from "node:path";
 import {once} from "node:events";
@@ -21,10 +22,12 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     const page=await ctx.newPage();
     page.setDefaultTimeout(8000);
     page.on("pageerror",e=>t.errors.push(e.message));
-    await page.addInitScript(isDemo=>{
-      if(isDemo)window.HUB_MOTION=true;
-      window.MEADOW_PHONE=window.HUB_TABLET_HOME=window.HUB_LOCAL_SPEECH=true;
-    },demo);
+    // TabletHome serves the bundled HTML. The test PC's /hub response can
+    // advertise installed PC voices that an offline tablet cannot use.
+    const html=readFileSync(new URL("../src/shell/hub.html",import.meta.url),"utf8")
+      .replace('window.MEADOW_TOKEN = "__MEADOW_TOKEN__";',
+        "window.MEADOW_PHONE=true;window.HUB_TABLET_HOME=true;window.HUB_LOCAL_SPEECH=true;window.HUB_MOTION="+demo+";");
+    await page.route(t.brain.url+"hub",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:html}));
     await page.route("**/api/hub",async route=>{
       const body=route.request().postDataJSON();
       actions.push(body.action);
@@ -72,6 +75,13 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await $("timers").getByText("Confirm cancel").click();
     await $("timers").waitFor({state:"hidden"});
     await page.setViewportSize({width:1097,height:686});
+    await page.evaluate(()=>hubScreen.more(true));
+    t.check("standalone settings show local controls without PC voices or access links",
+      await $("tablet-help").isVisible()&&await $("reply-voice").isHidden()&&await $("access").isHidden()&&
+      !await page.locator("#tools a:visible").count()&&await $("grocery").inputValue()==="Rosemary");
+    await t.shot("standalone-settings",page);
+    await page.evaluate(()=>hubScreen.more(true));
+    t.check("tapping More again returns to the shopping draft",await $("grocery").isVisible()&&await $("grocery").inputValue()==="Rosemary");
     await page.evaluate(()=>hubScreen.more());
     await $("getting-started").click();
     await $("try-timer").click();
