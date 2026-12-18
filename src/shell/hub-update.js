@@ -43,7 +43,8 @@ export function dashboardUpdate({host,busy,current}){
     if(!changed)return;
     const draft=edited();
     keep.hidden=report()||!compatible||!draft;
-    note.textContent=report()?"Hub updated. Finish your bug report in More before refreshing.":
+    note.textContent=report()&&expired?"Hub updated. Open More → Report a bug and copy your draft before refreshing.":
+      report()?"Hub updated. Finish your bug report in More before refreshing.":
       !draft?"Hub updated. "+waitingFor():
       storageFailed?"This browser couldn’t keep your drafts. Copy them before reloading.":
       !expired?"Hub changed. Finish your draft to refresh.":
