@@ -184,7 +184,14 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 #request:has([data-voice-review]) #voice-tip { display:none }
 .review-heading { display:none; margin:0 0 9px; font-weight:600; color:var(--action) }
 #request:has([data-voice-review]) .review-heading { display:block }
-#use-item { margin-top:12px }
+#use-item { margin-top:12px; overflow-wrap:anywhere }
+#interpret-working { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+#messages:has(#interpret-working:not([hidden])) #voice-live { display:none }
+#interpretation { font-size:.94rem; overflow-wrap:anywhere }
+#interpretation summary { padding-inline:0 }
+#interpretation p { margin:7px 0 }
+#interpret-note { display:block; margin-top:6px; color:var(--ink-quiet) }
+#widget-draft:not([hidden])~#interpret-note { display:none }
 #sound-options { justify-content:space-between; margin-bottom:12px; background:var(--soft); border-radius:15px; padding:0 5px 0 14px; gap:0 6px }
 #sound-options small { flex:1 1 9rem; padding:8px 0 }
 #timer-chime { flex:1 0 auto; max-width:100%; padding:8px; text-decoration:underline; text-underline-offset:3px }

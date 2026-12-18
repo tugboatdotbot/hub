@@ -75,6 +75,11 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
     const request=(action:string,key=token,origin=url)=>fetch(url+"/api/library",{method:"POST",
       headers:{"Content-Type":"application/json","X-Meadow-Token":key,Origin:origin},
       body:JSON.stringify({action,params:action==="list"?{}:{enabled:false}})});
+    const ask=await fetch(url+"/api/hub",{method:"POST",
+      headers:{"Content-Type":"application/json","X-Meadow-Token":token,Origin:url},
+      body:JSON.stringify({action:"home",params:{}})});
+    assert.equal(ask.status,200);
+    assert.deepEqual((await ask.json()).ask,eligible?{enabled:false,key:""}:undefined);
     const listed=await request("list");
     assert.equal(listed.status,200);
     const {result}=await listed.json();
@@ -221,6 +226,8 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
   const desktop=["win32","linux","darwin"].includes(process.platform);
   await catalog(origin,desktop);
   assert.equal((await tablet("/api/library",cookie,{action:"chatGptSetup",params:{enabled:true}})).status,403);
+  for(const action of ["setAskAI","allowAskAI","interpretAsk"])
+    await call(action,{enabled:true,device:screen.id,text:"Should I pack a raincoat tomorrow?"},phone,cookie,403);
   await call("unlinkScreen",{device:screen.id});
   assert.equal((await tablet("/hub",cookie)).status,401);
   await stop();

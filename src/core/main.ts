@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { backupsDir, openDatabase, restoreDatabase, VERSION } from "./db.ts";
 import { loadRegistry } from "./registry.ts";
 import { localRecognition } from "./speech.ts";
+import { offerInterpretation } from "./ask.ts";
 import { screenToken, startServer } from "./server.ts";
 import { Wall } from "./wall.ts";
 import { sampleFetcher } from "./sample-weather.ts";
@@ -66,6 +67,11 @@ try {
 const extensions = resolve(arg("extensions", join(OS, "extensions"))!);
 const registry = loadRegistry(extensions);
 const wall = new Wall(db, registry, { tickMs, test, weather, weatherSample:!!sample, fetcher, space: weather || Boolean(spaceSample), spaceFetcher, backupDir: arg("backup-dir"), calendarSample: process.argv.includes("--calendar-sample") });
+// Only the saved desktop launcher offers account setup. Applet consent
+// and --chatgpt never switch on interpretation of kitchen requests.
+if(process.argv.includes("--allow-chatgpt-setup")&&weather&&!sample&&!spaceSample&&!test&&
+   !process.argv.includes("--calendar-sample")&&!process.argv.includes("--demo")&&!process.argv.includes("--offline"))
+  offerInterpretation(wall);
 if (process.argv.includes("--forget-pin")) {
   wall.lock.forget();
   console.log("The grown-ups' PIN is removed. Set a new one in Settings.");

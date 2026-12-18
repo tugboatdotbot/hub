@@ -47,6 +47,10 @@
           <span id="voice-label" role="status"></span>
           <button type="button" id="stop-reply" hidden>Stop reply</button>
         </div>
+        <div id="interpret-working" hidden>
+          <span role="status">Checking with ChatGPT…</span>
+          <button type="button" class="soft" id="interpret-cancel">Cancel</button>
+        </div>
         <p id="reply" role="status"></p>
         <button id="pinned-list" class="list-pin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M9 3v6l-4 5v1h14v-1l-4-5V3m-3 12v6" transform="rotate(35 12 12)"/></svg><span></span><strong></strong></button>
         <button id="note-alert" data-open="notes" hidden></button>
@@ -138,6 +142,13 @@
                 <button type="button" id="hear-voice" class="soft" hidden>Hear voice</button>
               </div>
               <small id="reply-state" role="status"></small>
+              <details id="interpretation" hidden>
+                <summary>Understanding requests with ChatGPT</summary>
+                <strong id="interpret-status" role="status"></strong>
+                <p>Hub tries local commands first. If it can’t match one, it sends the words from Go, Speak or “Hey Tugboat” to ChatGPT using the PC owner’s Codex plan. Usage limits apply.</p>
+                <p>Audio, household records and previous turns stay local. Follow-ups without the wake word stay local too. Confirm changes and private views on screen.</p>
+                <button type="button" class="soft" id="interpret-toggle" hidden>Use ChatGPT for Ask</button>
+              </details>
               <details id="voice-speed" hidden>
                 <summary>Voice speed &amp; recommendations</summary>
                 <p id="voice-sample" role="status"></p>
@@ -190,6 +201,7 @@
             </form>
             <small id="voice"></small>
             <button type="button" id="use-item" class="soft" hidden></button>
+            <small id="interpret-note" hidden>ChatGPT can help with unfamiliar requests. Only the current words are sent.</small>
             <small id="voice-tip" hidden></small>
             <details><summary>Try a request</summary><div id="examples" class="bar"></div></details>
           </section>

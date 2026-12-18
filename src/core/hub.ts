@@ -88,6 +88,8 @@ export function understand(raw:unknown, today:string, t?:number) {
     return {kind:"applet",text} as const;
   const m=/^add (.+) to (?:the |our )?(shopping|grocery|groceries) list$/i.exec(text);
   if(m) return {kind:"list",text:m[1]} as const;
+  if(/\bcount down\b/i.test(text)||/^give .+ \b(?:seconds?|minutes?|hours?)$/i.test(text))
+    throw new Refusal(400,"For a timer, try “Count down five minutes.”","unrecognized");
   if(durationSeconds(text))fail("For a countdown, say “Set a timer” and the duration.");
   const appointment=appointmentDraft(text,today,t);
   if(appointment)return appointment;

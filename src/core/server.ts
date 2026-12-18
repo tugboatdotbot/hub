@@ -15,6 +15,7 @@ import type { RecognitionStatus } from "./voice-files.ts";
 import { prepareReply, replyEnabled, replyInstalled, needsReplyUpgrade, speakReply } from "./replies.ts";
 import { paintingFiles } from "./hub-art.ts";
 import { hubRequest } from "./hub.ts";
+import { askAction, askState, updateScreens } from "./ask.ts";
 import { WALL } from "./lock.ts";
 import { now } from "./clock.ts";
 
@@ -476,8 +477,15 @@ export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,w
       res.end(audio);
       return;
     }
-    const result=hubRequest(wall,who(),body.action,body.params);
-    send(res,200,{ok:true,result,recognition:body.action==="home"?recognition?.():undefined});
+    const from=who(),{action,params}=body;
+    if(["setAskAI","allowAskAI","stopAskAI","interpretAsk"].includes(action)){
+      const result=await askAction(wall,who,action,params,()=>res.destroyed);
+      if(!res.destroyed)send(res,200,{ok:true,result});
+      return;
+    }
+    const result=hubRequest(wall,from,action,params);
+    if(from===WALL)updateScreens(wall,action,params.device,result);
+    send(res,200,{ok:true,result,...action==="home"?{recognition:recognition?.(),ask:askState(wall,from)}:{}});
   }catch(e){
     if(e instanceof Refusal)return send(res,e.status,{ok:false,error:e.message,code:e.code});
     send(res,400,{ok:false,error:"Could not do that. Check your request and try again."});

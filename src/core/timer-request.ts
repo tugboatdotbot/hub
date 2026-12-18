@@ -59,7 +59,8 @@ export function timerLabel(seconds:number){
 // Accept only a complete relative countdown. Dates, calendar times,
 // alternate durations and other clauses must not initiate a timer.
 export function relativeTimer(text:string){
-  const match=/^(?:let (?:me|us) know|tell (?:me|us)|alert (?:me|us)) when (.+?) (?:is up|are up|has passed|have passed|has gone by|have gone by)$/i.exec(text)
+  const match=/^count down (?:from )?(.+?)(?: for me)?$/i.exec(text)
+    ?? /^(?:let (?:me|us) know|tell (?:me|us)|alert (?:me|us)) when (.+?) (?:is up|are up|has passed|have passed|has gone by|have gone by)$/i.exec(text)
     ?? /^(?:let (?:me|us) know|alert (?:me|us)) in (.+)$/i.exec(text);
   const seconds=match&&durationSeconds(match[1]);
   if(seconds)return {kind:"timer",seconds,label:timerLabel(seconds),named:false,relative:true} as const;

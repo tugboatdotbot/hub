@@ -8,6 +8,7 @@ import { mountTimer, timerAlerts, timerControl } from "/shell/hub-timer.js";
 import { reviewShare, updateShareAccess } from "/shell/hub-share.js";
 import { callWithPin } from "/shell/pinpad.js";
 import { dictation, sendIdea, readAloud, setupReplies } from "/shell/hub-voice.js";
+import { askHelper } from "/shell/hub-ask.js";
 import { questionMemory } from "/shell/hub-context.js";
 import { mountWidgets, previewIdea, ideaList } from "/shell/hub-widgets.js";
 import { widgetBuilder } from "/shell/hub-builder.js";
@@ -70,13 +71,14 @@ function showError(e) {
   }
 }
 const update=dashboardUpdate({host,busy:()=>busy,current:()=>wall.current()});
-async function api(action,params={},poll){
+async function api(action,params={},poll,cancel){
   const lock=action==="lock.unlock"||action==="lock.close";
   const headers={"Content-Type":"application/json"};
   if(host)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
   if(host&&action==="home")headers["X-Hub-Drafts"]=update.needsKey()?"1":"known";
+  const timeout=AbortSignal.timeout(action==="interpretAsk"?18000:action==="setAskAI"?12000:8500);
   const res=await fetch(lock?"/api/call":"/api/hub",{
-    method:"POST",headers,signal:AbortSignal.timeout(8500),
+    method:"POST",headers,signal:cancel?AbortSignal.any([timeout,cancel]):timeout,
     body:JSON.stringify(lock?{caller:"shell",method:action,params}:{action,params})
   });
   if(action==="home"&&poll===epoch)update.check(res);
@@ -84,7 +86,10 @@ async function api(action,params={},poll){
     throw Object.assign(new Error("Hub updated. Reload with drafts before sending."),{status:403});
   const obj=await res.json();
   if(!obj.ok)throw Object.assign(new Error(obj.error||"Please reload this screen."),{code:obj.code,status:res.status});
-  if(action==="home"&&poll===epoch)displayRecognition(obj.recognition,obj.result.kitchen);
+  if(action==="home"&&poll===epoch){
+    displayRecognition(obj.recognition,obj.result.kitchen);
+    interpreter.show(obj.ask);
+  }
   return obj.result;
 }
 const request=(action,p={})=>callWithPin(api,action,p,{modal:true});
@@ -97,6 +102,7 @@ async function act(fn){
   catch(e) {showError(e);}
   finally {busy=false; await refresh();}
 }
+const interpreter=askHelper({api,request,act,host});
 function date(day,add=0) {
   const d=new Date(day+"T12:00:00");
   d.setDate(d.getDate()+add);
@@ -408,6 +414,7 @@ async function refresh(){
     if(protectedScreen)$("connection").textContent="Reconnecting…";
     $("offline").textContent=localHome?"Reopening this tablet home…":host&&data?"Connection lost. Showing the last update. Reconnecting…":"Waiting for the home computer. Reconnecting…";
     if(phone) {
+      interpreter.show(null);
       updateShareAccess(null);
       // A screen can lose access while disconnected. Hide counts and controls
       // with the rows, even when the user is scrolled past the top banner.
@@ -582,6 +589,7 @@ async function manage(action="manage",p={},review=false,anchor=null) {
       const grant=(text,on,label,stop,enable,disable)=>connection(
         text+" · "+(on?"On":"Off"),on?stop:label,on?disable:enable,{device:d.id},group,enable);
       grant("Timers, grocery additions and local widget creation",d.kitchen,"Allow kitchen controls","Stop kitchen controls","allowKitchen","stopKitchen");
+      if(typeof d.askAI==="boolean")grant("Unmatched Ask requests use the PC owner’s ChatGPT plan",d.askAI,"Allow ChatGPT for Ask","Stop ChatGPT for Ask","allowAskAI","stopAskAI");
       grant("View and update groceries",d.shopping,"Share shopping list","Hide shopping list","showShopping","hideShopping");
       grant("Read the calendar and add events",d.booking,"Allow calendar additions","Stop calendar access","allowBooking","stopBooking");
       grant("Read household notes and drawings",d.notes,"Show notes","Hide notes","showNotes","hideNotes");
@@ -695,9 +703,22 @@ function submit(id,field,action) {
       primary.textContent="Go";
       $("voice").textContent="";
     }
-    if(correction){correction.hidden=true;correction.onclick=null;delete input.dataset.suggestion;}
+    if(correction){
+      correction.hidden=true;
+      correction.onclick=null;
+      delete correction.dataset.proposal;
+      delete input.dataset.suggestion;
+    }
     key="";
     if(!input.value)dictated=false;
+  });
+  if(correction)input.addEventListener("hub:interpretation-ended",()=>{
+    if(!correction.dataset.proposal)return;
+    correction.hidden=true;
+    correction.textContent="";
+    correction.onclick=null;
+    delete correction.dataset.proposal;
+    $("voice").textContent="Ask settings changed. Nothing was saved. Edit your words to try again.";
   });
   function clear(){
     input.value="";
@@ -722,6 +743,7 @@ function submit(id,field,action) {
     const requestId=key;
     const memory=wake?conversation:manual;
     const text=field==="words"?memory.resolve(words):words;
+    const consent=field==="words"&&!follow&&text===words?interpreter.ticket():"";
     const voice=field==="words"&&(dictated||!!follow);
     const canSpeak=()=>voice&&spoken.checked&&!document.hidden&&!signal?.aborted;
     const go=form.querySelector("button.primary");
@@ -761,23 +783,39 @@ function submit(id,field,action) {
         ...(quick&&localHome?{tabletSpeech:true}:{}),
         ...(field==="words"?{reviewShared:true,widgetBuilder:!!inline&&(builder.has()?"resume":true)}:{})});}
       catch(e){
-        if(!(e instanceof TypeError||e.name==="TimeoutError")&&uncertain===requestId)track(null);
-        // A refusal is final. A request with no reply still needs its
-        // original wording and receipt ID until the next reconciliation.
-        if(!quick&&field==="words"&&requestId===key&&e.code==="unrecognized"){
-          delete input.dataset.pending;
-          key="";
-          $("voice").textContent=e.message;
-          input.focus();
-          return;
+        if(e.code==="unrecognized"&&consent)result={kind:"review",needsEdit:true,message:e.message};
+        else{
+          if(!(e instanceof TypeError||e.name==="TimeoutError")&&uncertain===requestId)track(null);
+          // A refusal is final. A request with no reply still needs its
+          // original wording and receipt ID until the next reconciliation.
+          if(!quick&&field==="words"&&requestId===key&&e.code==="unrecognized"){
+            delete input.dataset.pending;
+            key="";
+            $("voice").textContent=e.message;
+            input.focus();
+            return;
+          }
+          if(quick&&requestId===key&&e.status>=400&&e.status<500){
+            clear();
+            if(canSpeak())readAloud(e.message,false,signal);
+          }
+          throw e;
         }
-        if(quick&&requestId===key&&e.status>=400&&e.status<500){
-          clear();
-          if(canSpeak())readAloud(e.message,false,signal);
-        }
-        throw e;
       }
       if(uncertain===requestId)track(null);
+      if(consent&&result.kind==="review"&&result.needsEdit&&key===requestId&&!signal?.aborted&&!document.hidden){
+        delete input.dataset.pending;
+        if(quick)input.dataset.voiceReview="true";
+        const proposed=await interpreter.interpret(words,consent,signal);
+        if(key!==requestId)return;
+        if(!proposed||signal?.aborted||document.hidden){
+          key="";
+          if(input.dataset.voiceReview)clear();
+          $("voice").textContent="Cancelled. Nothing was changed.";
+          return;
+        }
+        result=proposed;
+      }
       if(follow&&(signal.aborted||document.hidden||requestId!==key||document.querySelector("dialog[open]"))){
         if(requestId===key)key="";
         return;
@@ -848,6 +886,19 @@ function submit(id,field,action) {
           }
           wall.open("request",!quick);
           $("voice").textContent=result.message;
+          if(result.proposal&&correction){
+            const proposed=result.proposal;
+            correction.dataset.proposal="true";
+            correction.textContent=proposed;
+            correction.hidden=false;
+            correction.onclick=()=>{
+              if(busy||correction.hidden||consent!==interpreter.ticket())return;
+              readAloud("");
+              input.value=proposed;
+              input.dispatchEvent(new Event("input"));
+              send(false);
+            };
+          }
           if(quick&&result.suggestion&&correction){
             input.dataset.suggestion=result.suggestion;
             correction.textContent="Use “"+result.suggestion+"”";
