@@ -2,7 +2,7 @@
 // editable words out. No account, history, assistant, or action dispatcher.
 import { constants, getPriority, setPriority } from "node:os";
 import { spawn } from "node:child_process";
-import { voiceFiles } from "./voice-files.ts";
+import { voiceSelection, type RecognitionStatus, type VoiceFiles } from "./voice-files.ts";
 import { threads, whisperArgs } from "./vendor/tugboat-shared/speech.ts";
 import { Refusal } from "./refusal.ts";
 
@@ -56,16 +56,38 @@ export function interactiveSpeech(pid:number|undefined,read:(id:number)=>number=
   }catch{ /* The process can exit first. Keep recognition usable without tuning. */ }
 }
 
+// One decoder for the lifetime of the home. A setup change on disk applies
+// next start, never between a wake phrase and its command.
+export function localRecognition(env: NodeJS.ProcessEnv = process.env) {
+  const {files,status}=voiceSelection(env);
+  const listen=files?decoder(files):undefined;
+  function recognition():RecognitionStatus{
+    const {status:saved,files:next}=voiceSelection(env);
+    const same=files&&files.model===next?.model&&files.cli===next.cli;
+    const current=files&&!same&&!files.valid()?
+      {choice:status.choice,active:undefined,reason:"The speech files changed. Check voice setup on the home PC."}:status;
+    if(current.choice===saved.choice&&current.active===saved.active)return saved;
+    const pending=saved.active?"Restart Hub on the home PC to use "+saved.choice+
+      (saved.choice===saved.active?"":" ("+saved.active+")")+".":
+      "Saved choice · "+saved.choice+". "+saved.reason;
+    const reason=!files&&saved.active?"Recognition wasn’t ready when Hub started.":current.reason;
+    return {...current,reason,pending};
+  }
+  return {listen,recognition};
+}
+
 export function localSpeech(env: NodeJS.ProcessEnv = process.env): Transcriber | undefined {
-  if (env.HUB_VOICE === "off") return;
-  const files = voiceFiles(env);
-  if (!files) return;
+  return localRecognition(env).listen;
+}
+
+function decoder(files:VoiceFiles):Transcriber{
   const { cli, model } = files;
   // Supply vocabulary, never a complete actionable phrase, an item from
   // this home or words from an earlier turn.
   const args=whisperArgs({input:"stdin",model,threads:threads(files.name==="base.en"?4:10),language:"en",
     prompt:"Hey Tugboat. A home dashboard with an applet store. Timers, a shopping list, groceries and widgets."});
   return (pcm, signal) => new Promise((resolve, reject) => {
+    if(!files.valid())return reject(new Refusal(503,"Check voice setup on the home PC. Try typing."));
     // Whisper's default output stem "-" suppresses console text for stdin.
     // Give it a stem, but enable no file outputs. No audio or text file.
     const audio=trimRoom(pcm);

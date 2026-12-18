@@ -18,7 +18,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { backupsDir, openDatabase, restoreDatabase, VERSION } from "./db.ts";
 import { loadRegistry } from "./registry.ts";
-import { localSpeech } from "./speech.ts";
+import { localRecognition } from "./speech.ts";
 import { screenToken, startServer } from "./server.ts";
 import { Wall } from "./wall.ts";
 import { sampleFetcher } from "./sample-weather.ts";
@@ -71,10 +71,10 @@ if (process.argv.includes("--forget-pin")) {
   console.log("The grown-ups' PIN is removed. Set a new one in Settings.");
 }
 const tokens = tokenDefaults(readFileSync(join(OS, "kit", "tokens.css"), "utf8"));
-const listen = process.argv.includes("--local-speech") ? localSpeech() : undefined;
-if(process.argv.includes("--local-speech")) console.log(listen ? "Voice recognition ready on this computer." : "Local voice unavailable. You can still type.");
+const voice = process.argv.includes("--local-speech") ? localRecognition() : undefined;
+if(voice)console.log(voice.listen ? "Voice recognition ready on this computer." : "Local voice unavailable. You can still type.");
 const paths = {
-  listen,
+  ...voice,
   photo: process.argv.includes("--photo"),
   shell: join(OS, "shell"), extensions, sceneBuild: join(OS, "..", "build", "meadow"), art: join(REPO, "assets", "source", "polyhaven"),
   // The household's colors and type (Settings), as a stylesheet over Meadow's own tokens: src/shared/theme.js.

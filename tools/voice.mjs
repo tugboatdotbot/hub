@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { copyFileSync, readlinkSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { bundled, checkEngine, engineDir, executable, modelChoice, target, voiceFiles } from "../src/core/voice-files.ts";
+import { bundled, checkEngine, engineDir, executable, modelChoice, target, voiceSelection } from "../src/core/voice-files.ts";
 import { DOWNLOADS, WHISPER_VERSION, dataDir, ensureAsset, ensureModel, matches, toolsDir } from "../src/core/vendor/tugboat-shared/speech.ts";
 
 const win = process.platform==="win32";
@@ -90,10 +90,10 @@ export async function setupVoice(argv=process.argv.slice(2)){
     return;
   }
   if(mode==="status"){
-    const pair=voiceFiles();
-    if(!pair)throw Error("Local speech is missing or needs repair. Run node tools/voice.mjs install.");
-    if(!process.env.HUB_WHISPER_BIN)checkVersion(pair.cli);
-    console.log("Local speech ready. Model "+pair.name+".");
+    const {files,status}=voiceSelection();
+    if(!files)throw Error(status.choice+". "+status.reason);
+    if(!process.env.HUB_WHISPER_BIN)checkVersion(files.cli);
+    console.log("Local speech ready. Model "+files.name+". Next start on this PC · "+status.active+". "+status.reason);
     return;
   }
   const select=args.indexOf("--model");
@@ -108,7 +108,7 @@ export async function setupVoice(argv=process.argv.slice(2)){
     const value=args[++i];
     if(!value||value.startsWith("--"))throw Error("Missing value for "+key+".");
   }
-  if(mode!=="install")throw Error("Use status or install [--model base.en|small] [--offline] [--archive FILE] [--model-file FILE].");
+  if(mode!=="install")throw Error("Use status or install [--model auto|base.en|small] [--offline] [--archive FILE] [--model-file FILE].");
   if(process.env.HUB_WHISPER_MODEL&&(requested||model))throw Error("Clear HUB_WHISPER_MODEL before selecting a model.");
   const choice=process.env.HUB_WHISPER_MODEL?undefined:modelChoice(process.env,requested);
   const offline=args.includes("--offline");
@@ -136,7 +136,11 @@ export async function setupVoice(argv=process.argv.slice(2)){
   if(env.HUB_WHISPER_MODEL){
     if(!isAbsolute(env.HUB_WHISPER_MODEL)||!existsSync(env.HUB_WHISPER_MODEL))throw Error("Check HUB_WHISPER_MODEL.");
   }else{
-    const {shared,asset,legacy,preference,name}=choice;
+    // An offline seed may be either verified pack in Automatic. Resolve the
+    // actual recognizer again after installation, before saving the mode.
+    const pack=choice.mode==="auto"&&model?
+      modelChoice(env,matches(resolve(model),DOWNLOADS.model)?"small":"base.en"):choice;
+    const {shared,asset,legacy,name}=pack;
     const seed=model?resolve(model):legacy;
     if(model&&!matches(seed,asset))throw Error("The supplied model did not match its checksum.");
     console.log("Checking the speech model…");
@@ -145,19 +149,21 @@ export async function setupVoice(argv=process.argv.slice(2)){
       const percent=Math.floor(n*100/total);
       if(percent!==last){last=percent;console.log("Preparing voice "+percent+"%");}
     }},asset);
-    if(requested){
-      transfer.signal.throwIfAborted();
-      mkdirSync(dirname(preference),{recursive:true});
-      const temp=preference+"."+randomUUID();
-      try{
-        writeFileSync(temp,name+"\n",{flag:"wx",mode:0o600});
-        renameSync(temp,preference);
-      }finally{rmSync(temp,{force:true});}
-    }
     console.log("Model "+name+" "+state+".");
   }
-  if(!voiceFiles())throw Error("Check the speech files before using voice.");
-  console.log("Local speech ready. Start Hub to use Speak.");
+  const {files:ready,status}=voiceSelection({...env,HUB_VOICE:"local"},requested);
+  if(!ready)throw Error(status.reason);
+  if(requested){
+    transfer.signal.throwIfAborted();
+    const {preference}=choice;
+    mkdirSync(dirname(preference),{recursive:true});
+    const temp=preference+"."+randomUUID();
+    try{
+      writeFileSync(temp,choice.mode+"\n",{flag:"wx",mode:0o600});
+      renameSync(temp,preference);
+    }finally{rmSync(temp,{force:true});}
+  }
+  console.log("Local speech ready. "+status.active+" on this PC. "+status.reason+" Restart the home to apply changes.");
 }
 if(import.meta.main){
   if(process.env.HUB_SETUP_PIPE==="1")process.stdin.once("end",()=>transfer.abort()).resume();

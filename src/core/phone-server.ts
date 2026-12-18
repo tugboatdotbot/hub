@@ -120,8 +120,10 @@ export function startPhoneServer(wall: Wall, pairing: Pairing, paths: Paths, por
           if(id&&!wall.household.view(screen,wall.settings.people).kitchen)throw new Refusal(403,"Allow kitchen controls on this PC first.");
           return screen;
         });
-        if(path==="/api/hub")res.setHeader("X-Hub-Build",hubBuild(paths));
-        void (path==="/api/hub"?hubCall:catalogCall)(req,res,wall,who);
+        if(path==="/api/hub"){
+          res.setHeader("X-Hub-Build",hubBuild(paths));
+          void hubCall(req,res,wall,who,undefined,paths.recognition);
+        }else void catalogCall(req,res,wall,who);
         return;
       }
       if (path === "/api/call") {

@@ -1,7 +1,7 @@
 // Timing stays in this page. No transcripts, command content, recordings,
 // identifiers or wall-clock timestamps survive a turn.
 const rows=[], turns=new WeakMap();
-let paint=()=>{},checking;
+let paint=()=>{},checking,activeModel,unavailable=false;
 const seconds=ms=>(ms/1000).toFixed(2)+" s";
 const median=values=>{
   const a=values.slice().sort((x,y)=>x-y);
@@ -69,8 +69,53 @@ async function sample(signal){
   return {recognition:performance.now()-sent,voice:sent-start,match};
 }
 
-export function advice(recognition,voice,match){
+// The home reports its running decoder separately from the next startup
+// choice. A standalone Android home has its own built-in recognizer.
+export function displayRecognition(state,kitchen,offline=false){
+  const el=id=>document.getElementById(id);
+  const tablet=window.HUB_TABLET_HOME===true;
+  const linked=window.MEADOW_PHONE&&!tablet;
+  const native=linked&&navigator.userAgent.includes("TugboatHubScreen/3");
+  const panel=el("recognition");
+  if(!tablet&&!state&&!offline){panel.hidden=true;unavailable=false;return;}
+  panel.hidden=false;
+  let title,why,next="";
+  unavailable=offline||!tablet&&!state?.active;
+  if(offline){
+    title=tablet?"Tablet recognition unavailable":"Home PC unreachable";
+    why=tablet?"Wait for the tablet home to reopen.":"Recognition needs the home PC. Reconnect to use speech.";
+  }else if(tablet){
+    title="Offline English (Vosk) · This tablet";
+    why="This tablet runs its own home. Wake detection and requests stay here.";
+  }else{
+    const label=state.active||(["Off","Unavailable"].includes(state.choice)?"Recognition unavailable":state.choice+" unavailable");
+    title=label+" · "+(linked?"Home PC":"This PC");
+    why=state.reason;
+    next=state.pending||"";
+    if(state.active&&native){
+      why+=" This tablet checks “Hey Tugboat” locally. Request audio goes to the home PC.";
+      if(!kitchen)why+=" Allow kitchen controls on the home PC to use speech.";
+    }else if(state.active&&linked)why+=" Request audio goes to the home PC.";
+  }
+  for(const [id,text] of [["recognition-now",title],["recognition-why",why],["recognition-next",next]]){
+    if(el(id).textContent!==text)el(id).textContent=text;
+  }
+  el("recognition-setup").hidden=offline||tablet||linked||state.choice==="Off"||state.choice==="Custom";
+  if(!offline&&state?.active&&activeModel!==state.active){
+    if(activeModel){
+      cancelCheck();
+      rows.length=0;
+      el("voice-sample").textContent="";
+      el("voice-guide").hidden=true;
+      paint();
+    }
+    activeModel=state.active;
+  }
+}
+
+export function advice(recognition,voice,match,model=activeModel){
   if(!match)return "Hub didn’t hear the sample as expected. Review timer durations before starting them. Try another local model for better recognition.";
+  if(recognition>2500&&model==="Fast English")return "Fast English is already active. Repeat the check when the home PC is less busy.";
   if(recognition>2500)return "Recognition is slow here. On the home PC, try Fast English in voice setup and repeat this check. Both local models keep audio at home.";
   if(voice>1400)return "Recognition is working. For faster replies, choose an offline device voice if available or turn off spoken replies.";
   return "Keep local speech. Response times look good. Try asking a question with the kitchen fan on.";
@@ -81,13 +126,14 @@ export function setupTiming(){
   const el=id=>document.getElementById(id);
   const button=el("voice-measure"),status=el("voice-sample"),guide=el("voice-guide");
   const tablet=window.HUB_TABLET_HOME===true;
-  const enabled=()=>!tablet&&window.HUB_NEURAL_VOICE===true&&!!(window.MEADOW_TOKEN||window.hubKitchen);
+  const enabled=()=>!unavailable&&!tablet&&window.HUB_NEURAL_VOICE===true&&!!(window.MEADOW_TOKEN||window.hubKitchen);
   let tested=false;
   el("voice-speed").hidden=false;
   const initial=()=>tablet?"Speech stays on the tablet. For more reliable numbers and groceries, use a linked home PC. Try Menu → Check voice before relying on it.":
     enabled()?"Test local recognition and reply speed with a generated phrase. The microphone stays off. No timer will start.":
-      "Try a spoken question to measure this device. The automatic check needs both PC voice packs.";
+      "The speed check needs recognition and a reply voice pack on the home PC.";
   function access(){
+    el("voice-speed").hidden=unavailable;
     const disabled=!enabled();
     if(!status.textContent||button.hidden!==disabled)status.textContent=initial();
     button.hidden=disabled;
@@ -128,7 +174,7 @@ export function setupTiming(){
       show(advice(warm.recognition,warm.voice,first.match&&warm.match)+" Recognition "+seconds(warm.recognition)+
         " · voice generation "+seconds(warm.voice)+" · first run combined "+seconds(first.voice+first.recognition)+".");
     }catch{
-      show(control.signal.aborted?initial():"Couldn’t complete the check. Try again when the home PC is free and both voice packs are ready.");
+      show(control.signal.aborted?initial():"Couldn’t complete the check. Check recognition and the reply voice pack on the home PC.");
     }finally{checking=null;button.disabled=false;}
   }
   button.onclick=run;

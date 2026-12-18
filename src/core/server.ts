@@ -11,6 +11,7 @@ import { Refusal, type Asker, type Wall } from "./wall.ts";
 import { getKV, setKV, VERSION, type DB } from "./db.ts";
 import { searchPlaces } from "./places.ts";
 import { MAX_AUDIO, validateAudio, type Transcriber } from "./speech.ts";
+import type { RecognitionStatus } from "./voice-files.ts";
 import { prepareReply, replyEnabled, replyInstalled, needsReplyUpgrade, speakReply } from "./replies.ts";
 import { paintingFiles } from "./hub-art.ts";
 import { hubRequest } from "./hub.ts";
@@ -20,6 +21,7 @@ import { now } from "./clock.ts";
 /** `shared` and `kit`: src/shared and src/kit; left out, they are found beside `shell`. */
 export type Paths = {
   listen?: Transcriber;
+  recognition?: () => RecognitionStatus;
   photo?: boolean; shell: string; extensions: string; sceneBuild: string; art: string; shared?: string; kit?: string;
   /**
    * The household's colors and type as a stylesheet (src/shared/theme.js): the saved theme with no argument, served as
@@ -115,7 +117,8 @@ export function wallRoutes(wall: Wall, paths: Paths, token: string, draftKey?: s
       }
       if(req.headers["x-meadow-token"]!==token)return send(res,403,{error:"Open Meadow on this device."});
       if (path === "/api/speech") return void transcribe(req,res,paths.listen,()=>from??WALL);
-      void (path==="/api/hub"?hubCall:catalogCall)(req,res,wall,()=>from??WALL);
+      if(path==="/api/hub")void hubCall(req,res,wall,()=>from??WALL,undefined,paths.recognition);
+      else void catalogCall(req,res,wall,()=>from??WALL);
       return;
     }
     if (req.method === "POST" && path === "/api/call") return call(req, res, host, from);
@@ -349,8 +352,13 @@ export function send(res: ServerResponse, status: number, data: unknown) {
 // cookie again after reading the body. Both already checked the exact origin.
 // Speech availability is negotiated at page load. Refresh a linked screen
 // when setup finishes even if the product version stayed the same.
+function voiceMode(paths:Paths){
+  // A missing local pack must never enable browser or Android dictation.
+  if(paths.listen)return "local";
+  return paths.recognition||process.env.HUB_VOICE==="local"||process.env.HUB_VOICE==="off"?"off":"device";
+}
 export function hubBuild(paths:Paths){
-  return VERSION+"/"+(paths.listen?"local":process.env.HUB_VOICE==="local"||process.env.HUB_VOICE==="off"?"off":"device");
+  return VERSION+"/"+voiceMode(paths);
 }
 
 const artPrefix="/shell/hub-art/";
@@ -378,7 +386,7 @@ export function catalogPage(res:ServerResponse,paths:Paths,preview:boolean,token
     (hub && replyEnabled() ? "window.HUB_NEURAL_VOICE = true;" :
       hub && (replyInstalled()||needsReplyUpgrade()) ? "window.HUB_VOICE_FALLBACK = true;" : "") +
     (paths.listen && !preview ? "window.HUB_LOCAL_SPEECH = true;" :
-      process.env.HUB_VOICE==="local"||process.env.HUB_VOICE==="off"?"window.HUB_VOICE_LOCKED = true;":""));
+      voiceMode(paths)!=="device"?"window.HUB_VOICE_LOCKED = true;":""));
   res.writeHead(200,{"Content-Type":MIME[".html"],"Cache-Control":"no-store","Referrer-Policy":"no-referrer",
     "X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors "+(preview?"'self'":"'none'")});
   res.end(html);
@@ -425,7 +433,7 @@ export async function transcribe(req: IncomingMessage, res: ServerResponse, list
   } finally { res.off("close", cancel); }
 }
 
-export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,who:()=>Asker,secret?:string){
+export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,who:()=>Asker,secret?:string,recognition?:Paths["recognition"]){
   try {
     if(req.headers["content-type"]?.split(";")[0]!=="application/json")throw new Refusal(415,"Send JSON.");
     const chunks:Buffer[]=[];
@@ -468,7 +476,8 @@ export async function hubCall(req:IncomingMessage,res:ServerResponse,wall:Wall,w
       res.end(audio);
       return;
     }
-    send(res,200,{ok:true,result:hubRequest(wall,who(),body.action,body.params)});
+    const result=hubRequest(wall,who(),body.action,body.params);
+    send(res,200,{ok:true,result,recognition:body.action==="home"?recognition?.():undefined});
   }catch(e){
     if(e instanceof Refusal)return send(res,e.status,{ok:false,error:e.message,code:e.code});
     send(res,400,{ok:false,error:"Could not do that. Check your request and try again."});

@@ -246,6 +246,10 @@ footer button { text-decoration:underline; text-underline-offset:4px }
 #sample { flex-wrap:wrap; gap:4px 14px; padding:10px 2px 0; color:var(--ink-quiet); font-size:1rem }
 #sample a { display:flex; align-items:center; text-decoration:underline; text-underline-offset:4px }
 #voice-tools { display:grid; min-width:0; gap:4px; margin-top:4px }
+#recognition { font-size:.94rem; line-height:1.45; overflow-wrap:anywhere; padding-bottom:8px }
+#recognition p { margin-top:3px }
+#recognition-next { color:var(--action); font-weight:600 }
+#recognition-setup summary { padding:10px 0 }
 #voice-speed, #voice-guide { font-size:.94rem; line-height:1.45; overflow-wrap:anywhere; color:var(--ink-quiet) }
 #voice-speed summary { cursor:pointer; padding:10px 0; color:var(--action); font-weight:600 }
 #voice-speed button { min-height:42px; font-size:inherit; padding:8px 12px; margin:6px 0 }

@@ -39,6 +39,7 @@ if (flags.includes("--choose")) {
         "  3   Open my saved home and allow linked screens on trusted home Wi-Fi (encrypted)",
       ]:[]),
       "  4   Set up or repair local voice (Standard on first use, microphone stays off)",
+      "  A   Choose Automatic (prefer Fast English, otherwise use installed Standard)",
       "  B   Choose Fast English (Base English, 148 MB)",
       "  S   Choose Standard (Whisper Small, 488 MB)",
       "  5   Export a private copy of my saved home",
@@ -47,7 +48,7 @@ if (flags.includes("--choose")) {
       ...(process.platform==="win32"&&process.arch==="x64"?["  8   Add two natural reply voices for this PC (about 248 MB)"]:[]),
       ...(needsImport()?["  9   Import the existing Meadow household and keep the original as a backup"]:[]),
       "  Q   Quit without starting", "",
-      "Enter a number, B, S or Q and press Enter."
+      "Enter a number, A, B, S or Q and press Enter."
     ].join("\n");
   };
   console.log(await menu());
@@ -103,14 +104,13 @@ if (flags.includes("--choose")) {
         console.log("Voices ready. Reload Hub to choose a voice.");
       }catch(error){console.error("Voice setup failed. "+error.message);}
       console.log("\n"+await menu());
-    } else if (["4","B","S"].includes(choice)) {
+    } else if (["4","A","B","S"].includes(choice)) {
       try {
         const {setupVoice} = await import("./voice.mjs");
         const args=["install"];
-        if(choice!=="4")args.push("--model",choice==="B"?"base.en":"small");
+        if(choice!=="4")args.push("--model",({A:"auto",B:"base.en",S:"small"})[choice]);
         if(flags.includes("--offline"))args.push("--offline");
         await setupVoice(args);
-        if(await running())console.log("Restart the running home to use this choice.");
       } catch (error) {
         console.error("Voice setup failed. "+error.message+" You can still type.");
       }
