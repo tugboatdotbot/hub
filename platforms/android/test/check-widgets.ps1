@@ -1,7 +1,7 @@
 # Use a disposable emulator named HubLocal* with a fresh tablet home.
 # Build the app with build.ps1's default development key, never a release key.
 param([Parameter(Mandatory)][string]$Emulator,[Parameter(Mandatory)][string]$AppBuild,
-      [ValidateSet("decode","check","reopen","seed","restore","prepare")][string]$Step='check',[string]$Voice='heart',[string]$Samples)
+      [ValidateSet("decode","check","reopen","seed","restore","prepare","resume")][string]$Step='check',[string]$Voice='heart',[string]$Samples)
 $ErrorActionPreference='Stop'
 $adb="$env:ANDROID_HOME\platform-tools\adb.exe"
 if($Emulator -notmatch '^emulator-[0-9]+$' -or
@@ -24,7 +24,7 @@ Push-Location $work
 try{
   $xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.tugboathub.widgetcheck"><application android:hasCode="true"/><instrumentation android:name="org.tugboathub.preview.WidgetCheck" android:targetPackage="org.tugboathub.preview"/></manifest>'
   [IO.File]::WriteAllText("$work\AndroidManifest.xml",$xml)
-  if($Step -in 'seed','restore','reopen'){
+  if($Step -in 'seed','restore','reopen','resume'){
     New-Item -ItemType Directory -Path "$work\assets" | Out-Null
   }elseif($Samples){
     # Reuse only the named synthetic clips from widget-audio.mjs.

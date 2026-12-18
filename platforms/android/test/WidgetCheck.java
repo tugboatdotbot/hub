@@ -23,16 +23,69 @@ public final class WidgetCheck extends Instrumentation {
         }
         return null;
     }
-    private static View speak(View view){
-        if(view instanceof android.widget.TextView&&"Speak".contentEquals(((android.widget.TextView)view).getText()))return view;
+    private static View toolbarButton(View view,String text){
+        if(view instanceof android.widget.TextView&&text.contentEquals(((android.widget.TextView)view).getText()))return view;
         if(view instanceof ViewGroup){
             ViewGroup box=(ViewGroup)view;
             for(int i=0;i<box.getChildCount();i++){
-                View found=speak(box.getChildAt(i));
+                View found=toolbarButton(box.getChildAt(i),text);
                 if(found!=null)return found;
             }
         }
         return null;
+    }
+    // Only for a disposable offline emulator. The page tries its real begin()
+    // but withholds every valid turn ID, so native capture never starts.
+    private void wakeResume(Activity activity)throws Exception{
+        SharedPreferences prefs=activity.getSharedPreferences("screen",0);
+        String home=prefs.getString("tabletId","");
+        if(home.isEmpty()||prefs.contains("handsFreeHome")||prefs.contains("handsFreeFollow")||
+           activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            throw new IOException("Use an emulator home without remembered listening and with mic permission");
+        js("window.wordsField=document.getElementById('words');window.tries=[];window.accepted=[];"+
+           "window.nativeBegin=hubVoice.begin;hubVoice.begin=(wake,follow)=>{"+
+           "tries.push([wake,follow]);if(window.blockNext){window.blockNext();window.blockNext=null;}"+
+           "const id=nativeBegin(wake,follow);if(!id)return id;"+
+           "accepted.push([wake,follow]);hubVoice.cancel();return null;};true");
+        waitFor("window.nativeBegin && hubVoice.local && hubVoice.conversation===2 && !document.hidden");
+        try{
+            for(String kind:new String[]{"setup","draft","dialog","stop"}){
+                String block=kind.equals("draft")?"wordsField.value='Do not send this draft'":
+                    kind.equals("dialog")?"window.blocker=document.createElement('dialog');document.body.append(blocker);blocker.showModal()":
+                    "wordsField.readOnly=true";
+                js("tries=[];accepted=[];window.blockNext=()=>{"+block+"};true");
+                prefs.edit().putString("handsFreeHome",home).putBoolean("handsFreeFollow",true).apply();
+                runOnMainSync(()->{callActivityOnPause(activity);callActivityOnResume(activity);});
+                waitFor("tries.length===1&&!window.blockNext");
+                SystemClock.sleep(4750);
+                if(!"true".equals(js("tries.length===1&&accepted.length===0")))
+                    throw new IOException("Unexpected retry during "+kind);
+                if(kind.equals("draft")&&!"true".equals(js("wordsField.value==='Do not send this draft'")))
+                    throw new IOException("Edited text changed");
+                report("PASS waiting during "+kind);
+                if(kind.equals("stop")){
+                    runOnMainSync(()->{
+                        View stop=toolbarButton(activity.getWindow().getDecorView(),"Stop");
+                        if(stop!=null)stop.performClick();
+                    });
+                    if(prefs.contains("handsFreeHome"))throw new IOException("Stop did not forget listening");
+                }
+                js("wordsField.readOnly=false;wordsField.value='';window.blocker?.remove();true");
+                if(kind.equals("stop")){
+                    SystemClock.sleep(4900);
+                    if(!"true".equals(js("tries.length===1&&accepted.length===0")))throw new IOException("Stop was undone");
+                    report("PASS explicit Stop survived another home poll");
+                }else{
+                    waitFor("accepted.length===1");
+                    if(!"true".equals(js("tries.length===2&&accepted[0][0]&&!accepted[0][1]"))||
+                       !prefs.getBoolean("handsFreeFollow",false)||!home.equals(prefs.getString("handsFreeHome","")))
+                        throw new IOException("Expected fresh wake gate with original choices after "+kind);
+                    report("PASS fresh wake after "+kind);
+                }
+            }
+        }finally{
+            prefs.edit().remove("handsFreeHome").remove("handsFreeFollow").commit();
+        }
     }
     private String js(String code)throws Exception{
         BlockingQueue<String> out=new ArrayBlockingQueue<>(1);
@@ -142,7 +195,7 @@ public final class WidgetCheck extends Instrumentation {
                        app.getSharedPreferences("screen",0).getBoolean("tabletVoice",false))
                         throw new IOException("Use a fresh emulator without microphone permission or previous consent");
                     long start=SystemClock.elapsedRealtime();
-                    runOnMainSync(()->speak(activity.getWindow().getDecorView()).performClick());
+                    runOnMainSync(()->toolbarButton(activity.getWindow().getDecorView(),"Speak").performClick());
                     for(int i=0;i<200&&!WakeDetector.ready();i++)SystemClock.sleep(100);
                     if(!WakeDetector.ready()||app.checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED)
                         throw new IOException("Voice preparation before consent failed");
@@ -153,6 +206,10 @@ public final class WidgetCheck extends Instrumentation {
                     report("First prepared phrase in "+(SystemClock.elapsedRealtime()-start)+" ms: "+words);
                     if(!words.contains("checklist"))throw new IOException("Test phrase missed");
                     result.putString("stream","\nPASS offline prepare\n");finish(Activity.RESULT_OK,result);return;
+                }
+                if(step.equals("resume")){
+                    wakeResume(activity);
+                    result.putString("stream","\nPASS offline resume\n");finish(Activity.RESULT_OK,result);return;
                 }
                 if(step.equals("reopen")){
                     waitFor("document.querySelector('#widgets [aria-checked=true]')");

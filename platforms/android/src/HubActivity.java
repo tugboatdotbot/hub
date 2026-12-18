@@ -151,7 +151,7 @@ public final class HubActivity extends Activity {
         }else if(state.equals("Found")&&disconnected)main.post(retry);
         else if(state.equals("Connected")&&!disconnected){
             homeReady=true;
-            if(!usingMic)status.setVisibility(View.GONE);
+            if(!usingMic&&!waitingForScreen)status.setVisibility(View.GONE);
             restoreListening();
         }
     }
@@ -731,7 +731,7 @@ public final class HubActivity extends Activity {
     }
     // A remembered choice belongs to one native pairing or one tablet home.
     // Never restore a recording, a conversation, or a turn without the wake word.
-    private boolean pageReady, homeReady, resumeListening, pendingRemember;
+    private boolean pageReady, homeReady, resumeListening, pendingRemember, waitingForScreen;
     private boolean remembered(){
         return !demoMode()&&link!=null&&link.pin.equals(prefs.getString("handsFreeHome",""));
     }
@@ -758,7 +758,8 @@ public final class HubActivity extends Activity {
         // A later successful home poll can retry after loading or a draft.
         browser.evaluateJavascript("!!(window.hubVoice?.local && hubVoice.conversation===2 && "+
             "typeof window.hubKitchen==='boolean' && !document.hidden && document.getElementById('offline')?.hidden && "+
-            "!hubVoice.busy() && !document.querySelector('dialog[open]') && !document.getElementById('words')?.value.trim())",ok->{
+            "!hubVoice.busy() && !document.querySelector('dialog[open]') && "+
+            "document.querySelector('#words:enabled:not([readonly])')?.value.trim()==='')",ok->{
             if(ticket!=turn||!"true".equals(ok)||!canRestore())return;
             speechPage=browser.getUrl();speechDocument=document;
             WakeDetector.warm(this);
@@ -771,7 +772,7 @@ public final class HubActivity extends Activity {
     }
     private void stopMic(){
         turn++;
-        wake=false;usingMic=false;afterName=false;allowFollow=false;nextFollow=false;
+        wake=false;usingMic=false;afterName=false;allowFollow=false;nextFollow=false;waitingForScreen=false;
         if(recorder!=null){recorder.cancel();recorder=null;}
         if(speak!=null)speak.setText("Speak");
         if(status!=null&&!disconnected)status.setVisibility(View.GONE);
@@ -783,7 +784,7 @@ public final class HubActivity extends Activity {
     }
     private void beginSpeech(boolean handsFree){
         if(ScreenOffTrial.armed()){notice("Stop the screen-off trial in Menu first.");return;}
-        if(usingMic){endListening();return;}
+        if(usingMic||waitingForScreen){endListening();return;}
         if(!voicePage() || (handsFree&&!browser.getUrl().startsWith(base+"/hub"))){
             notice(handsFree?"Open Hub first.":"Open Hub or the applet editor first.");return;
         }
@@ -866,7 +867,7 @@ public final class HubActivity extends Activity {
             if(remember&&!demoMode())prefs.edit().putString("handsFreeHome",link.pin).putBoolean("handsFreeFollow",follow).apply();
             else forgetListening();
         }
-        wake=handsFree;usingMic=true;allowFollow=handsFree&&follow;
+        waitingForScreen=false;wake=handsFree;usingMic=true;allowFollow=handsFree&&follow;
         if(speaker!=null)speaker.stop();
         speak.setText("Stop");
         recordNext(++turn);
@@ -922,6 +923,17 @@ public final class HubActivity extends Activity {
         nextFollow=false;
         browser.evaluateJavascript("window.hubVoice?.begin("+wake+","+follow+")",value->{
             if(id!=turn)return;
+            // Zero means the page could not accept this turn. Let the next
+            // successful home poll restore only remembered listening. Drop
+            // the previous name and follow-up before we wait for the UI.
+            if("0".equals(value)&&wake&&samePage()&&remembered()){
+                stopMic();
+                resumeListening=true;waitingForScreen=true;
+                speak.setText("Stop");
+                status.setText("Listening paused · Finish or close to resume");
+                status.setVisibility(View.VISIBLE);
+                return;
+            }
             if(!samePage()||value==null||!value.matches("[1-9][0-9]*")){stopMic();return;}
             readUntil=SystemClock.elapsedRealtime()+120000;
             final boolean gate=wake&&!afterName&&!follow;
