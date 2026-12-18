@@ -1008,7 +1008,7 @@ public final class HubActivity extends Activity {
             }
             final VoiceCapture current=new VoiceCapture(this,gate,null);
             recorder=current;
-            current.onPreview((pcm,elapsed)->{
+            current.onPreview(!tabletHome(),(pcm,elapsed)->{
                 if(id==turn&&recorder==current&&samePage())
                     browser.evaluateJavascript("window.hubVoice?.preview?.("+value+",'"+pcm+"',"+elapsed+")",null);
             });

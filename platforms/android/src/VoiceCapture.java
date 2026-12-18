@@ -19,7 +19,9 @@ final class VoiceCapture {
     }
     interface Preview { void send(String pcm,long elapsed); }
     private Preview preview;
-    void onPreview(Preview callback){preview=callback;}
+    private boolean renew;
+    private volatile boolean checking;
+    void onPreview(boolean allowRenewal,Preview callback){renew=allowRenewal;preview=callback;}
     long endOfSpeech;
     private volatile boolean canceled, finished;
     void cancel(){ canceled=true; }
@@ -40,7 +42,7 @@ final class VoiceCapture {
                 if(input.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException();
                 if(ready!=null)new Handler(Looper.getMainLooper()).post(()->{if(!canceled)ready.run();});
                 short[] frame=new short[320];
-                Utterance phrase=new Utterance();
+                Utterance phrase=new Utterance(renew);
                 while(!canceled){
                     int length=input.read(frame,0,frame.length,AudioRecord.READ_BLOCKING);
                     if(length<=0)throw new IllegalStateException();
@@ -52,8 +54,12 @@ final class VoiceCapture {
                     Utterance.Result state=phrase.accept(frame,length);
                     if(state==Utterance.Result.MORE){
                         if(preview!=null&&phrase.canPreview()){
-                            Preview callback=preview;preview=null;
+                            Preview callback=preview;
                             byte[] partial=phrase.preview();
+                            // Skip a renewal if the previous gate is still
+                            // running. Never delay or overlap the next check.
+                            if(checking)continue;
+                            checking=true;
                             long end=android.os.SystemClock.elapsedRealtime()-480;
                             // Never block the microphone on a wake check. A wake
                             // candidate cannot leave the tablet without a match.
@@ -66,6 +72,7 @@ final class VoiceCapture {
                                         if(!canceled&&!finished)callback.send(encoded,android.os.SystemClock.elapsedRealtime()-end);
                                     });
                                 }catch(Exception|LinkageError ignored){/* Wait for the complete clip. */}
+                                finally{checking=false;}
                             },"hub-early-recognition").start();
                         }
                         continue;

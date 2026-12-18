@@ -63,6 +63,31 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
   });
   t.check("local, slow transcription, slow replies and missed numbers have distinct advice",
     /keep local/i.test(advice[0])&&/slow here.*Fast English/i.test(advice[1])&&/device voice/i.test(advice[2])&&/review/i.test(advice[3]));
+  // Simulate a linked screen after the native wake check. Neither an
+  // overlapping request nor a third preview can replace the second one.
+  const clip=n=>Buffer.alloc(n*4000,n).toString("base64");
+  for(const stop of [true,false]){
+    const start=speech.length;
+    const id=await page.evaluate(()=>hubVoice.begin(true));
+    for(const n of [1,2]){
+      const response=page.waitForResponse(r=>r.url().endsWith("/api/speech"));
+      await page.evaluate(([id,pcm,longer])=>{
+        hubVoice.preview(id,pcm);
+        hubVoice.preview(id,longer);
+      },[id,clip(n),clip(3)]);
+      await (await response).finished();
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    }
+    await page.evaluate(([id,pcm])=>hubVoice.preview(id,pcm),[id,clip(3)]);
+    t.check("renewed linked preview awaits the final clip"+(stop?" before Stop":" before completion"),
+      speech.slice(start).join()==="1,2"&&commands.length===2&&!await page.locator("#words").inputValue());
+    await page.evaluate(([id,pcm,stop])=>{
+      if(stop)hubVoice.cancel();
+      return hubVoice.audio(id,pcm,true,1400);
+    },[id,clip(2),stop]);
+    t.check(stop?"Stop discards both previews and late audio":"a matching renewed preview runs only the final question once",
+      speech.slice(start).join()==="1,2"&&commands.length===(stop?2:3)&&commands.at(-1)==="What time is it?");
+  }
   const warm=await page.evaluate(async()=>{
     const off=hubVoice.begin(true);
     hubVoice.preview(off,"AQ==");
@@ -79,7 +104,7 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
     return early===JSON.stringify([{action:"prepareReply",params:{}}])&&voiceRequests.length===1;
   });
   t.check("a wake preview only warms an enabled local voice once, without content, action or speech after Stop",
-    warm&&commands.length===2&&!await page.locator("#words").inputValue());
+    warm&&commands.length===3&&!await page.locator("#words").inputValue());
   await page.close();
   const host=await (await t.newContext()).newPage();
   host.on("pageerror",e=>t.errors.push(e.message));
@@ -126,15 +151,15 @@ await runCheck({id:"voice-timing",shots:"previews/v0.2/voice-timing",brain:{lan:
     export function record(signal,start,wake,quiet,preview){
       start();
       return new Promise((resolve,reject)=>{
-        window.pauseAt=n=>preview(new Int16Array(n));
-        window.sealAt=n=>resolve(new Int16Array(n));
+        window.pauseAt=n=>preview(new Int16Array(n*2000));
+        window.sealAt=n=>resolve(new Int16Array(n*2000));
         signal.addEventListener("abort",()=>reject(signal.reason),{once:true});
       });
     }
   `}));
   const lengths=[],sent=[];
   await pc.route("**/api/speech",r=>{
-    const length=r.request().postDataBuffer().length/2;
+    const length=r.request().postDataBuffer().length/4000;
     lengths.push(length);
     const text="Hey Tugboat, "+(length===3?"what time is it?":"set a timer for "+(length===1?15:50)+" minutes.");
     return r.fulfill({json:{ok:true,result:{text}}});

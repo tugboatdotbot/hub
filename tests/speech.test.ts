@@ -118,7 +118,7 @@ test("browser capture waits for speech over a steady fan and keeps the beginning
   assert.equal(audio[40*128],4000);
 });
 
-test("a pause produces one candidate and a continuation changes the final clip",()=>{
+test("Speak renews the preview only for a continuation and still waits 1.4 seconds",()=>{
   for(const resume of [false,true]){
     let capture!: {process(inputs:Float32Array[][]):boolean};
     const events:any[]=[];
@@ -137,9 +137,9 @@ test("a pause produces one candidate and a continuation changes the final clip",
     if(resume)frames(40,.1);
     frames(resume?174:24,0);
     assert.equal(capture.process([[new Float32Array(128)]]),false);
-    assert.equal(events.length,2);
-    assert.equal(events[0].candidate.length===events[1].length,!resume);
-    if(!resume)assert.deepEqual(events[0].candidate,events[1]);
+    assert.equal(events.length,resume?3:2);
+    assert.equal(events[0].candidate.length===events.at(-1).length,!resume);
+    assert.deepEqual(events.at(-2).candidate,events.at(-1));
   }
 });
 

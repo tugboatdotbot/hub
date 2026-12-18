@@ -4,7 +4,7 @@ class Capture extends AudioWorkletProcessor {
   constructor(options){
     super();
     this.wake=options?.processorOptions?.wake===true;
-    this.previews=options?.processorOptions?.provisional===true?(this.wake?2:1):0;
+    this.previews=options?.processorOptions?.provisional===true?2:0;
     this.previewLoud=0;
     this.follow=this.wake&&options.processorOptions.follow===true;
   }
@@ -47,8 +47,8 @@ class Capture extends AudioWorkletProcessor {
       if(this.quiet>3200&&this.loud<1920)this.loud=0;
     }
     // Recognition can overlap the last 920 ms of quiet. Never end a
-    // turn or send a command here. A pause after “Hey Tugboat” can use
-    // the first preview. Allow one more after 120 ms of new speech.
+    // turn or send a command here. A pause within the request or after
+    // the name can use the first preview. Require 120 ms of new speech.
     if(this.previews && this.loud-this.previewLoud>=1920 && this.quiet>=7680){
       this.previews--;
       this.previewLoud=this.loud;

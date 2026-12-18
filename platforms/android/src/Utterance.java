@@ -16,6 +16,9 @@ public final class Utterance {
     private int used, loud, quiet, waited;
     private static final int EARLY=RATE*48/100, END=RATE*14/10;
     private boolean started;
+    private int previews,previewLoud;
+    public Utterance(){this(false);}
+    Utterance(boolean renew){previews=renew?2:1;}
     private long threshold=330L*330, room, low=Long.MAX_VALUE, high;
 
     public enum Result { MORE, READY, QUIET, LONG }
@@ -59,9 +62,13 @@ public final class Utterance {
         // qualify. A quiet frame after the deadline closes the window.
         return waited>=6*RATE&&quiet>0?Result.QUIET:Result.MORE;
     }
-    boolean canPreview(){return started&&quiet>=EARLY;}
+    // Only a linked screen can renew after a mid-sentence pause. A short
+    // noise or more silence cannot spend the second preview.
+    boolean canPreview(){return previews>0&&started&&quiet>=EARLY&&loud-previewLoud>=RATE*12/100;}
     byte[] preview(){
         if(!canPreview())throw new IllegalStateException();
+        previews--;
+        previewLoud=loud;
         return clip();
     }
     public byte[] audio(){
