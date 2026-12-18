@@ -18,6 +18,15 @@ Older linked apps can still **Send idea to PC** for review in **More → Applet 
 
 The [widget service](../../src/core/hub-widgets.ts) checks permission for each screen and widget. Installation, sharing with a screen and publishing a reusable recipe are separate choices. Editing, disabling or reinstalling a widget requires a new sharing decision. Checklists and counters without feeds can be shared. Only weather, daylight and space feeds are eligible. Calendar, lighting and indoor readings stay on the home computer.
 
+## Revise a draft
+
+On the home PC, choose **Today → Widgets → Create from an idea**. Describe a checklist or choose a starter. For example, try “Make a swimming checklist with goggles and a towel.” Review the tasks and edit labels in the preview.
+
+- To compare another idea, use **Edit request**. **Keep draft** cancels a replacement. **Resume draft** returns to your work in that tab. Keep the tab open until you install.
+- With an [AI connection](#optional-ai-on-the-home-computer), try “Add a snack and show the weather on Tuesdays and Thursdays at 4:30 PM.” The provider receives the new instruction and a description of the allowed changes. Hub applies a validated response locally. It leaves your existing labels, readings and original idea out of that request.
+- Without a connector, open **Revise in an AI chat**, copy the instructions into a separate chat and paste the JSON reply back into Hub. Select **Preview imported change**. Review what you share with that chat.
+- A revision can add tasks or supported readings and set days or time. Use the form for renames and removals. **Undo revision** restores the previous preview. **Install** saves the result in your home.
+
 ## Reusable recipe
 
 The [validator and vocabulary](../../src/core/blueprint.ts) define `meadow.recipe/1`. An export includes only `format`, `id`, `recipe` and `checksum`. An imported assistant draft is a separate input, checked by [the creator](../../src/core/studio.ts). Review it before installing.

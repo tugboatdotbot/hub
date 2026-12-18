@@ -95,11 +95,13 @@ Choose **Menu → About & updates** to see your installed version and update sou
 
 ## Voice
 
-On a Windows x64 home PC, stop the home and choose **Set up or repair voice**. Try **Fast English** first if replies take too long. Compare **Standard** if Hub misses your words. Restart the home after switching. Hub remembers the choice for this Windows user. Repair keeps the current choice. Existing homes keep Standard until you switch.
+On a Windows x64 home PC, stop the home and choose **Set up or repair voice**. For short English commands, try **Automatic**. At startup it prefers a verified Fast English pack. If only Standard is usable, Hub runs that. If neither works, recognition stays off until you repair it. This choice uses installed files and makes no cloud requests for speech.
 
-- **Fast English** uses Whisper Base English (148 MB). **Standard** uses Whisper Small (488 MB). Both run on the PC and can serve a linked tablet. A standalone tablet uses its own offline recognizer.
-- In the portable menu choose **B** for Fast English, **S** for Standard or **4** to repair. Add spoken replies with **8** on Windows x64.
-- From source, run `node tools/voice.mjs install --model base.en` or use `--model small`. Check with `node tools/voice.mjs status`. A custom `HUB_WHISPER_MODEL` overrides the selection. Set `HUB_VOICE=local` to require local recognition.
+Restart the home after switching. **More → Voice** shows which device and model are active and whether a restart is needed. Repair keeps your choice. An older home with no saved choice uses Standard.
+
+- **Fast English** uses Whisper Base English (148 MB). **Standard** uses Whisper Small (488 MB). Pick either to keep using that model. Both run on the PC and can serve a linked tablet. A standalone tablet uses its own offline recognizer.
+- In the portable menu choose **A** for Automatic, **B** for Fast English, **S** for Standard or **4** to repair. Add spoken replies with **8** on Windows x64.
+- From source, run `node tools/voice.mjs install --model auto`. To choose a specific model, use `--model base.en` or `--model small`. Check with `node tools/voice.mjs status`. A custom `HUB_WHISPER_MODEL` overrides the selection. Set `HUB_VOICE=local` to require local recognition.
 
 With both PC voice packs installed, open **More → Set up home** for an automatic speed check. Hub makes a sample phrase locally and listens to that file twice. The microphone stays off and no timer starts. Use **More → Voice → Voice speed & recommendations** to repeat it.
 
@@ -143,6 +145,8 @@ On a linked tablet, turn on **Allow kitchen controls** under **More → Access**
 
 Closing an untouched spoken preview with **×** discards it. Closing a typed or edited draft keeps it in **Ask**. Finish or discard that draft before starting another. Previews expire after 15 minutes or a host restart.
 
+For the full editor on a home PC, open **Today → Widgets → Create from an idea**. Try a template, adjust the preview and choose **Install** when ready. [Revising an applet](catalog.md#revise-a-draft) is optional.
+
 ### Kitchen check
 
 On a test home with weather, ask about tomorrow’s forecast with **Keep talking** off and then on. After the reply, ask “What about Thursday?” without the name. Only the second session should answer. Say “Thanks” and check that the next request needs the name again. On either tablet setup, try the checklist above and check the items after reopening Hub. End listening and confirm the microphone indicator turns off.
@@ -153,5 +157,5 @@ On a test home with weather, ask about tomorrow’s forecast with **Keep talking
 - **Weather.** Town search runs locally. Forecasts send coordinates to the US weather service. Aurora requests space weather without a location. Start the saved home with `--offline` to skip those downloads. That flag also disables direct ChatGPT creation. Other services have their own settings.
 - **Calendar.** Enabled calendars are fetched from their providers. Treat subscription URLs like passwords.
 - **Voice.** On a standalone tablet, English speech stays on the device. For a linked home with local recognition, the home computer processes speech in memory. While hands-free listening is on, the PC browser sends every phrase it hears to the local recognizer before checking the name. The foreground session lasts 15 minutes and lets an active exchange finish. A linked Android screen checks for the wake phrase on the device, then sends a matched request to the home computer. A false match can send speech. With Keep talking on, follow-up speech also goes to the home computer. Online browser or Android dictation can use an external service. Check the prompt before speaking.
-- **Creating applets.** Offline templates are the default. For direct creation, the host must sign in to the Codex CLI and start with `--chatgpt`. Choosing **Create with ChatGPT** sends the idea. A separate AI chat receives what you paste into it. Automatic sharing starts off. See [catalog review](catalog.md) and [external feeds](feeds.md).
+- **Creating applets.** Offline templates are the default. To use ChatGPT directly, the host signs in to the Codex CLI and starts with `--chatgpt`. **Create with ChatGPT** sends your idea. **Revise with ChatGPT** sends the new instruction. A separate AI chat receives what you paste into it. Automatic sharing starts off. See [catalog review](catalog.md) and [external feeds](feeds.md).
 - **Personal Tugboat.** A separate assistant can send selected tasks with an owner-specific key. Keep it private. See [how the handoff works](../ARCHITECTURE.md#household-task-handoff).

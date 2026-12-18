@@ -3,6 +3,13 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.42 · Applet drafts and local voice choices
+
+- On the home computer, open **Today → Widgets → Create from an idea**. Try a template without losing your words, resume an edited draft or undo the latest revision before installing.
+- With an optional AI connection, ask for changes to a draft. Hub sends the new instruction and the format for the reply. You can also paste a change from a separate chat.
+- Choose **Automatic** in PC voice setup to prefer a verified Fast English pack and fall back to Standard. **More → Voice** shows what is running. Existing choices stay in place.
+- Hub now distinguishes “What do we have on the shopping list?” from calendar and weather questions that start the same way.
+
 ## v0.2.0-preview.41 · Everyday questions
 
 - Ask “How does the weather look tomorrow?” or put the day in the middle of the question.
