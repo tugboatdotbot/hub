@@ -1,6 +1,6 @@
 // The Windows bundle has a private runtime. Source and portable installs
 // can provision the same pinned engine without installing a personal assistant.
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DOWNLOADS, dataDir, matches, modelPaths, toolsDir } from "./vendor/tugboat-shared/speech.ts";
@@ -15,18 +15,41 @@ export const baseEnglish = {
   bytes:147_964_211,
   sha256:"a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"
 };
-export function modelChoice(env:NodeJS.ProcessEnv=process.env,requested?:string){
-  const preference=join(dataDir(env),"Tugboat Hub","Voice","model.txt");
-  let name=requested;
-  if(name===undefined){
-    try{name=readFileSync(preference,"utf8").trim();}
-    catch(error){if((error as NodeJS.ErrnoException).code!=="ENOENT")throw error;name="small";}
-  }
-  if(name!=="base.en"&&name!=="small")throw Error("Choose --model base.en or --model small.");
+type Model = "base.en"|"small";
+type Mode = Model|"auto";
+const modelLabel = {"base.en":"Fast English",small:"Standard",auto:"Automatic",custom:"Custom"} as const;
+
+function modelFiles(env:NodeJS.ProcessEnv,name:Model){
   const paths=modelPaths(env);
   const asset=name==="base.en"?baseEnglish:DOWNLOADS.model;
-  return {name,preference,asset,shared:join(dirname(paths.shared),asset.sha256+".bin"),
-    legacy:name==="small"?paths.legacy:undefined};
+  const shared=join(dirname(paths.shared),asset.sha256+".bin");
+  const legacy=name==="small"?paths.legacy:undefined;
+  const model=matches(shared,asset)?shared:legacy&&matches(legacy,asset)?legacy:undefined;
+  return {name,asset,shared,legacy,model,damaged:!model&&(existsSync(shared)||!!legacy&&existsSync(legacy))};
+}
+
+export function modelChoice(env:NodeJS.ProcessEnv=process.env,requested?:string){
+  const preference=join(dataDir(env),"Tugboat Hub","Voice","model.txt");
+  let mode=requested,defaulted=false;
+  if(mode===undefined){
+    // Earlier releases used Standard without writing a preference.
+    try{mode=readFileSync(preference,"utf8").trim();}
+    catch(error){if((error as NodeJS.ErrnoException).code!=="ENOENT")throw error;mode="small";defaulted=true;}
+  }
+  if(mode!=="base.en"&&mode!=="small"&&mode!=="auto")throw Error("Choose --model auto, base.en or small.");
+  // Both PC decoders use English. Base was faster on short command trials.
+  // Decide from installed files alone, before the microphone opens.
+  const first=modelFiles(env,mode==="small"?"small":"base.en");
+  const fallback=mode==="auto"&&!first.model?modelFiles(env,"small"):undefined;
+  const selected=fallback?.model?fallback:first;
+  let reason=defaulted?"Standard is the default until you choose a model.":"Selected in voice setup.";
+  if(mode==="auto"){
+    if(first.model)reason="Automatic prefers Fast English for short English requests.";
+    else if(fallback?.model)reason="Automatic chose Standard because Fast English "+(first.damaged?"failed verification.":"isn’t installed.");
+    else reason=first.damaged||fallback?.damaged?"Automatic found no usable model. A file failed verification.":
+      "Automatic needs Fast English or Standard installed.";
+  }else if(!first.model)reason=modelLabel[mode]+(first.damaged?" failed verification.":" isn’t installed.");
+  return {mode:mode as Mode,preference,...selected,reason};
 }
 
 export function engineDir(env:NodeJS.ProcessEnv){
@@ -45,19 +68,44 @@ export function checkEngine(dir:string) {
   }catch{return;}
 }
 
-export function voiceFiles(env:NodeJS.ProcessEnv=process.env){
-  const explicit = env.HUB_WHISPER_BIN;
-  const own = engineDir(env);
-  const legacyCli = join(toolsDir(env),"whisper","bin",executable);
-  const cli = explicit || (existsSync(bundled)?checkEngine(bundled):
-    existsSync(own)?checkEngine(own):legacyCli);
-  if(!cli || !isAbsolute(cli) || !existsSync(cli))return;
+function regular(path:string){
+  try{return isAbsolute(path)&&statSync(path).isFile();}catch{return false;}
+}
+
+export type VoiceFiles={cli:string;model:string;name:Model|"custom";valid:()=>boolean};
+// Only these fixed labels and explanations may travel to a screen.
+export type RecognitionStatus={choice:string;active?:string;reason:string;pending?:string};
+type Selection={files?:VoiceFiles;status:RecognitionStatus};
+
+export function voiceSelection(env:NodeJS.ProcessEnv=process.env,requested?:string):Selection{
+  if(env.HUB_VOICE==="off")return {status:{choice:"Off",reason:"Recognition is turned off on the home PC."}};
   const override=env.HUB_WHISPER_MODEL;
-  if(override)return isAbsolute(override)&&existsSync(override)?{cli,model:override,name:"custom"}:undefined;
-  // A damaged preference must not prevent a household from starting.
-  let choice;
-  try{choice=modelChoice(env);}catch{return;}
-  const {shared,legacy,asset,name}=choice;
-  const model=matches(shared,asset)?shared:legacy&&matches(legacy,asset)?legacy:undefined;
-  if(model)return {cli,model,name};
+  let selected;
+  try{selected=override?undefined:modelChoice(env,requested);}
+  catch{return {status:{choice:"Unavailable",reason:"Check the saved voice choice and model folder on the home PC."}};}
+  const choice=selected?modelLabel[selected.mode]:modelLabel.custom;
+  const own=engineDir(env);
+  const legacy=join(toolsDir(env),"whisper","bin",executable);
+  // Keep explicit operator overrides and existing legacy installs. Automatic
+  // never discovers an unchecked executable in an older tools directory.
+  const dir=existsSync(bundled)?bundled:existsSync(own)?own:undefined;
+  const cli=env.HUB_WHISPER_BIN||(dir?checkEngine(dir):selected?.mode==="auto"?undefined:legacy);
+  if(!cli||!regular(cli)){
+    const reason=env.HUB_WHISPER_BIN?"The custom speech program is unavailable.":
+      dir?"The speech engine failed verification.":"Install the local speech engine on the home PC.";
+    return {status:{choice,reason}};
+  }
+  const engineReady=()=>dir&&!env.HUB_WHISPER_BIN?checkEngine(dir)===cli:regular(cli);
+  if(!selected){
+    if(!override||!regular(override))return {status:{choice,reason:"The custom model is unavailable."}};
+    return {files:{cli,model:override,name:"custom",valid:()=>engineReady()&&regular(override)},
+      status:{choice,active:choice,reason:"A custom model overrides voice setup."}};
+  }
+  const {model,name,reason,asset}=selected;
+  if(!model)return {status:{choice,reason}};
+  return {files:{cli,model,name,valid:()=>engineReady()&&matches(model,asset)},status:{choice,active:modelLabel[name],reason}};
+}
+
+export function voiceFiles(env:NodeJS.ProcessEnv=process.env){
+  return voiceSelection(env).files;
 }
