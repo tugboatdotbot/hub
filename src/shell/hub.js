@@ -9,6 +9,8 @@ import { reviewShare, updateShareAccess } from "/shell/hub-share.js";
 import { callWithPin } from "/shell/pinpad.js";
 import { dictation, sendIdea, readAloud, setupReplies } from "/shell/hub-voice.js";
 import { askHelper } from "/shell/hub-ask.js";
+import { feedbackUI } from "/shell/hub-feedback.js";
+import { bugReporter } from "/shell/hub-report.js";
 import { questionMemory } from "/shell/hub-context.js";
 import { mountWidgets, previewIdea, ideaList } from "/shell/hub-widgets.js";
 import { widgetCreator } from "/shell/hub-creator.js";
@@ -34,6 +36,7 @@ const button=(label,fn,cls="soft")=>{
 };
 let timerNotice;
 function reply(message,error=false,timer) {
+  feedback.clear();
   timerNotice=timer?.id;
   $("reply").textContent=message;
   $("reply").classList.toggle("error",error);
@@ -68,11 +71,13 @@ function showError(e) {
   if($("sheet").open) $("problem").textContent=message;
   else {
     reply(message,true);
+    feedback.offer(e.feedback);
     $("reply").scrollIntoView({block:"nearest"});
   }
 }
 const update=dashboardUpdate({host,busy:()=>busy,current:()=>wall.current()});
 async function api(action,params={},poll,cancel){
+  const receive=feedback.receive();
   const lock=action==="lock.unlock"||action==="lock.close";
   const headers={"Content-Type":"application/json"};
   if(host)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
@@ -86,10 +91,15 @@ async function api(action,params={},poll,cancel){
   if(host&&res.status===403&&res.headers.get("X-Hub-Build")&&update.expired())
     throw Object.assign(new Error("Hub updated. Reload with drafts before sending."),{status:403});
   const obj=await res.json();
-  if(!obj.ok)throw Object.assign(new Error(obj.error||"Please reload this screen."),{code:obj.code,status:res.status});
+  const token=receive(obj.feedback);
+  if(!obj.ok)throw Object.assign(new Error(obj.error||"Please reload this screen."),{code:obj.code,status:res.status,feedback:token});
+  if(token)obj.result.feedback=token;
   if(action==="home"&&poll===epoch){
     displayRecognition(obj.recognition,obj.result.kitchen);
     interpreter.show(obj.ask);
+    feedback.update(obj.feedback,obj.result,obj.ask);
+    reporter.update(obj.feedback??{enabled:false});
+    $("report-bug").hidden=!obj.feedback?.enabled;
   }
   return obj.result;
 }
@@ -412,6 +422,9 @@ async function refresh(){
     if(uncertain)void reconcile();
   } catch(e) {
     if(current!==epoch)return;
+    feedback.update();
+    reporter.update();
+    $("report-bug").hidden=true;
     if(host&&sheet.open&&$("inside").querySelector("article[data-expires]"))sheet.close();
     window.hubKitchen=false;
     displayRecognition(null,false,true);
@@ -457,6 +470,7 @@ async function refresh(){
   }
 }
 const sheet=$("sheet");
+const feedback=feedbackUI({api,request,act,dialog,button,el,host,localHome});
 function dialog(title,owner=false) {
   sheet.toggleAttribute("data-owner",owner);
   $("topic").textContent=title;
@@ -652,6 +666,7 @@ $("history-open").onclick=()=>act(async()=>{
 $("lock-now").onclick=()=>{
   if(!host||!data?.setup?.unlocked)return;
   // Keep an Undo with the action it belongs to, even after relocking.
+  feedback.clear();
   const prior=$("reply").querySelector("button")?[...$("reply").childNodes]:[];
   act(async()=>{
     try{await api("lock.close");}
@@ -698,6 +713,7 @@ async function readOnlyFollowUp(words,signal){
     gotResult(signal,result.kind);
     conversation.remember(result);
     reply(result.message);
+    feedback.offer(result.feedback);
     if(spoken.checked)readAloud(result.message,false,signal);
     return result.kind;
   }catch(e){if(current())showError(e);}
@@ -800,6 +816,7 @@ function submit(id,field,action) {
           if(confirmation)correction.hidden=true;
           delete input.dataset.voiceReview;
           track(requestId);
+          const carry=feedback.receive();
           try{result=await api("commitAsk",{key:consent,ticket:plan.ticket,requestId});}
           catch(e){
             if(e.status){
@@ -810,6 +827,7 @@ function submit(id,field,action) {
             }
             throw e;
           }
+          result.feedback??=carry(plan.feedback);
           track(null);
         }else result=plan;
         if(requestId===key)interpreter.remember(wake,result);
@@ -854,6 +872,7 @@ function submit(id,field,action) {
             key="";
             $("voice").textContent=e.message;
             input.focus();
+            feedback.offer(e.feedback,$("voice"));
             return;
           }
           if(quick&&requestId===key&&e.status>=400&&e.status<500){
@@ -903,6 +922,7 @@ function submit(id,field,action) {
           if(requestId===key)clear();
           if(canSpeak())readAloud(message,false,signal);
         });
+        feedback.offer(result.feedback,$("inside").querySelector(".appointment-help"));
         if(canSpeak())readAloud($("inside").querySelector(".appointment-help").textContent||"Review the appointment, then save it.",false,signal);
         return;
       }
@@ -929,12 +949,14 @@ function submit(id,field,action) {
               if(canSpeak())readAloud(message,false,signal);
             }});
             if(phone)updateShareAccess(data);
+            if($("share-review").open)feedback.offer(result.feedback,$("share-count"));
             if(canSpeak()&&$("share-review").open)readAloud(result.message,false,signal);
             return;
           }
           wall.open("request",!quick);
           $("voice").dataset.review="true";
           $("voice").textContent=result.message;
+          feedback.offer(result.feedback,$("voice"));
           if(result.proposal&&correction){
             const proposed=result.proposal;
             correction.dataset.proposal="true";
@@ -943,7 +965,7 @@ function submit(id,field,action) {
             correction.onclick=()=>{
               if(busy||correction.hidden||consent!==interpreter.ticket())return;
               readAloud("");
-              send(false,undefined,false,"",{ticket:result.ticket,id:requestId,consent});
+              send(false,undefined,false,"",{ticket:result.ticket,id:requestId,consent,feedback:feedback.current(result.feedback)});
             };
           }
           if(quick&&result.suggestion&&correction){
@@ -992,6 +1014,7 @@ function submit(id,field,action) {
       if(requestId===key)clear();
       const message=result.message||"Added to shared tasks.";
       reply(message,false,result.timer);
+      const answer=$("reply").firstChild;
       if(result.kind==="list"&&result.undo){
         const undo=button("Undo addition",()=>act(async()=>{
           reply((await api("undoShopping",{requestId})).message);
@@ -1013,6 +1036,7 @@ function submit(id,field,action) {
       else if(result.kind==="weather")wall.open(["today","now"].includes(result.when)?"today":"rest");
       else if(result.kind==="timer"||result.kind==="timers")wall.open("rest");
       else if(field==="words"&&wall.current()==="request")wall.open("rest");
+      if(field==="words"&&answer&&$("reply").firstChild===answer)feedback.offer(result.feedback);
       return result.kind;
     }).finally(()=>{go.disabled=false;});
   };
@@ -1031,10 +1055,19 @@ submit("ask","words","command");
 submit("add","task","add");
 submit("groceries","grocery","addItem");
 const wall=wallScreen({
-  host,busy:()=>busy,renderNotes,refresh,
+  host,busy:()=>busy,renderNotes,refresh,onNavigate:feedback.clear,
   resetDate:()=>{offset=0;mine=false;refresh();}
 });
 const timerForm=mountTimer({api,act,busy:()=>busy,track,reply,wall});
+const reporter=bugReporter({api,reply,wall});
+$("report-bug").onclick=()=>{
+  if(busy||$("report-bug").hidden||wall.current()!=="tools"||document.querySelector("dialog[open]"))return;
+  wall.leaveTools();
+  reporter.open();
+};
+$("hub-report").addEventListener("close",()=>{
+  $("report-hint").textContent=reporter.hasDraft()?"Continue your draft":"Describe a problem";
+});
 const builder=widgetBuilder({api,act,wall,refresh,reply,el,button,busy:()=>busy,revise:(...args)=>creator.revise(...args)});
 const creator=widgetCreator({api,act,wall,builder,interpreter,busy:()=>busy,refresh,reply});
 const renderWidgets=mountWidgets({el,button,api,act,host,linked:buildsWidgets&&!localHome,create(example){

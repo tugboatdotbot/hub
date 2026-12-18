@@ -65,7 +65,7 @@ export function askHelper({api,request,act,host}){
       const result=await api("interpretAsk",{text,key:consent,requestId,mode,continuation,preview,hasWidget},undefined,control.signal);
       if(!control.signal.aborted&&key===consent)return result;
     }catch(e){
-      if(!control.signal.aborted)return {kind:"review",needsEdit:true,message:e.status===403?
+      if(!control.signal.aborted)return {kind:"review",needsEdit:true,feedback:e.feedback,message:e.status===403?
         "Ask access changed. Nothing ran. Check the setting on the home PC.":
         "ChatGPT didn’t answer. Nothing ran. Check the connection and try again."};
     }finally{

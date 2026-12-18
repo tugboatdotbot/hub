@@ -130,6 +130,27 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     await button("Discard").click();
     await $("widget-draft").waitFor({state:"hidden"});
     t.check("discarding a second preview leaves one installation",actions.filter(a=>a==="installWidget").length===1);
+    await page.evaluate(()=>hubScreen.more());
+    await button("Feedback").tap();
+    await button("Turn on feedback").tap();
+    await $("feedback-notice").waitFor();
+    t.check("a standalone tablet owns its own feedback",/this tablet/.test(await $("feedback-notice").innerText())&&
+      await button("Turn off & erase").isVisible());
+    await page.evaluate(()=>hubScreen.back());
+    await button("Report a bug").tap();
+    await $("report-text").fill("A test report on the tablet");
+    await page.evaluate(()=>hubScreen.back());
+    await button("Keep editing").tap();
+    t.check("Android Back protects an unsent report",!actions.includes("feedbackReport")&&
+      await $("report-text").inputValue()==="A test report on the tablet");
+    await $("report-save").tap();
+    await $("hub-report").waitFor({state:"hidden"});
+    await page.evaluate(()=>hubScreen.more());
+    await button("Feedback").tap();
+    await $("feedback-panel").getByText("A test report on the tablet").waitFor();
+    t.check("the report was saved locally exactly once",actions.filter(a=>a==="feedbackReport").length===1&&
+      /This tablet/.test(await $("feedback-panel").innerText()));
+    await t.shot("tablet-feedback",page);
     await page.context().close();
     engine.stdin.end();
     await exited;
@@ -137,6 +158,8 @@ await runCheck({id:"tablet-kitchen",shots:"previews/v0.2/tablet-kitchen",brain:{
     const sample=await openTablet(true);
     await sample.locator("#sample-label").filter({hasText:"Offline demo"}).waitFor();
     t.check("a sample skips setup and opens with a clear demo label",await sample.locator("#welcome").isHidden());
+    t.check("a demo tablet cannot save feedback",await sample.locator("#feedback-open").evaluate(b=>b.hidden)&&
+      await sample.locator("#report-bug").evaluate(b=>b.hidden));
     await sample.locator('#dock [data-open="today"]').click();
     const kitchen=sample.locator("#demo-kitchen"),porch=sample.locator("#demo-porch");
     t.check("the sample shows its forecast and both lights",await sample.locator("#weather").isVisible()&&

@@ -91,6 +91,11 @@ body.open #painting { background:#0c1a1440 }
 body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase=wake]) #voice-live::before { background:#acf3cd; box-shadow:0 0 0 4px #acf3cd26 }
 #stop-reply { min-height:40px; padding:6px 12px; margin-right:-8px; background:#f7f4e7; color:#193a33; border-radius:24px }
 #reply button { margin-left:6px }
+.feedback-mark { display:inline-block; font-size:.95rem; font-weight:500; color:var(--action); vertical-align:middle }
+.feedback-mark strong { display:inline-block; padding:8px 12px }
+.feedback-mark button { min-height:46px; padding:9px 13px; margin-block:3px }
+.appointment .feedback-mark { justify-self:start }
+#share-review .feedback-mark { display:block }
 #messages #offline,#messages #reply.error,#problem { color:var(--warn) }
 #timers { font-weight:600; font-variant-numeric:tabular-nums; text-align:left }
 #timers .line+.line { padding-top:8px; margin-top:8px; border-top:1px solid var(--rule) }
@@ -191,6 +196,18 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 #tools nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:8px }
 #tools nav>* { display:grid; gap:4px; text-align:left; align-content:start; padding:13px 15px }
 #tools nav small { display:block; font-weight:400; font-size:.9rem; line-height:1.35 }
+#feedback-notice { display:block; padding:5px 12px; font-size:.875rem; text-align:center; text-wrap:balance; color:var(--air); background:#152c25e8; border-radius:18px }
+#feedback-panel { overflow-wrap:anywhere }
+#feedback-panel :is(small,.feedback-status) { display:block; color:var(--ink-quiet) }
+#feedback-panel .feedback-state { color:var(--action) }
+#feedback-panel .bar { margin-top:12px }
+#feedback-panel .bar strong { flex-basis:100% }
+#feedback-panel .danger { color:var(--warn) }
+#feedback-panel article { padding:14px 0; border-top:1px solid var(--rule) }
+#feedback-panel article p { white-space:pre-wrap; margin:6px 0 }
+#feedback-panel article .bar { margin-top:6px }
+#feedback-panel canvas { display:block; width:100%; height:auto; margin-top:10px; border-radius:12px }
+.feedback-flag { display:inline-block; padding:3px 9px; margin-inline-start:8px; color:var(--action); background:var(--soft); border-radius:99px; font-size:.85rem }
 #tools .home-shortcuts { gap:4px 16px; margin-top:6px }
 #tools .home-shortcuts>* { display:flex; align-items:center; padding:8px 0; text-decoration:underline; text-underline-offset:4px }
 #draft-links,#motion-state { display:block; margin:6px 0 }
