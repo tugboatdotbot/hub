@@ -16,10 +16,11 @@ import {answer,plan,type Plan,type Mode} from "./ask-tools.ts";
 
 type Provider={
   ready:()=>Promise<string>;
-  build?:(text:string,revise:boolean,signal:AbortSignal)=>Promise<unknown>;
+  build?:(text:string,revise:boolean,signal:AbortSignal,onLogin?:(status:string)=>void)=>Promise<unknown>;
+  buildChecksLogin?:true;
   propose:(text:string,context:Context,signal:AbortSignal)=>Promise<unknown>};
 export const askProvider:Provider={
-  ready:chatGptStatus,build:tabletRecipe,
+  ready:chatGptStatus,build:tabletRecipe,buildChecksLogin:true,
   propose:(text,context,signal)=>chatGptStructured(intentInstructions,intentSchema,JSON.stringify({...context,text}),"intent",undefined,signal)
 };
 type History={key:string;turns:Context["turns"];expires:number};
@@ -209,7 +210,22 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
   const build=s.provider.build;
   let started=false;
   try{
-    const checking=s.provider.ready().catch(()=>"unavailable");
+    const stop=job&&AbortSignal.any([permission,job.stop.signal,AbortSignal.timeout(88000)]);
+    let running:Promise<unknown>|undefined;
+    let checking:Promise<string>;
+    if(stop&&s.provider.buildChecksLogin){
+      // Use the fresh login check inside this build instead of starting a
+      // second CLI. Keep the start request open until access is rechecked.
+      const login=Promise.withResolvers<string>();
+      running=build(text,p.token!==undefined,stop,status=>{
+        verify();
+        stop.throwIfAborted();
+        login.resolve(status);
+      });
+      // Preparation can fail before the CLI reports any login status.
+      void running.then(()=>login.resolve("unavailable"),()=>login.resolve("unavailable"));
+      checking=login.promise;
+    }else checking=s.provider.ready().catch(()=>"unavailable");
     const ready=job?await Promise.race([checking,new Promise<never>((_,reject)=>{
       job.stop.signal.addEventListener("abort",()=>reject(stopped()),{once:true});
     })]):await checking;
@@ -218,18 +234,19 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
     if(ready!=="ready")throw new Refusal(503,ready==="missing"?
       "Install Codex on the home PC and sign in with ChatGPT. Then check again.":
       "Check that Codex opens on the home PC and sign in with ChatGPT. Then check again.","sign-in");
-    if(!finish||!job)return {ready:true};
+    if(!finish||!job||!stop)return {ready:true};
     // Android's bridge allows 22 seconds per request. Run once, then let
     // that screen collect the preview in a short, authenticated request.
     started=true;
-    const stop=AbortSignal.any([permission,job.stop.signal,AbortSignal.timeout(88000)]);
+    // A completed start response need not keep its network connection open.
     const failed=()=>{throw new Refusal(503,"ChatGPT couldn’t finish. Check the home PC’s connection, Codex sign-in and plan limits, then try again.");};
     const expiry=setTimeout(()=>{if(grant.build===job)delete grant.build;},110000);
     expiry.unref();
     void (async()=>{
       try{
         const aborted=new Promise<never>((_,reject)=>stop.addEventListener("abort",()=>reject(),{once:true}));
-        const raw=await Promise.race([aborted,build(text,p.token!==undefined,stop)]);
+        stop.throwIfAborted();
+        const raw=await Promise.race([aborted,running??build(text,p.token!==undefined,stop)]);
         job.result=stop.aborted?failed:()=>finish(raw);
       }catch{job.result=failed;}
       finally{s.active.delete(key);job.wake?.();}
@@ -237,6 +254,7 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
     return {id:job.id};
   }finally{
     if(!started){
+      job?.stop.abort();
       if(job&&grant.build===job)delete grant.build;
       s.active.delete(key);
     }

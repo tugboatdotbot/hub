@@ -127,13 +127,13 @@ const guide = [
 
 // A linked screen can request a recipe or a change, never supply the
 // contract, previous draft, household details or a provider.
-export function tabletRecipe(text: string, revise: boolean, signal: AbortSignal) {
+export function tabletRecipe(text: string, revise: boolean, signal: AbortSignal, onLogin?: (status: string) => void) {
   const rules = [
     revise ? changeGuide : guide,
     "This shared screen supports checklists, counters and briefings. Only weather, daylight and space readings are allowed.",
     "Set supported=false for private readings, window checks, unsupported schedules such as alternate days or any request you cannot satisfy in full.",
   ].join("\n");
-  return chatGptStructured(rules, revise ? changeSchema : schema, text, "applet", undefined, signal);
+  return chatGptStructured(rules, revise ? changeSchema : schema, text, "applet", undefined, signal, onLogin);
 }
 
 // This public brief must not include the idea, household or credentials.

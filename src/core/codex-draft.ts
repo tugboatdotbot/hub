@@ -137,13 +137,19 @@ export async function chatGptStatus(execute: Run = run): Promise<ChatGptStatus> 
 // The caller owns opt-in and local validation. Neither the connection nor the
 // prompt includes any history from another feature, user or request.
 export async function chatGptStructured(
-  instructions: string, schema: object, text: string, task: "applet" | "intent", execute: Run = run, signal?: AbortSignal
+  instructions: string, schema: object, text: string, task: "applet" | "intent", execute: Run = run, signal?: AbortSignal,
+  onLogin?: (status: ChatGptStatus) => void
 ): Promise<unknown> {
   const dir = await mkdtemp(join(tmpdir(), "meadow-request-"));
   const file = join(dir, "recipe.schema.json");
   try {
     signal?.throwIfAborted();
-    ensure((await checkLogin(execute, dir)) === "ready", signIn);
+    // A linked screen can share this request's check, never a previous
+    // request's result. Its grant must still be valid before sending text.
+    const status = await checkLogin(execute, dir);
+    signal?.throwIfAborted();
+    onLogin?.(status);
+    ensure(status === "ready", signIn);
     signal?.throwIfAborted();
     await writeFile(file, JSON.stringify(schema), { flag: "wx", mode: 0o600 });
     const prompt =

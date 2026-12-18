@@ -13,6 +13,7 @@ import { runningTimers } from "../src/core/timers.ts";
 import { hubRequest } from "../src/core/hub.ts";
 import { askAction, askState, offerInterpretation, updateScreens } from "../src/core/ask.ts";
 import { validateIntent } from "../src/core/ask-intent.ts";
+import { chatGptStructured } from "../src/core/codex-draft.ts";
 
 const registry=loadRegistry(fileURLToPath(new URL("../src/extensions",import.meta.url)));
 const tablet={phone:true,device:"visitor",person:null};
@@ -421,6 +422,48 @@ test("revoking the screen before generation or collection invalidates the reques
     assert.throws(()=>hubRequest(wall,tablet,"installWidget",{token:a.token,confirmed:true}));
     assert.deepEqual(wall.library.data.installs,{});
   }
+});
+
+test("linked creation and revision each check the current login once, before sending any text",async t=>{
+  const {provider,allow,start,call}=await creator(t);
+  await allow();
+  const commands:string[]=[];
+  let status="Logged in using ChatGPT";
+  const loginStarted=Promise.withResolvers<void>(),resume=Promise.withResolvers<void>();
+  const finished=Promise.withResolvers<void>();
+  Object.assign(provider,{
+    buildChecksLogin:true,
+    ready:async()=>{commands.push("extra login");return "ready";},
+    build:(text:string,edit:boolean,signal:AbortSignal,login:(s:string)=>void)=>
+      chatGptStructured("Test",{},text,"applet",async(args,_dir,input)=>{
+        commands.push(args[0]);
+        if(args[0]==="login"){
+          assert.equal(input,undefined);
+          if(status==="hold"){
+            loginStarted.resolve();
+            await resume.promise;
+            return "Logged in using ChatGPT";
+          }
+          return status;
+        }
+        assert.ok(input?.includes(text));
+        return JSON.stringify(edit?change:garden);
+      },signal,login).finally(()=>{if(status==="hold")finished.resolve();})
+  });
+  const preview=await call("widgetResult",{...await start("Make a garden checklist"),wait:true});
+  assert.ok(preview.token);
+  const revised=await call("widgetResult",{...await start("Pick basil",preview.token),wait:true});
+  assert.ok(revised.token);
+  status="Logged in using an API key";
+  await assert.rejects(start("Try a new checklist"),{code:"sign-in"});
+  status="hold";
+  const pending=start("Try again");
+  await loginStarted.promise;
+  await allow(false);await allow();
+  resume.resolve();
+  await assert.rejects(pending,{status:403});
+  await finished.promise;
+  assert.deepEqual(commands,["login","exec","login","exec","login","login"]);
 });
 
 test("a linked screen can cancel before the PC has returned a generation ID",async t=>{
