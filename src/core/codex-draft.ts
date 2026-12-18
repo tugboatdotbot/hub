@@ -66,10 +66,20 @@ export function windowsCodex(path: string, exists = existsSync) {
     const js = win32.join(dir, "node_modules", "@openai", "codex", "bin", "codex.js");
     if (exists(win32.join(dir, "codex.cmd")) && exists(js)) return { file: process.execPath, prefix: [js] };
   }
-  throw Error(signIn);
+  throw Object.assign(Error(signIn), { code: "ENOENT" });
 }
 
 type Run = (args: string[], dir: string, input?: string) => Promise<string>;
+export type ChatGptStatus = "ready" | "missing" | "signed-out" | "api-key" | "unavailable";
+
+// Never return CLI output to a browser. Even a status check can print part of
+// an API key. Fail closed on conflicting messages or an unfamiliar login type.
+function loginMethod(report: string): ChatGptStatus {
+  if (/\bAPI[ -]key\b/i.test(report)) return "api-key";
+  if (/^Not logged in\s*$/im.test(report)) return "signed-out";
+  return /^Logged in using ChatGPT\s*$/im.test(report) ? "ready" : "unavailable";
+}
+
 const run: Run = (args, dir, input) =>
   new Promise((resolve, reject) => {
     const fail = () => reject(new Error(input === undefined ? signIn : unavailable));
@@ -87,6 +97,12 @@ const run: Run = (args, dir, input) =>
         encoding: "utf8",
       },
       (error, stdout, stderr) => {
+        if (error && input === undefined) {
+          // A signed-out CLI returns a nonzero exit status. A failed
+          // command must never enable access, even if it printed "ready".
+          if (error.code === "ENOENT") return reject(error);
+          if (loginMethod(stdout + "\n" + stderr) === "signed-out") return resolve("Not logged in");
+        }
         if (error) return fail();
         resolve(input === undefined ? stdout + "\n" + stderr : stdout);
       }
@@ -95,12 +111,33 @@ const run: Run = (args, dir, input) =>
     child.stdin?.end(input);
   });
 
+async function checkLogin(execute: Run, dir: string): Promise<ChatGptStatus> {
+  try {
+    return loginMethod(await execute(["login", "status"], dir));
+  } catch (error) {
+    return (error as NodeJS.ErrnoException)?.code === "ENOENT" ? "missing" : "unavailable";
+  }
+}
+
+// User-initiated local check only. No prompts, sign-in attempts or cached
+// authorization. Each actual request checks again in its own directory.
+export async function chatGptStatus(execute: Run = run): Promise<ChatGptStatus> {
+  let dir: string | undefined;
+  try {
+    dir = await mkdtemp(join(tmpdir(), "meadow-signin-"));
+    return await checkLogin(execute, dir);
+  } catch {
+    return "unavailable";
+  } finally {
+    if (dir) await rmdir(dir).catch(() => {});
+  }
+}
+
 export async function chatGptRecipe(instructions: string, schema: object, text: string, execute: Run = run) {
   const dir = await mkdtemp(join(tmpdir(), "meadow-draft-"));
   const file = join(dir, "recipe.schema.json");
   try {
-    const status = await execute(["login", "status"], dir);
-    ensure(/^Logged in using ChatGPT\s*$/im.test(status), signIn);
+    ensure((await checkLogin(execute, dir)) === "ready", signIn);
     await writeFile(file, JSON.stringify(schema), { flag: "wx", mode: 0o600 });
     const prompt =
       instructions +

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { authoringEnvironment, chatGptRecipe, windowsCodex } from "../src/core/codex-draft.ts";
+import { authoringEnvironment, chatGptRecipe, chatGptStatus, windowsCodex } from "../src/core/codex-draft.ts";
 import { modelEntry } from "../src/core/studio.ts";
 import { Library } from "../src/core/library.ts";
 import { openDatabase } from "../src/core/db.ts";
@@ -39,6 +39,48 @@ test("personal authoring never inherits provider keys, service addresses or home
   });
   assert.deepEqual(environment, { Path: "local", USERPROFILE: "home", TEMP: "temporary" });
 });
+test("setup checks the CLI locally and returns only the sign-in method", async () => {
+  for (const [report, expected] of [
+    ["Logged in using ChatGPT\r\n", "ready"],
+    ["Notice\nLogged in using ChatGPT\n", "ready"],
+    ["Not logged in", "signed-out"],
+    ["Logged in using an API key - demo…abcd", "api-key"],
+    ["Logged in using ChatGPT\nLogged in using an API key", "api-key"],
+    ["Logged in using ChatGPT\nNot logged in", "signed-out"],
+    ["Logged in using unknown credentials", "unavailable"],
+    ["", "unavailable"],
+  ]) {
+    let folder = "";
+    let calls = 0;
+    const status = await chatGptStatus(async (args, dir, text) => {
+      calls++;
+      assert.deepEqual(args, ["login", "status"]);
+      assert.equal(text, undefined);
+      assert.ok(existsSync(dir));
+      folder = dir;
+      return report;
+    });
+    assert.equal(status, expected);
+    assert.equal(calls, 1);
+    assert.ok(folder && !existsSync(folder));
+  }
+  for (const code of ["ENOENT", "EACCES", "ETIMEDOUT"]) {
+    const status = await chatGptStatus(async () => { throw Object.assign(Error("private details"), { code }); });
+    assert.equal(status, code === "ENOENT" ? "missing" : "unavailable");
+  }
+});
+
+test("successful setup does not authorize later requests after a sign-in change", async () => {
+  let checks = 0;
+  const cli = async (args: string[]) => {
+    assert.deepEqual(args, ["login", "status"]);
+    return ++checks === 1 ? "Logged in using ChatGPT" : "Logged in using an API key";
+  };
+  assert.equal(await chatGptStatus(cli), "ready");
+  await assert.rejects(chatGptRecipe("draft", {}, "private", cli), /Sign in/);
+  assert.equal(checks, 2);
+});
+
 test("refuse an API-key or signed-out CLI before sending any user text", async () => {
   for (const status of ["Not logged in", "Logged in using an API key"]) {
     let calls = 0;
