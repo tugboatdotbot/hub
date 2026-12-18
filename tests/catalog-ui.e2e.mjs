@@ -74,11 +74,11 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
     switch (action) {
       case "list": break;
       case "chatGptSetup": {
-        const enabled = login === "ready" && (params.enabled ?? state.provider.includes("ChatGPT"));
+        const enabled = login === "ready" && (params.enabled ?? (params.open || state.provider.includes("ChatGPT")));
         state.provider = enabled ? "Cloud · ChatGPT via Codex on this PC" : "Offline templates";
         return r.fulfill({ json: { enabled, provider: state.provider, status: params.enabled === false ? "off" : login } });
       }
-      case "draft": case "import":
+      case "starter": case "draft": case "import":
         return r.fulfill({ json: { item: recipe, similar: ["plant"], checks: ["Uses local time", "No external access"], why: "A timed card fits your daily routine." } });
       case "install": {
         const i = chosen ?? structuredClone(recipe);
@@ -150,7 +150,7 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await page.getByLabel("All categories").selectOption("Travel");
   check("clear resets other filters", await page.locator(".item").count() === 1);
   await click("Clear filters");
-  await link("Create with AI").tap();
+  await link("Create an applet").tap();
   await heading("Create with AI");
   const prompt = page.getByLabel("Describe your idea");
   await prompt.fill("Remind me to water my plants at 6 pm");
@@ -158,9 +158,11 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
     calls.length === 1 && (await prompt.inputValue()).endsWith("6 pm"));
   await t.shot("create", page);
   fail = "draft";
-  await click("Create draft");
-  check("a failed request keeps the prompt", await page.getByRole("alert").isVisible() && Boolean(await prompt.inputValue()));
-  await click("Create draft");
+  await click("Create with AI");
+  await page.getByText("No new draft was created").waitFor();
+  check("a failed request keeps the prompt without falling back to a template", await page.getByRole("alert").isVisible() &&
+    Boolean(await prompt.inputValue()) && calls.at(-1).params.via === "ai" && !calls.some(c => c.action === "starter"));
+  await click("Try again");
   await heading("Plant care");
   const frame = page.frameLocator("iframe");
   await frame.getByText("Plant care").waitFor();
@@ -284,45 +286,25 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await link("Create an applet").tap();
   await heading("Create an applet");
   await fit("small phone creator");
-  check("offline provider is identified", /locally/.test(await page.locator("#prompt-note").innerText()));
+  check("offline mode is identified before an idea can be typed", await page.getByText("AI unavailable here").isVisible() &&
+    !await prompt.count() && !await button("Create draft").count());
   await page.setViewportSize({ width: 375, height: 760 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  check("first phone view includes Create draft and a template", await button("Create draft").evaluate(b =>
-    b.getBoundingClientRect().bottom <= innerHeight && document.querySelector(".example").getBoundingClientRect().top < innerHeight));
+  check("first phone view includes both choices and a template", await page.locator(".example").first().evaluate(b =>
+    b.getBoundingClientRect().bottom <= innerHeight && document.querySelector(".ai-panel").getBoundingClientRect().top < innerHeight));
   await t.shot("phone-create", page);
   const beforeEmpty = calls.length;
-  await click("Create draft");
-  check("an empty request suggests a template without a call",
-    calls.length === beforeEmpty && await prompt.evaluate(node => /template/.test(node.validationMessage)));
   await click("Daily reminder Remind me to stretch at 4 pm");
   await page.waitForURL("**#draft");
-  await link("Edit request").click();
+  check("template selection needs one request with a fixed ID", calls.length === beforeEmpty+1 &&
+    calls.at(-1).action === "starter" && JSON.stringify(calls.at(-1).params) === '{"id":"reminder"}');
+  await link("Back to creator").click();
   await heading("Create an applet");
-  check("an example can be edited directly", await prompt.inputValue() === "Remind me to stretch at 4 pm");
   await click("Counter Count cups of tea");
   await page.waitForURL("**#draft");
-  check("an empty form also opens an offline template in one tap",
-    calls.at(-1).params.offline && calls.at(-1).params.prompt === "Count cups of tea");
-  await link("Edit request").click();
-  await heading("Create an applet");
-  check("Edit request offers the latest starter when there was no original idea",
-    await prompt.inputValue() === "Count cups of tea");
-  await click("Create draft");
-  await page.waitForURL("**#draft");
-  check("a templates-only form always requests offline processing", calls.at(-1).params.offline === true);
-  await link("Edit request").click();
-  await heading("Create an applet");
-  let release;
-  holdDraft = new Promise((resolve) => { release = resolve; });
-  await page.locator("textarea").fill("Feed the dog");
-  await button("Create draft").click();
-  await page.locator("main[aria-busy=true]").waitFor();
-  check("pending request keeps a stable input", await page.locator("textarea").evaluate((field) => field.readOnly));
+  check("switching starters never reuses the previous one", calls.at(-1).params.id === "counter");
   await link("Sources").click();
   await heading("Sources");
-  release();
-  await idle();
-  check("late draft cannot interrupt another page", await page.getByRole("heading", { name: "Sources" }).isVisible());
   state.provider = "Local model · Sample";
   state.items.push(item("custom", "<i>My list</i>", "A household list with a very long name.", "applet", "Planning"));
   fail = "list";
@@ -331,9 +313,20 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await link("Browse").click();
   await heading("<i>My list</i>");
   check("retry loads catalog names as text", !await page.locator("h3 i").count());
-  await link("Create with AI").click();
+  await link("Create an applet").click();
   await heading("Create with AI");
   check("local provider needs no cloud disclosure", /Local model/.test(await page.locator(".provider").innerText()) && /locally/.test(await page.locator("#prompt-note").innerText()));
+  let release;
+  holdDraft = new Promise((resolve) => { release = resolve; });
+  await prompt.fill("Feed the dog");
+  await button("Create with AI").click();
+  await page.locator("main[aria-busy=true]").waitFor();
+  check("pending request keeps a stable input", await prompt.evaluate(field => field.readOnly));
+  await link("Sources").click();
+  await heading("Sources");
+  release();
+  await idle();
+  check("late draft cannot interrupt another page", await page.getByRole("heading", { name: "Sources" }).isVisible());
   await link("Browse").tap();
   await heading("Applet catalog");
   await page.locator('.item[href="#item/air"]').tap();
@@ -349,75 +342,92 @@ await runCheck({ id: "catalog-ui", shots: "previews/v0.2/catalog", brain: { lan:
   await page.goto(t.brain.url + "catalog#create");
   await page.reload();
   await heading("Create an applet");
-  check("a linked phone sees only templates for a personal PC connection", (await page.locator(".provider").innerText()).includes("Offline"));
-  check("a linked screen cannot see account setup", !await page.locator(".chatgpt-setup").count());
-  await page.locator("textarea").fill("Make a garden checklist");
-  await click("Create draft");
+  check("a linked phone sees only templates for a personal PC connection", await page.getByText("AI unavailable here").isVisible());
+  check("a linked screen cannot check PC sign-in or trigger personal creation",
+    !await button("Check again").count() && !await prompt.count() && !calls.some(c=>c.action==="chatGptSetup"));
+  await click("Counter Count cups of tea");
   await page.waitForURL("**#draft");
-  check("the linked form sends only an offline request", calls.at(-1).params.offline && !calls.at(-1).params.via);
+  check("the linked form sends only a template ID", calls.at(-1).action === "starter" && calls.at(-1).params.id === "counter");
   paired = false;
+  state.provider = "Offline templates";
+  const before = calls.length;
   await page.goto(t.brain.url + "catalog#create");
   await page.reload();
   await heading("Create with AI");
-  await page.locator("textarea").fill("Make a garden checklist");
-  await click("Create with ChatGPT");
-  await page.waitForURL("**#draft");
-  check("personal creation explicitly targets the account", calls.at(-1).params.via === "chatgpt");
-  await page.goto(t.brain.url + "catalog#create");
-  const ideaField = page.getByLabel("Describe your idea");
-  await ideaField.fill("Another offline checklist");
-  await click("Use offline templates");
-  await page.waitForURL("**#draft");
-  check("the offline button makes no personal request", calls.at(-1).params.offline && !calls.at(-1).params.via &&
-    calls.at(-1).params.prompt === "Another offline checklist");
-  await link("Edit request").click();
-  await click("Counter Count cups of tea");
-  await page.waitForURL("**#draft");
-  const example = calls.at(-1).params;
-  check("examples use only the example text offline, even with a personal connection",
-    example.prompt === "Count cups of tea" && example.offline && !example.via);
-  await link("Edit request").click();
-  check("an example preserves the typed idea", await ideaField.inputValue() === "Another offline checklist");
+  const panel=page.locator(".ai-panel");
+  await button("Check again").waitFor();
+  check("missing Codex gives a local next step before typing",
+    /couldn’t find Codex/.test(await panel.innerText()) && !await prompt.count());
   await page.setViewportSize({ width: 1280, height: 850 });
-  await click("Turn off ChatGPT");
-  const exact = "  Make a garden checklist\nfor Saturday  ";
-  await ideaField.fill(exact);
-  check("setup is optional and explains the session and plan before sending",
-    await button("Create draft").isVisible() && /until you stop this home/.test(await page.locator(".chatgpt-setup").innerText()) &&
-    /plan’s limits/.test(await page.locator(".chatgpt-setup").innerText()));
   await t.shot("chatgpt-off", page);
-  const start = calls.length;
-  await click("Use ChatGPT");
-  check("missing Codex gives a local next step", /couldn’t find Codex/.test(await page.locator("#chatgpt-status").innerText()));
   for (const [status, message] of [["api-key", /API key/], ["unavailable", /couldn’t check/], ["signed-out", /sign in with ChatGPT/]]) {
     login = status;
     await click("Check again");
-    check(status + " leaves offline creation and the exact idea available",
-      message.test(await page.locator("#chatgpt-status").innerText()) && await button("Create draft").isVisible() &&
-      await ideaField.inputValue() === exact && !await button("Create with ChatGPT").count());
+    await panel.getByText(message).waitFor();
+    check(status + " offers manual templates only",
+      await button("Counter Count cups of tea").isVisible() && !await prompt.count() && !await button("Create with ChatGPT").count());
   }
   await t.shot("chatgpt-help", page);
   await page.setViewportSize({ width: 320, height: 650 });
   await fit("ChatGPT sign-in help");
   login = "ready";
   await click("Check again");
-  check("a successful recheck waits for consent", await button("Use ChatGPT").isVisible() && !await button("Create with ChatGPT").count());
-  await click("Use ChatGPT");
+  await button("Create with ChatGPT").waitFor();
+  check("successful recheck needs no enable step", !await button("Use ChatGPT").count() && await prompt.isVisible());
   await fit("ChatGPT controls");
   await page.setViewportSize({ width: 1280, height: 850 });
-  check("one click enables a ready host without sending the idea", await button("Create with ChatGPT").isVisible() &&
-    await button("Use offline templates").isVisible() && await ideaField.inputValue() === exact &&
-    calls.slice(start).every(x => x.action === "chatGptSetup" && Object.keys(x.params).every(k => k === "enabled")));
+  await page.reload();
+  await button("Create with ChatGPT").waitFor();
+  const exact = "  Make a garden checklist\nfor Saturday  ";
+  await prompt.fill(exact);
+  check("opening and typing send no user text", calls.slice(before).every(c => c.action==="list" ||
+    (c.action==="chatGptSetup" && JSON.stringify(c.params)==='{"open":true}')));
+  check("the user sees where the idea goes and which plan is used", /plan’s limits/.test(await panel.innerText()));
   await t.shot("chatgpt-on", page);
-  await click("Use offline templates");
+  await click("Counter Count cups of tea");
   await page.waitForURL("**#draft");
+  check("template selection with a signed-in account is still local",
+    calls.at(-1).action === "starter" && !calls.at(-1).params.via && !calls.at(-1).params.prompt);
+  await link("Back to creator").click();
+  check("an example preserves the typed idea", await prompt.inputValue()===exact);
+  const start=calls.length;
+  fail="draft";
+  await click("Create with ChatGPT");
+  await page.getByText("No new draft was created").waitFor();
+  check("service failure preserves text and makes no automatic second request", await prompt.inputValue()===exact &&
+    calls.length===start+1 && calls.at(-1).params.via==="chatgpt" && !await page.locator("iframe").count());
+  await click("Try again");
+  await page.waitForURL("**#draft");
+  check("retry explicitly uses the same account and prompt", calls.at(-1).params.via==="chatgpt" && calls.at(-1).params.prompt===exact.trim());
   await page.getByLabel("What would you change?").fill("Add a pot");
+  const beforeRevision = calls.length;
+  fail = "draft";
+  await click("Revise with ChatGPT");
+  await page.getByText("Your draft is unchanged").waitFor();
+  check("failed revision retains the draft and never retries by itself",
+    calls.length === beforeRevision+1 && calls.at(-1).params.revise &&
+    await page.getByLabel("What would you change?").inputValue() === "Add a pot" && await button("Try again").isVisible());
+  await fit("revision error and retry");
+  await link("Check sign-in").click();
+  await button("Create with ChatGPT").waitFor();
+  await page.locator("a.resume").click();
+  check("checking the account never resends the change", calls.length === beforeRevision+2 &&
+    calls.at(-1).action === "chatGptSetup" && await page.getByLabel("What would you change?").inputValue() === "Add a pot");
   await link("Edit request").click();
   await click("Turn off ChatGPT");
-  check("turning off sends no idea and keeps the text", calls.at(-1).params.enabled === false &&
-    await ideaField.inputValue() === exact && await button("Create draft").isVisible());
+  await button("Use ChatGPT").waitFor();
+  check("turning off sends no idea and keeps the text", calls.at(-1).params.enabled===false &&
+    await page.getByLabel("Your idea",{exact:true}).inputValue()===exact && !await button("Create with ChatGPT").count());
   await page.locator("a.resume").click();
-  check("an unsent revision is recoverable after turning off", await page.getByLabel("What would you change?").inputValue() === "Add a pot" &&
+  check("an unsent revision is recoverable after turning off", await page.getByLabel("What would you change?").inputValue()==="Add a pot" &&
     !await button("Revise with ChatGPT").count());
+  await link("Edit request").click();
+  await click("Counter Count cups of tea");
+  await click("Replace draft");
+  await click("Install");
+  await page.waitForURL("**#installed");
+  await link("Browse").click();
+  await link("Create an applet").click();
+  check("installing a template keeps the unrelated idea", await prompt.inputValue() === exact);
   check("no page errors", !errors.length, errors.join(" "));
 });

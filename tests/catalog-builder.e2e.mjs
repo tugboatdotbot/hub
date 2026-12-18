@@ -52,8 +52,11 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   const before = await list();
   const miss = "  Show live train arrivals\nfor the station  ";
   await form.fill(miss);
-  await button("Use offline templates").click();
-  await page.getByRole("group", { name: /offline template/i }).waitFor();
+  await button("Counter Count cups of tea").click();
+  await label("Title").waitFor();
+  t.check("a template ignores the idea and never calls a provider", !calls.length && await label("Title").inputValue() === "Cups of tea");
+  await page.getByRole("link", { name: "Back to creator" }).click();
+  await form.waitFor();
   await button("Use an AI chat").click();
   await page.getByRole("dialog").getByText("Import", { exact: true }).click();
   await label("Recipe JSON").fill(JSON.stringify({ ...recipe, script: "reject" }));
@@ -64,7 +67,7 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
     await form.inputValue() === miss && !calls.length);
   await form.fill(idea);
   t.check("typing an idea makes no request", !calls.length);
-  await button("Create draft").click();
+  await button("Create with AI").click();
   await sample.getByText("Green towel").waitFor();
   t.check("a model draft combines chosen days, exact tasks, weather and sunset",
     await clock.inputValue() === "16:15" && await tasks.inputValue() === recipe.items.join("\n") &&

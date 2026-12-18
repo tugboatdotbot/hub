@@ -384,6 +384,7 @@ export function starterEntry(id: unknown): Entry {
         config: { title: "Stretch", time: "16:00", items: ["Stretch"] } });
     case "counter":
       return checkEntry({ recipe: recipe("counter", "count"), config: { title: "Cups of tea" } });
+    case "plants":
     case "morning":
     case "windows": {
       const r = picks.find(p => p.topic === id)!;

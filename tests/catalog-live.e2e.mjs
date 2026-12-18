@@ -32,11 +32,11 @@ await runCheck({ id: "catalog-live", shots: "previews/v0.2/library", brain: { la
   t.check("sharing starts off", !list.autoShare && !list.remote);
   await t.shot("catalog", page);
   await page.goto(t.brain.url + "catalog#create");
-  await page.locator("textarea").fill("Remind me to water my plants at 6 pm");
-  await btn("Create draft");
+  await btn("Plant care Check the soil and water plants");
   const sample = page.frameLocator("iframe");
   await sample.getByText("Plant care", { exact: true }).waitFor();
   await page.getByLabel("Title", { exact: true }).fill("Kitchen herbs");
+  await page.getByLabel("Time", { exact: true }).fill("18:00");
   await page.getByLabel("List items, one per line").fill("Check the basil\nWater the mint");
   await sample.getByText("Kitchen herbs", { exact: true }).waitFor();
   t.check("preview is private until confirmed", !(await t.state()).library.cards.length);
@@ -126,57 +126,50 @@ await runCheck({ id: "catalog-live", shots: "previews/v0.2/library", brain: { la
   await api("remove", { id: x.id });
   await wall.waitForFunction(() => !window.__shell.state().library.cards.length, null, { timeout: 5000 });
   t.check("removal clears Today and the scheduled card", !(await t.state()).signals["library-" + x.id]);
-  await page.goto(t.brain.url + "catalog#create");
   const idea = "  Show live train arrivals\nfor the station  ";
-  const field = page.getByLabel("Describe your idea");
-  await field.fill(idea);
-  await btn("Create draft");
-  const help = page.getByRole("group", { name: /offline template/i });
-  await help.waitFor();
-  t.check("a template miss offers local help without losing the idea", await field.inputValue() === idea &&
-    await help.evaluate((el) => document.activeElement === el) && !await page.getByRole("alert").isVisible());
+  await page.evaluate(async words => (await import("/shell/hub-voice.js")).sendIdea(words), idea);
+  await page.waitForURL("**/catalog#create");
+  const field = page.getByLabel("Your idea", { exact:true });
+  t.check("an offline handoff shows the exact idea and explains why AI is unavailable",
+    await field.inputValue() === idea && await page.getByText("AI unavailable here").isVisible() &&
+    !await page.getByRole("button", { name:"Create draft" }).count());
   await btn("Checklist Make a checklist with keys and wallet");
   t.check("an example opens an editable preview without installing", await page.getByLabel("List items, one per line").inputValue() === "keys\nwallet" &&
     !(await t.state()).library.cards.length);
-  await page.getByRole("link", { name: "Edit request" }).click();
+  await page.getByRole("link", { name: "Back to creator" }).click();
   t.check("returning from a preview restores the exact idea", await field.inputValue() === idea);
-  await btn("Create draft");
-  await btn("Edit idea");
-  await field.fill("Make a reminder to stretch at 4 pm");
-  t.check("editing clears the old hint", !await help.isVisible());
-  await btn("Create draft");
-  t.check("the reworded reminder reaches review", await page.getByLabel("Time", { exact: true }).inputValue() === "16:00");
+  await btn("Daily reminder Remind me to stretch at 4 pm");
+  t.check("the explicit reminder starter reaches review", await page.getByLabel("Time", { exact: true }).inputValue() === "16:00");
   const edited = page.getByLabel("Title", { exact: true });
   await edited.fill("Afternoon stretch");
   await btn("Friday");
-  await page.getByRole("link", { name: "Edit request" }).click();
+  await page.getByRole("link", { name: "Back to creator" }).click();
   await btn("Counter Count cups of tea");
   await btn("Keep draft");
   await page.getByRole("link", { name: "Resume draft · Afternoon stretch" }).click();
   t.check("backing out of replacement keeps title and weekday edits",
     await edited.inputValue() === "Afternoon stretch" &&
     await page.getByRole("button", { name: "Friday" }).getAttribute("aria-pressed") === "false");
-  await page.getByRole("link", { name: "Edit request" }).click();
-  await field.fill("Make a shopping list for milk and eggs");
-  await btn("Create draft");
+  await page.getByRole("link", { name: "Back to creator" }).click();
+  await btn("Checklist Make a checklist with keys and wallet");
   await btn("Replace draft");
-  t.check("only explicit replacement opens the new list without installing",
-    await page.getByLabel("List items, one per line").inputValue() === "milk\neggs" &&
-    !(await t.state()).library.cards.length);
-  await page.getByRole("link", { name: "Edit request" }).click();
+  const items = page.getByLabel("List items, one per line");
+  t.check("replacement uses the chosen template without parsing the idea", await items.inputValue() === "keys\nwallet");
+  await items.fill("milk\neggs");
+  await sample.getByText("eggs", {exact:true}).waitFor();
+  t.check("editing the checklist preserves both items without installing",
+    await items.inputValue() === "milk\neggs" && !(await t.state()).library.cards.length);
+  await page.getByRole("link", { name: "Back to creator" }).click();
   await field.fill("Show train times");
-  await btn("Create draft");
-  await help.waitFor();
   t.check("train times never become a counter", await field.inputValue() === "Show train times" && !await page.locator("iframe").count());
   await field.fill(idea);
-  await btn("Create draft");
-  await help.waitFor();
   await btn("Use an AI chat");
   const guide = await page.getByLabel("Instructions for an AI chat").inputValue();
   t.check("chat instructions have the contract only", guide.includes("Schema") && !guide.includes("train arrivals"));
   await page.getByRole("dialog").getByText("Import", { exact: true }).click();
   await page.getByLabel("Recipe JSON").fill('{"invalid":true}');
   await btn("Review import");
+  await btn("Replace draft");
   await page.getByRole("alert").waitFor();
   await page.getByRole("link", { name: "Back to your idea" }).click();
   t.check("failed import restores the exact idea and clears the old error",
@@ -186,6 +179,7 @@ await runCheck({ id: "catalog-live", shots: "previews/v0.2/library", brain: { la
   const raw = readFileSync(new URL("../src/core/garden.json", import.meta.url), "utf8");
   await page.getByLabel("Recipe JSON").fill("```json\n" + raw + "```");
   await btn("Review import");
+  await btn("Replace draft");
   await sample.getByText("Evening garden walk", { exact: true }).waitFor();
   t.check(
     "an AI chat draft can be imported, customized and previewed without a key",

@@ -85,9 +85,10 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
     (await ctx.request.get(origin+"/catalog",{headers:{Authorization:"Bearer "+token}})).status()===403);
   await button(host,"Open in Applets").click();
   await host.waitForURL("**/catalog#create");
-  t.check("the PC editor receives only the corrected idea",await host.getByLabel("Describe your idea").inputValue()===prompt+" charger");
-  await button(host,"Create draft").click();
-  await host.frameLocator("iframe").getByText("Packing checklist",{exact:true}).waitFor();
+  t.check("the PC editor receives only the corrected idea",await host.getByLabel("Your idea",{exact:true}).inputValue()===prompt+" charger");
+  await button(host,"Checklist Make a checklist with keys and wallet").click();
+  await host.getByLabel("List items, one per line").fill("keys\nwallet\nphone charger");
+  await host.frameLocator("iframe").getByText("phone charger",{exact:true}).waitFor();
   await host.getByLabel("Title",{exact:true}).fill("Before we leave");
   t.check("the draft can still be abandoned",!(await t.state()).library.cards.length);
   await button(host,"Install").click();
@@ -143,7 +144,9 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   await host.locator("#words").fill("Build a widget that counts cups of coffee");
   await button(host,"Go").click();
   await host.waitForURL("**/catalog#create");
-  await button(host,"Create draft").click();
+  t.check("offline counter creation keeps the request for reference",await host.getByLabel("Your idea",{exact:true}).inputValue()==="Build a widget that counts cups of coffee");
+  await button(host,"Counter Count cups of tea").click();
+  await host.getByLabel("Title",{exact:true}).fill("Cups of coffee");
   await host.frameLocator("iframe").getByText("Cups of coffee",{exact:true}).waitFor();
   await button(host,"Install").click();
   await host.waitForURL("**#installed");

@@ -11,8 +11,8 @@ const status = { fresh: "Up to date", missing: "Unavailable", stale: "Out of dat
 const reviewState = { pending: "Pending review", approved: "Approved", rejected: "Declined", sent: "Sent for review" };
 const filters = () => ({ search: "", kind: "", category: "" });
 const choices = { browse: filters(), installed: filters() };
-let data, draft, busy = false, noticeTimer, route = "", promptText = "", starterText = "", jsonText = "";
-let origin = "browse", lastCard, draftSource, scroll = 0, view = 0;
+let data, draft, busy = false, noticeTimer, route = "", promptText = "", jsonText = "";
+let origin = "browse", lastCard, draftSource, draftInput, scroll = 0, view = 0;
 
 // Never interpret item, prompt or bundle text as markup.
 function el(tag, cls = "", ...children) {
@@ -41,7 +41,7 @@ const back = (page) => link("Back to " + pages[page], page, "back", "plain backl
 const find = (id) => data.items.find((item) => item.id === id);
 const itemLink = (item) => "item/" + encodeURIComponent(item.id);
 const providerName = () => window.MEADOW_PHONE && data.provider?.includes("ChatGPT via Codex") ? "Offline templates" : (data.provider || "Offline templates");
-const createLabel = () => providerName().startsWith("Offline") ? "Create an applet" : "Create with AI";
+const createLabel = "Create an applet";
 const missing = (f) => !f || ["missing", "stale", "error"].includes(f.status);
 function sourcesFor(item) {
   return (item.requires ?? []).map((id) => data.feeds.find((f) => f.id === id) ?? { id, name: id, status: "missing" });
@@ -107,7 +107,12 @@ function change(method, params, message, destination) {
     data = received(await request(method, params));
     if (method === "install") {
       choices.installed = filters();
-      if (start === "draft") { draft = null; promptText = ""; starterText = ""; jsonText = ""; }
+      if (start === "draft") {
+        // Installing a template must not discard a separate idea or import.
+        if (draftInput === promptText && draftSource === "create") promptText = "";
+        if (draftInput === jsonText && draftSource === "import") jsonText = "";
+        draft = draftInput = null;
+      }
     }
     if (route === start && destination && destination !== route) {
       history.replaceState(null, "", "#" + destination);
@@ -128,7 +133,7 @@ function hero() {
   return el("section", "hero", valley(),
     el("div", "hero-copy", el("h1", "", "Applet catalog"),
       text("Find something for your home or make your own."),
-      el("div", "actions", link(createLabel(), "create", "spark", "primary"), link("Import", "import", "import", "secondary"))));
+      el("div", "actions", link(createLabel, "create", "spark", "primary"), link("Import", "import", "import", "secondary"))));
 }
 
 function itemCard(item, installedOnly) {
@@ -200,7 +205,7 @@ function library(installed) {
     if (!matches.length) {
       results.append(el("div", "empty", icon("search"), el("h2", "", filtering ? "No matches" : "Nothing here yet"),
         filtering ? text("Try another search or clear your filters.") : text("Create a draft or import a Meadow recipe."),
-        filtering ? reset : link(createLabel(), "create", "spark")));
+        filtering ? reset : link(createLabel, "create", "spark")));
     } else if (filtering) group("Results", matches);
     else if (installed) {
       group("Updates available", matches.filter((i) => i.update));
@@ -254,15 +259,15 @@ function sources() {
     attr(el("a", "button quiet", "Open settings", icon("arrow")), { href: "/settings" })));
 }
 
-// Each starter opens the same editable, offline preview, even after typing.
+// The server selects a fixed plan from this ID. The examples are display text only.
 const starters = [
-  ["Checklist", "Make a checklist with keys and wallet", "list"],
-  ["Daily reminder", "Remind me to stretch at 4 pm", "clock"],
-  ["Counter", "Count cups of tea", "star"],
-  ["Morning briefing", "See the event count and forecast", "sun", "Morning briefing"],
-  ["Window check", "Good time to open the windows?", "window"],
+  ["checklist", "Checklist", "Make a checklist with keys and wallet", "list"],
+  ["reminder", "Daily reminder", "Remind me to stretch at 4 pm", "clock"],
+  ["counter", "Counter", "Count cups of tea", "star"],
+  ["plants", "Plant care", "Check the soil and water plants", "garden"],
+  ["morning", "Morning briefing", "See the event count and forecast", "sun"],
+  ["windows", "Window check", "Good time to open the windows?", "window"],
 ];
-
 function replacingDraft(proceed) {
   const edited = draft?.edits && JSON.stringify(draft.edits) !== JSON.stringify(draft.item.config);
   if (!edited && !draft?.previous && !draft?.followUp?.trim() && !draft?.pasted?.trim()) return proceed();
@@ -295,183 +300,209 @@ function chatInstructions() {
   });
 }
 import { dictation, takeIdea } from "/shell/hub-voice.js";
-let signInStatus;
-function chatGptSetup(enabled) {
-  const help = {
-    missing: "Hub couldn’t find Codex on this PC. Install Codex and sign in with ChatGPT, then check again.",
-    "signed-out": "Open Codex on this PC and sign in with ChatGPT, then check again.",
-    "api-key": "Codex is using an API key. Sign in to Codex with ChatGPT to use your plan here.",
-    unavailable: "Hub couldn’t check Codex. Make sure Codex opens on this PC, then check again.",
+
+// Readiness never sends a prompt. Keep the template buttons usable while a
+// PC checks its CLI. A late reply cannot replace a different page or draft.
+function ideaPanel() {
+  const box = el("section", "panel compose ai-panel");
+  const heading = attr(el("h2", "", "Create with AI"), { id: "ai-heading" });
+  box.setAttribute("aria-labelledby", heading.id);
+  const state = attr(el("div", "provider"), { role: "status", tabindex: -1 });
+  const content = el("div", "ai-content");
+  box.append(heading, state, content);
+  const canCheck = data.chatGptSetup && !window.MEADOW_PHONE;
+  const messages = {
+    missing: "Hub couldn’t find Codex on this PC. Install the Codex CLI and sign in with ChatGPT. Then check again.",
+    "signed-out": "Open Codex on this PC and sign in with ChatGPT. Then check again here.",
+    "api-key": "Codex is using an API key. Sign in with ChatGPT in Codex to use your plan here.",
+    unavailable: "Hub couldn’t check the Codex sign-in. Make sure Codex opens on this PC, then check again.",
+    off: "You turned off ChatGPT for applets. You can turn it back on here.",
   };
-  const problem = help[signInStatus];
-  const update = (turnOn) => {
-    void run(turnOn === false ? "Turning off ChatGPT…" : "Checking Codex sign-in on this PC…", async current => {
-      // No idea, draft or chat history belongs in a sign-in check.
-      const result = await request("chatGptSetup", turnOn === undefined ? {} : { enabled: turnOn });
-      data.provider = result.provider;
-      signInStatus = result.status;
-      if (!current()) return;
-      render(false);
-      const status = $("chatgpt-status");
-      status.focus({ preventScroll: true });
-      if (status.getBoundingClientRect().bottom > innerHeight) status.scrollIntoView({ block: "center" });
-    });
-  };
-  const title = enabled ? "ChatGPT is on until you stop this home"
-    : problem ? "ChatGPT is off"
-    : signInStatus === "ready" ? "Signed in to Codex with ChatGPT" : "Create with your ChatGPT plan";
-  return el("section", "chatgpt-setup",
-    attr(el("div", "", el("strong", "", title),
-      problem && text(problem + " You can still create offline.", "prompt-note"),
-      !enabled && !problem && text("Setup only checks Codex sign-in on this PC. ChatGPT stays on until you stop this home.", "prompt-note")),
-      { id: "chatgpt-status", role: "status", tabindex: -1 }),
-    !enabled && !problem && text("Only Create or Revise with ChatGPT sends your words and Hub’s instructions. Each request counts toward your plan’s limits.", "prompt-note"),
-    el("div", "actions",
-      enabled && button("Turn off ChatGPT", () => update(false)),
-      !enabled && !problem && button("Use ChatGPT", () => update(true), "spark", "secondary"),
-      (enabled || problem) && button("Check again", () => update(), "refresh", enabled ? "plain" : "secondary")));
+  function say(message, glyph = "info") {
+    state.replaceChildren(icon(glyph), el("span", "", message));
+  }
+  async function check(params, focus = true) {
+    const initial = view;
+    say("Checking ChatGPT on this PC…", "refresh");
+    content.replaceChildren(text("Only the local Codex sign-in is checked. No idea is sent.", "prompt-note"));
+    let result;
+    try { result = await request("chatGptSetup", params); }
+    catch { result = { status: "unavailable", provider: "Offline templates" }; }
+    if (view !== initial || !box.isConnected) return;
+    data.provider = result.provider;
+    show(result.enabled ? "ready" : result.status);
+    if (focus) state.focus({ preventScroll: true });
+  }
+  function show(status) {
+    const provider = providerName();
+    const chatgpt = provider.includes("ChatGPT via Codex");
+    const ready = !provider.startsWith("Offline") && (!canCheck || status === "ready");
+    content.replaceChildren();
+    if (ready) {
+      say(chatgpt ? "ChatGPT ready on this PC" : provider, provider.startsWith("Cloud") ? "cloud" : "locked");
+    } else {
+      const off = status === "off";
+      say(off ? "ChatGPT is off" : canCheck ? "ChatGPT needs attention" : "AI unavailable here", "locked");
+      const reason = canCheck ? messages[status] || messages.unavailable : window.MEADOW_PHONE
+        ? "Use Create with AI on the PC running this home. You can edit a template here."
+        : "Open a saved home on an online PC to use ChatGPT. Templates work here without AI.";
+      content.append(text(reason));
+      if (canCheck) content.append(button(off ? "Use ChatGPT" : "Check again",
+        () => check(off ? { enabled: true } : { open: true }), off ? "spark" : "refresh", "secondary"));
+    }
+    // Keep a handed-off or edited idea visible even after a failed check.
+    // A new empty input belongs only to a ready provider.
+    if (ready || promptText) {
+      const field = attr(el("textarea"), {
+        rows: 4, maxlength: 1200, required: "", "aria-describedby": "prompt-note",
+        placeholder: "For swim practice on Tuesdays at 4 pm, remind us to pack goggles and a towel. Show sunset too.",
+      });
+      field.value = promptText;
+      const form = el("form", "idea-form");
+      const speak = el("button", "secondary");
+      const hint = el("p", "prompt-note");
+      const controls = el("div", "actions", speak);
+      const note = !ready ? "Your idea stays in this tab. Templates start with their own examples."
+        : chatgpt ? "Create with ChatGPT sends this idea and Hub’s instructions through Codex. It uses your plan’s limits. Leave out private details."
+        : provider.startsWith("Cloud") ? "Creating a draft sends this text to your configured cloud AI. Leave out private details."
+        : "Your idea is processed locally.";
+      form.append(label(ready ? "Describe your idea" : "Your idea", field),
+        attr(text(note, "prompt-note"), { id: "prompt-note" }), controls, hint);
+      content.append(form);
+      dictation(field, speak, hint);
+      const submit = action(chatgpt ? "Create with ChatGPT" : "Create with AI", () => {}, "spark");
+      const sendLabel = submit.textContent;
+      submit.type = "submit";
+      if (ready) controls.append(submit);
+      const failure = attr(el("div", "callout"), { hidden: "", role: "alert" });
+      form.append(failure);
+      field.oninput = () => {
+        promptText = field.value;
+        field.setCustomValidity("");
+        failure.hidden = true;
+        error("");
+      };
+      form.onsubmit = e => {
+        e.preventDefault();
+        if (busy || !ready) return;
+        if (!field.value.trim()) { field.setCustomValidity("Describe your idea first."); field.reportValidity(); return; }
+        const params = { prompt: field.value.trim(), via: chatgpt ? "chatgpt" : "ai" };
+        replacingDraft(() => {
+          failure.hidden = true;
+          openDraft("draft", params, err => {
+            const reason = err.message || "The AI service is unavailable.";
+            const retry = button("Try again", () => form.requestSubmit(submit), "refresh", "secondary");
+            retry.setAttribute("aria-description", sendLabel + " using this idea again");
+            failure.replaceChildren(el("strong", "", "No new draft was created"), text(reason),
+              el("div", "actions", retry, canCheck && button("Check sign-in", () => check({ open:true }), "locked", "plain")));
+            failure.hidden = false;
+            failure.scrollIntoView({ block: "nearest" });
+          });
+        });
+      };
+    }
+    if (ready && canCheck)
+      content.append(button("Turn off ChatGPT", () => check({ enabled:false }), "locked", "plain pause-ai"));
+  }
+  if (canCheck) void check({ open:true }, false);
+  else show();
+  return box;
 }
 
-function compose(importing) {
-  if (!importing) promptText = takeIdea() || promptText;
-  const provider = providerName();
-  const templates = provider.startsWith("Offline");
-  const chatgpt = provider.includes("ChatGPT via Codex");
-  const cloud = provider.startsWith("Cloud");
-  const form = el("form", "panel compose");
-  const field = attr(el("textarea"), { required: "", rows: importing ? 7 : 3,
-    placeholder: importing ? "Paste the JSON from your file or chat" : templates ? "Try “Make a shopping list for milk and eggs”" : "What would you like Hub to do?", "aria-describedby": "prompt-note" });
-  const input = label(importing ? "Recipe JSON" : "Describe your idea", field);
-  const note = attr(text(importing ? "You’ll review the recipe and its permissions before installation." :
-    chatgpt ? "Create with ChatGPT sends this idea and the recipe format through your signed-in Codex account. It uses your plan’s limits. Leave out private details."
-    : cloud ? "Creating a draft sends this text to your configured cloud AI. Leave out names, addresses and other personal information."
-      : templates ? "Hub builds checklists, counters, reminders and briefings locally." : "Your idea is processed locally.", "prompt-note"),
-    { id: "prompt-note" });
-  field.maxLength = importing ? 32768 : 1200;
-  field.value = importing ? jsonText : promptText || starterText;
-  field.oninvalid = () => {
-    if (!importing && !field.value.trim()) field.setCustomValidity("Describe your idea or choose a template.");
-  };
-  const feedback = attr(text(""), { id: "match-help" });
-  const help = attr(el("div", "callout",
-    attr(el("strong", "", "No offline template fits that idea yet"), { id: "match-note" }), feedback,
-    button("Edit idea", () => field.focus(), "back", "plain")),
-    { hidden: "", tabindex: -1, role: "group", "aria-labelledby": "match-note", "aria-describedby": "match-help" });
-  let file;
-  field.oninput = () => {
-    error("");
-    if (importing) {
-      jsonText = field.value;
-      file.value = "";
-    } else {
-      promptText = field.value;
-      starterText = "";
-      help.hidden = true;
-    }
-    field.setCustomValidity("");
-  };
-  if (importing) {
-    file = attr(el("input"), { type: "file", accept: ".json,application/json" });
-    file.onchange = async () => {
-      const chosen = file.files[0];
-      if (!chosen) return;
-      if (chosen.size > 32768) { error("Choose a recipe under 32 KB."); file.value = ""; return; }
-      try {
-        const contents = await chosen.text();
-        if (chosen !== file.files[0] || !field.isConnected || busy) return;
-        field.value = jsonText = contents;
-        field.setCustomValidity("");
-        error("");
-      } catch {
-        if (chosen === file.files[0] && field.isConnected) error("Couldn’t open this file. Try pasting the recipe instead.");
-      }
-    };
-    form.append(label("Choose a recipe file", file));
-    field.spellcheck = false;
-  } else if (!templates) form.append(el("div", "provider", icon(cloud ? "cloud" : "locked"), provider));
-  else input.append(attr(el("span", "provider", icon("locked"), "Offline"), { "aria-hidden": true }));
-  form.append(input, note);
-  const controls = el("div", "actions");
-  if (!importing) {
-    const speak = el("button", "secondary");
-    const hint = el("p", "prompt-note");
-    controls.append(speak);
-    form.append(controls, hint);
-    dictation(field, speak, hint);
-  } else form.append(controls);
-  const submit = action(importing ? "Review import" : chatgpt ? "Create with ChatGPT" : "Create draft", () => {}, importing ? "import" : "arrow");
-  submit.type = "submit";
-  const offline = !importing && !templates && button("Use offline templates", () => {
-    form.requestSubmit(local);
-  }, null, "plain");
-  const local = attr(el("button"), { type: "submit", hidden: "" });
-  controls.append(...[offline, submit, local].filter(Boolean));
-  if (!importing && data.chatGptSetup && !window.MEADOW_PHONE) form.append(chatGptSetup(chatgpt));
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    const value = field.value.trim();
-    let params = e.submitter === local || templates ? { prompt: value, offline: true }
-      : chatgpt ? { prompt: value, via: "chatgpt" } : { prompt: value };
-    if (!value) { field.setCustomValidity("Enter something to review."); field.reportValidity(); return; }
-    if (importing) {
-      try {
-        const bundle = JSON.parse(value.replace(/^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i, "$1"));
-        if (!bundle || Array.isArray(bundle) || typeof bundle !== "object") throw new Error();
-        params = { bundle };
-      } catch {
-        field.setCustomValidity("Choose a Hub recipe file or paste the complete JSON from your chat.");
-        field.reportValidity();
-        return;
-      }
-    }
-    replacingDraft(() => review(params));
-  };
-  function review(params) {
-    void run(importing ? "Checking this recipe…" : params.via === "chatgpt" ? "Creating with ChatGPT… This can take a minute." : "Making a draft…", async (current) => {
-      let result;
-      try {
-        result = await request(importing ? "import" : "draft", params);
-      } catch (e) {
-        if (!current()) return;
-        if (e.code !== "no-template") throw e;
-        feedback.textContent = /\b(remind|reminder)\b/i.test(params.prompt)
-          ? "Wall reminders repeat on the days you choose. Try “Remind me to stretch at 4 pm” or edit the daily reminder below."
-          : "Try a template below. You can change it before installing. Your original idea will stay here.";
-        help.hidden = false;
-        help.focus({ preventScroll: true });
-        if (help.getBoundingClientRect().bottom + 160 > innerHeight) help.scrollIntoView({ block: "center" });
-        return;
-      }
+function openDraft(method, params, failed) {
+  const progress = method === "import" ? "Checking this recipe…" : method === "starter" ? "Opening the template…"
+    : params.via === "chatgpt" ? "Creating with ChatGPT… This can take a minute." : "Creating with AI…";
+  void run(progress, async current => {
+    let result;
+    try { result = await request(method, params); }
+    catch (error) {
       if (!current()) return;
-      if (result.library) data = received(result.library);
-      // Edit request should have something to edit after a one-tap starter.
-      // A real idea, including its spacing, always takes precedence.
-      if (!importing && !promptText && params.offline) starterText = params.prompt;
-      draft = result;
-      draftSource = route;
-      location.hash = "draft";
-    });
-  }
-  const examples = el("section", "examples", help, el("h2", "", "Start with a template"),
-    starters.map(([name, example, art, prompt = example]) => {
-      const b = button("", () => replacingDraft(() => review({ prompt, offline: true })), null, "example");
+      if (!failed) throw error;
+      failed(error);
+      return;
+    }
+    if (!current()) return;
+    if (result.library) data = received(result.library);
+    draft = result;
+    draftSource = route;
+    draftInput = method === "draft" ? promptText : method === "import" ? jsonText : null;
+    location.hash = "draft";
+  });
+}
+
+function importForm() {
+  const form = el("form", "panel compose");
+  const field = attr(el("textarea"), { required: "", rows: 7, maxlength: 32768, placeholder:"Paste the JSON from your file or chat" });
+  const file = attr(el("input"), { type: "file", accept: ".json,application/json" });
+  field.value = jsonText;
+  field.oninput = () => {
+    jsonText = field.value;
+    file.value = "";
+    field.setCustomValidity("");
+    error("");
+  };
+  file.onchange = async () => {
+    const chosen = file.files[0];
+    if (!chosen) return;
+    if (chosen.size > 32768) { error("Choose a recipe under 32 KB."); file.value = ""; return; }
+    try {
+      const contents = await chosen.text();
+      if (chosen !== file.files[0] || !field.isConnected || busy) return;
+      field.value = jsonText = contents;
+      field.setCustomValidity("");
+      error("");
+    } catch {
+      if (chosen === file.files[0] && field.isConnected) error("Couldn’t open this file. Try pasting the recipe instead.");
+    }
+  };
+  field.spellcheck = false;
+  const submit = action("Review import", () => {}, "import");
+  submit.type = "submit";
+  form.append(label("Choose a recipe file", file), label("Recipe JSON", field),
+    text("You’ll review the recipe and its permissions before installation.", "prompt-note"), el("div", "actions", submit));
+  form.onsubmit = e => {
+    e.preventDefault();
+    let bundle;
+    try {
+      bundle = JSON.parse(field.value.trim().replace(/^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i, "$1"));
+      if (!bundle || Array.isArray(bundle) || typeof bundle !== "object") throw new Error();
+    } catch {
+      field.setCustomValidity("Choose a Hub recipe file or paste the complete JSON from your chat.");
+      field.reportValidity();
+      return;
+    }
+    replacingDraft(() => openDraft("import", { bundle }));
+  };
+  return form;
+}
+
+function templates() {
+  const title = attr(el("h2", "", "Start from a template"), { id: "templates-heading" });
+  const examples = attr(el("section", "examples", title,
+    text("Pick an example to edit by hand. No AI or sign-in needed.", "prompt-note"),
+    starters.map(([id, name, example, art]) => {
+      const b = button("", () => replacingDraft(() => openDraft("starter", { id })), null, "example");
       b.append(tile({ title: art }), el("span", "grow", el("strong", "", name), el("span", "muted", example)), icon("next"));
       return b;
-    }));
-  const sample = chatgpt ? link("Preview a ChatGPT example", "balcony", "next", "plain")
-    : link("Preview a garden routine", "garden", "next", "plain");
+    })), { "aria-labelledby": title.id });
+  const sample = link("Preview a garden routine", "garden", "next", "plain");
   sample.onclick = (event) => {
     event.preventDefault();
     if (!busy) replacingDraft(() => { location.hash = sample.hash; });
   };
   examples.append(sample);
+  return examples;
+}
+
+function compose(importing) {
+  if (!importing) promptText = takeIdea() || promptText;
   const resume = draft && link("Resume draft · " + (draft.edits?.title || draft.item.title), "draft", "next", "quiet resume");
   main.append(el("div", importing ? "narrow" : "creator",
-    importing && promptText ? link("Back to your idea", "create", "back", "plain backlink") : back("browse"),
-    el("div", "intro", el("h1", "", importing ? "Import a recipe" : createLabel()),
+    importing && (promptText || draft) ? link("Back to your idea", "create", "back", "plain backlink") : back("browse"),
+    el("div", "intro", el("h1", "", importing ? "Import a recipe" : "Create an applet"),
       text(importing ? "Choose a Hub recipe file or paste the JSON from your AI chat."
-        : "Describe your idea or choose a template. You can edit the draft before installing."), resume),
-    importing ? form : el("div", "compose-grid", form, examples),
+        : "Review and edit your draft before installing it."), resume),
+    importing ? importForm() : el("div", "compose-grid", ideaPanel(), templates()),
     !importing && el("div", "row other-tools", button("Use an AI chat", chatInstructions, "spark", "plain"),
       link("Import", "import", "import", "plain"))));
 }
@@ -636,10 +667,25 @@ function revision(item, config) {
   const provider = providerName();
   const chatgpt = provider.includes("ChatGPT via Codex");
   const box = el("div", "revision");
+  const failure = attr(el("div", "callout"), { role: "alert", hidden: "" });
   const apply = params => {
     const importing = !!params.bundle;
+    failure.hidden = true;
     void run(importing ? "Checking this change…" : "Revising the preview…", async current => {
-      const result = await request(importing ? "import" : "draft", { ...params, revise: { recipe: item.recipe, config } });
+      let result;
+      try {
+        result = await request(importing ? "import" : "draft", { ...params, revise: { recipe: item.recipe, config } });
+      } catch (err) {
+        if (!current()) return;
+        if (importing) throw err;
+        failure.replaceChildren(el("strong", "", "Your draft is unchanged"),
+          text(err.message || "The AI service is unavailable."),
+          el("div", "actions", button("Try again", () => apply(params), "refresh", "secondary"),
+            chatgpt && data.chatGptSetup && link("Check sign-in", "create", "locked", "plain")));
+        failure.hidden = false;
+        failure.scrollIntoView({ block: "nearest" });
+        return;
+      }
       if (!current()) return;
       const next = result.item.config;
       const changes = (next.items || []).slice(config.items?.length || 0).map(s => "Added “" + s + "”");
@@ -667,13 +713,18 @@ function revision(item, config) {
       placeholder: config.items ? "Add a hat and move it to 5 pm" : "Show sunset too" });
     field.value = draft.followUp || "";
     const send = button(chatgpt ? "Revise with ChatGPT" : "Revise with AI", () => {
-      apply({ prompt: field.value.trim(), ...(chatgpt ? { via: "chatgpt" } : {}) });
+      apply({ prompt: field.value.trim(), via: chatgpt ? "chatgpt" : "ai" });
     }, "spark", "secondary");
-    field.oninput = () => { draft.followUp = field.value; send.disabled = !field.value.trim(); };
+    field.oninput = () => {
+      draft.followUp = field.value;
+      send.disabled = !field.value.trim();
+      failure.hidden = true;
+      error("");
+    };
     send.disabled = !field.value.trim();
     const note = offline ? "ChatGPT is off. Turn it on in the applet creator or clear this change before installing."
       : "Hub sends only the change and edit instructions to " + provider + ". Leave out private details.";
-    box.append(label("What would you change?", field), attr(text(note, "prompt-note"), { id: "change-note" }), !offline && send);
+    box.append(label("What would you change?", field), attr(text(note, "prompt-note"), { id: "change-note" }), !offline && send, failure);
   }
   box.append(manualRevision(apply));
   return box;
@@ -762,7 +813,8 @@ function detail(item, isDraft) {
     if (!installed && shareable && !builtin && data.autoShare) {
       body.append(el("div", "callout", sharingNote(), link("Sharing settings", "sharing", "next", "plain")));
     }
-    footer.append(link(isDraft ? (earlier === "import" ? "Edit import" : "Edit request") : "Cancel", earlier, null, "plain"), save);
+    const goBack = earlier === "import" ? "Edit import" : draftInput == null ? "Back to creator" : "Edit request";
+    footer.append(link(isDraft ? goBack : "Cancel", earlier, null, "plain"), save);
   }
   if (installed) {
     const tools = el("div", "manage", el("h2", "", "Manage"),
@@ -907,6 +959,7 @@ async function openGarden() {
   if (location.hash !== fragment) return;
   draft = sample;
   draftSource = "create";
+  draftInput = null;
   data = received(sample.library);
   history.replaceState(null, "", "#draft");
 }

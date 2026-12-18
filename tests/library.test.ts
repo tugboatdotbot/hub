@@ -126,7 +126,7 @@ test("weekly requests stay private, respect the brain clock and ignore days in t
 });
 test("template selection has no language or model dependency and cannot include user text", async t => {
   const home = house(t, { model: { chatgpt: true } });
-  for (const [id, tool] of Object.entries({ checklist:"check", reminder:"check", counter:"count", morning:"brief", windows:"windows" })) {
+  for (const [id, tool] of Object.entries({ checklist:"check", reminder:"check", counter:"count", morning:"brief", windows:"windows", plants:"check" })) {
     const result = await home.request("starter", { id });
     assert.equal(result.item.recipe.tool, tool);
     assert.match(result.why, /Local template/);
