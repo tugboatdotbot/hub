@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { authoringEnvironment, chatGptRecipe, chatGptStatus, windowsCodex } from "../src/core/codex-draft.ts";
+import { authoringEnvironment, chatGptRecipe, chatGptStatus, chatGptStructured, windowsCodex } from "../src/core/codex-draft.ts";
 import { modelEntry } from "../src/core/studio.ts";
 import { Library } from "../src/core/library.ts";
 import { openDatabase } from "../src/core/db.ts";
@@ -127,6 +127,25 @@ test("one typed idea travels on stdin in an ephemeral, read-only session and ret
     chatGptRecipe("format", {}, idea, async (args) => (args[0] === "login" ? "Logged in using ChatGPT" : "bad response")),
     /couldn’t/
   );
+});
+test("an intent uses the same isolated CLI with its own contract and no earlier draft", async () => {
+  const spoken = "Let me know when the tea is ready in five minutes";
+  const schema = { type: "object", properties: { kind: { type: "string" } } };
+  const dirs = new Set<string>();
+  const plan = await chatGptStructured("Classify this request.", schema, spoken, "intent", async (args, dir, input) => {
+    dirs.add(dir);
+    if (!input) return "Logged in using ChatGPT";
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, "recipe.schema.json"), "utf8")), schema);
+    assert.match(input, /proposal\. Never perform an action/);
+    assert.ok(input.endsWith(JSON.stringify(spoken)));
+    assert.doesNotMatch(input, /Meadow JSON draft/);
+    assert.ok(args.includes("read-only") && args.includes("--ephemeral") && !args.join(" ").includes(spoken));
+    return '{"kind":"timer"}';
+  });
+  assert.deepEqual(plan, { kind: "timer" });
+  assert.equal(dirs.size, 1);
+  for (const dir of dirs) assert.ok(!existsSync(dir));
+  await assert.rejects(chatGptStructured("", {}, "private", "intent", async () => "Not logged in"), /Sign in/);
 });
 test("a linked device and a stale offline form cannot spend the owner's allowance", async (t) => {
   const db = openDatabase(":memory:");
