@@ -17,7 +17,7 @@ Follow the [widget walkthrough](README.md#make-a-widget-by-voice). The [widget b
 On a linked kitchen screen with separate applet permission, **Create with AI** checks sign-in on the home PC before typing. An applet request in Ask opens a preview directly. The tablet can create checklists, counters and briefings, including timed reminders on selected weekdays.
 
 - In the preview, type a change in **What would you change?** and tap **Revise with ChatGPT**. This sends one revision request. You can also use Ask or say a change.
-- **Edit details** lets you change the title, items and an existing reminder’s time and days by hand. **Undo change** restores the previous preview, including the schedule. Neither uses ChatGPT.
+- **Edit details** lets you change the title and items. For a checklist or counter, use **Schedule a reminder** to add or remove a time and days. You can adjust an existing timed briefing too. **Undo change** restores the previous preview, including the schedule. Neither uses ChatGPT.
 - The PC validates each edit against the current preview on that screen. **Install widget** saves the reviewed version. Cancelling or changing access stops delivery of a pending revision. A request already sent may still count toward plan limits.
 
 Linked kitchen screens without applet permission can choose **Send idea to PC** for review in **More → Applet ideas**. The inbox holds four ideas per screen and twelve in total. Ideas expire after an hour or a restart. Stopping kitchen access clears that screen’s suggestions.
@@ -42,7 +42,7 @@ Review the preview before installing. If the service fails, your text and previo
 - To compare another idea, use **Edit request** or **Back to creator**. **Keep draft** cancels a replacement. **Resume draft** returns to your work in that tab. Keep the tab open until you install.
 - With an [AI connection](#optional-ai-on-the-home-computer), try “Change goggles to blue goggles, remove the bottle, add a snack and move it to 4:30.” The provider receives the new words and instructions for editing. Hub applies the validated response locally. It leaves the rest of your preview, readings and original idea out of that request.
 - Without a connector, open **Revise in an AI chat**, copy the instructions into a separate chat and paste the JSON reply back into Hub. Select **Preview imported change**. Review what you share with that chat.
-- **Undo revision** restores the previous preview. **Install** saves the result in your home.
+- **Undo revision** restores the previous preview. **Install** saves the result in your home. On the PC, **Find in Widgets** opens that exact copy, even when two have the same name.
 
 Both editors can add, rename and remove checklist items, change the reminder time or days, and add supported readings. Use the full item name or words unique to it. If both “Green towel” and “Red towel” are on the list, “Remove the towel” leaves the whole preview unchanged. Edit the request to say “Remove the green towel” and submit again, or choose **Clear change** to keep the current preview.
 

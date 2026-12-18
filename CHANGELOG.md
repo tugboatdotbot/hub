@@ -6,7 +6,7 @@ Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/R
 ## v0.2.0-preview.53 · One widget on the painting
 
 - In **Today → Widgets**, choose **Pin on this screen**. Tap the card to open the widget. A due reminder takes its place temporarily. **Hide** skips that reminder on this screen.
-- Try a checklist or counter in the preview. Installation starts with fresh progress and opens the new widget. The offline demo resets its own changes.
+- Try a checklist or counter in the preview. Installation starts with fresh progress and opens the new widget. Choose **Edit details → Schedule a reminder** to show it silently at a time you choose, even offline.
 - Hub keeps expired widget previews available to copy. Android checks for a kept bug report before reloading.
 - Quiet hands-free listening no longer flashes a message at each silent pause. **Speak** still tells you when Hub hears nothing.
 
