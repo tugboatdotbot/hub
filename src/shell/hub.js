@@ -11,6 +11,7 @@ import { dictation, sendIdea, readAloud, setupReplies } from "/shell/hub-voice.j
 import { askHelper } from "/shell/hub-ask.js";
 import { questionMemory } from "/shell/hub-context.js";
 import { mountWidgets, previewIdea, ideaList } from "/shell/hub-widgets.js";
+import { widgetCreator } from "/shell/hub-creator.js";
 import { widgetBuilder } from "/shell/hub-builder.js";
 const $ = id => document.getElementById(id);
 const phone = !!window.MEADOW_PHONE;
@@ -76,7 +77,7 @@ async function api(action,params={},poll,cancel){
   const headers={"Content-Type":"application/json"};
   if(host)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
   if(host&&action==="home")headers["X-Hub-Drafts"]=update.needsKey()?"1":"known";
-  const timeout=AbortSignal.timeout(action==="interpretAsk"?23500:action==="setAskAI"?12000:8500);
+  const timeout=AbortSignal.timeout(action==="interpretAsk"?23500:["setAskAI","widgetAIStatus","draftWidget"].includes(action)?12500:8500);
   const res=await fetch(lock?"/api/call":"/api/hub",{
     method:"POST",headers,signal:cancel?AbortSignal.any([timeout,cancel]):timeout,
     body:JSON.stringify(lock?{caller:"shell",method:action,params}:{action,params})
@@ -596,6 +597,7 @@ async function manage(action="manage",p={},review=false,anchor=null) {
         text+" · "+(on?"On":"Off"),on?stop:label,on?disable:enable,{device:d.id},group,enable);
       grant("Timers, grocery additions and local widget creation",d.kitchen,"Allow kitchen controls","Stop kitchen controls","allowKitchen","stopKitchen");
       if(typeof d.askAI==="boolean")grant("All Ask requests and follow-ups use the PC owner’s ChatGPT plan, including after restart",d.askAI,"Allow ChatGPT for Ask","Stop ChatGPT for Ask","allowAskAI","stopAskAI");
+      if(typeof d.widgetAI==="boolean")grant("Anyone on this screen can create and revise applets with your ChatGPT plan, including after restart. Each preview needs confirmation to install",d.widgetAI,"Allow ChatGPT for applets","Stop ChatGPT for applets","allowWidgetAI","stopWidgetAI");
       grant("View and update groceries",d.shopping,"Share shopping list","Hide shopping list","showShopping","hideShopping");
       grant("Read the calendar and add events",d.booking,"Allow calendar additions","Stop calendar access","allowBooking","stopBooking");
       grant("Read household notes and drawings",d.notes,"Show notes","Hide notes","showNotes","hideNotes");
@@ -708,6 +710,7 @@ function submit(id,field,action) {
   input.addEventListener("input",()=>{
     delete input.dataset.pending;
     delete input.dataset.voiceReview;
+    if(field==="words")delete $("voice").dataset.review;
     if(needsEdit){
       needsEdit=false;
       primary.textContent="Go";
@@ -764,6 +767,19 @@ function submit(id,field,action) {
     go.disabled=true;
     return act(async()=>{
       let result;
+      const generate=async text=>{
+        clear();
+        memory.clear();
+        const out=await creator.create(text,signal);
+        if(quick&&out.kind)gotResult(signal,out.kind);
+        if(canSpeak())readAloud(out.message,false,signal);
+        return out.kind;
+      };
+      if(field==="words"&&creator.visible()){
+        if(creator.canSpeak())return generate(words);
+        return;
+      }
+      const before=interpreter.applet().widgetKey;
       if(consent){
         const preview=builder.visible(),hasWidget=builder.has();
         if(quick&&!follow)input.dataset.voiceReview="true";
@@ -797,6 +813,8 @@ function submit(id,field,action) {
           track(null);
         }else result=plan;
         if(requestId===key)interpreter.remember(wake,result);
+        if(result.kind==="idea"&&buildsWidgets&&before===interpreter.applet().widgetKey&&creator.canStart()&&!builder.has())
+          return generate(result.text);
       }
       if(!consent&&field==="words"&&builder.resume(words)){
         if(quick)gotResult(signal,"widgetDraft");
@@ -809,7 +827,7 @@ function submit(id,field,action) {
       if(field==="words"&&builder.visible()&&(!consent||result.kind==="previewInstruction")){
         if(quick)clear();
         try{
-          const out=await builder.run(words,result?.operation);
+          const out=await builder.run(words,result?.operation,signal);
           if(quick&&out.kind)gotResult(signal,out.kind);
           if(!quick&&key===requestId&&!out.keep)clear();
           if(out.message){
@@ -915,6 +933,7 @@ function submit(id,field,action) {
             return;
           }
           wall.open("request",!quick);
+          $("voice").dataset.review="true";
           $("voice").textContent=result.message;
           if(result.proposal&&correction){
             const proposed=result.proposal;
@@ -952,7 +971,7 @@ function submit(id,field,action) {
         // A wake phrase can start on any panel. Keep the reviewed words
         // visible behind the dialog, including after Edit words or Close.
         wall.open("request",false);
-        previewIdea({box:dialog("Applet idea"),el,button,result,
+        previewIdea({box:dialog("Applet idea"),el,button,result,setup:buildsWidgets?creator.setup():"",
           edit:()=>{sheet.close();input.focus();},
           send:()=>act(async()=>{
             if(key!==requestId)return;
@@ -1016,8 +1035,9 @@ const wall=wallScreen({
   resetDate:()=>{offset=0;mine=false;refresh();}
 });
 const timerForm=mountTimer({api,act,busy:()=>busy,track,reply,wall});
-const builder=widgetBuilder({api,act,wall,refresh,reply,el,button,busy:()=>busy});
-const renderWidgets=mountWidgets({el,button,api,act,host,create(example){
+const builder=widgetBuilder({api,act,wall,refresh,reply,el,button,busy:()=>busy,revise:(...args)=>creator.revise(...args)});
+const creator=widgetCreator({api,act,wall,builder,interpreter,busy:()=>busy,refresh,reply});
+const renderWidgets=mountWidgets({el,button,api,act,host,linked:buildsWidgets&&!localHome,create(example){
   if(busy)return;
   if(builder.has()){builder.reopen();return;}
   if(!example)return;
@@ -1027,6 +1047,7 @@ const renderWidgets=mountWidgets({el,button,api,act,host,create(example){
     return;
   }
   act(async()=>{
+    if(example==="ai")return creator.check();
     const result=await api("widgetExample",{example});
     if(result.kind!=="widgetDraft")throw Error("Could not open the template. Try again.");
     builder.show(result,wall.current()==="widgets"&&!document.hidden);

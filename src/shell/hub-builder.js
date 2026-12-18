@@ -4,7 +4,7 @@ import { enterPin } from "./pinpad.js";
 // partial match or an edit followed by "install" never approves anything.
 function edit(d,line){
   const s=line.trim().replace(/^please[, ]+/i,"").replace(/[.!?]+$/,"").trim();
-  if(/^install (?:this |the )?widget(?: please)?$/i.test(s))return "install";
+  if(/^install (?:(?:this |the )?(?:widget|applet)|it)(?: please)?$/i.test(s))return "install";
   if(/^(?:cancel|discard)(?: (?:this |the )?(?:widget|preview))?$/i.test(s))return "discard";
   if(/\b(?:install|save)\b/i.test(s)||/\b(?:shopping|grocery|groceries) list\b/i.test(s))return;
   const label=/^(?:call (?:it|this)|(?:rename|name)(?: it| this widget)?(?: to)?|change (?:the )?title to) (.+)$/i.exec(s);
@@ -24,7 +24,7 @@ function edit(d,line){
   return {title:d.title,items};
 }
 
-export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
+export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy,revise}){
   const $=id=>document.getElementById(id);
   const box=$("widget-draft"),input=$("words");
   let draft,placeholder,untouched=false;
@@ -42,7 +42,8 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
     input.readOnly=false;
     input.placeholder=placeholder;
   }
-  const help=()=>draft.items?
+  const help=()=>draft.ai?(draft.items?"Ask ChatGPT to add an item or change the schedule. ":"Ask ChatGPT to change the schedule. ")+
+    "Say “Install this widget” when ready.":draft.items?
     "Say “Call it Weekend”, “Add sunscreen”, “Remove sunscreen” or “Install this widget”.":
     "Say “Call it Weekend” or “Install this widget”.";
   function editDetails(){
@@ -100,7 +101,7 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
   }
   function show(next,open=true,spoken=false){
     input.readOnly=false;
-    untouched=spoken;
+    untouched=spoken&&!next.ai;
     if(!draft)placeholder=input.placeholder;
     draft=next;
     if(open){wall.open("request",false);input.blur();}
@@ -109,7 +110,7 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
     box.dataset.token=draft.token;
     box.replaceChildren();
     const meta=draft.items?"Checklist":draft.tool==="count"?"Counter":"Briefing";
-    box.append(el("small","Preview · "+meta),el("h3",draft.title));
+    box.append(el("small",(draft.ai?"ChatGPT preview · ":"Preview · ")+meta),el("h3",draft.title));
     if(draft.items){
       const list=el("ul");
       for(const title of draft.items)list.append(el("li",title));
@@ -118,6 +119,7 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
     if(draft.tool==="count")box.append(el("strong","0 today"));
     if(draft.feeds.length)box.append(el("small","Uses "+draft.feeds.join(", ")));
     if(draft.time)box.append(el("small",(draft.days?.map(i=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]).join(", ")||"Daily")+" at "+draft.time));
+    if(!draft.time&&draft.when&&draft.when!=="manual")box.append(el("small","Shows on the wall · "+draft.when));
     const actions=el("div","","bar");
     const touch=s=>()=>{
       if(input.value.trim()){reply("Finish or clear the change you typed first.",true);return;}
@@ -128,13 +130,31 @@ export function widgetBuilder({api,act,wall,refresh,reply,el,button,busy}){
       button("Edit details",editDetails,"soft edit-details"),button("Discard",touch("Discard")));
     box.append(el("small",help()),actions,el("small",window.HUB_TABLET_HOME?"Saved on this tablet after installation.":window.MEADOW_PHONE?"Once installed, visible here and on the home PC.":"Saved on this computer. Share with other screens in More → Access."));
     const items=draft.items?.length?" with "+draft.items.slice(0,4).join(", ")+(draft.items.length>4?" and more":""):"";
-    return draft.title+items+". Say a change, or say, install this widget.";
+    const schedule=draft.time?" at "+draft.time+" "+(draft.days?.map(i=>["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][i]).join(", ")||"every day"):"";
+    return draft.title+items+schedule+". Say a change, or say, install this widget.";
   }
-  async function run(words,operation){
+  async function run(words,operation,signal){
     if(!visible())return {message:"Open Ask to review the widget."};
     const op=edit(draft,words),token=draft.token;
     if(operation&&operation!==(op==="install"?"widgetInstall":op==="discard"?"widgetDiscard":"widgetEdit"))
       return {kind:"widgetDraft",keep:true,message:"Please check your preview. Nothing was changed."};
+    // Installation and dismissal always require the exact local confirmation.
+    // ChatGPT revisions use the PC's current token. A literal rename, removal
+    // or replacement still uses the same checked fields as Edit details.
+    const literal=op&&typeof op==="object"&&!/^\s*(?:please[, ]+)?add\b/i.test(words)&&!/\b(?:and|then)\b/i.test(words);
+    if(draft.ai&&operation==="widgetEdit"&&!literal&&!/\b(?:install|save|discard|cancel|shopping|grocer(?:y|ies))\b/i.test(words)){
+      try{
+        const next=await revise(words,token,signal);
+        if(draft?.token!==token||!visible())return {};
+        return {kind:"widgetDraft",message:show(next)};
+      }catch(e){
+        if(visible()&&draft?.token===token){
+          if(!input.value)input.value=words;
+          return {keep:true,message:e.message};
+        }
+        return {};
+      }
+    }
     if(!op)return {kind:"widgetDraft",keep:true,message:/\b(?:shopping|grocery|groceries) list\b/i.test(words)?
       "Nothing added. Finish this preview before changing Shopping.":help()};
     if(op==="discard"){

@@ -147,7 +147,15 @@ Try “Add brown rice and pears to my shopping list,” then “And add a dozen 
 
 ### Make a widget by voice
 
-Start with **Today → Widgets → New checklist** or **New counter**. These buttons open fixed examples. On a linked tablet, the home PC must first allow kitchen controls under **More → Access**.
+**On a linked tablet with ChatGPT:** The PC owner first enables [Ask with ChatGPT](#ask-with-chatgpt) for that screen. In **More → Access** on the PC, choose **Allow ChatGPT for applets**. This separate permission is saved for that home and screen. Anyone using it can spend the owner’s plan allowance on previews and revisions.
+
+1. Say “Hey Tugboat, make a checklist for watering the herbs on Tuesdays at 6 pm and show the weather.” Or open **Today → Widgets → Create with AI**, type the idea and tap **Create preview**.
+2. Review the preview. Try “Add checking the soil and move it to 7 pm.” Use **Edit details** for exact wording. Tap **Speak** for each turn or use **Keep talking**.
+3. Say “Install this widget” or tap **Install widget**. Enter the PIN on the tablet if asked. The widget appears on the tablet and home PC. **Discard** cancels the preview.
+
+**Stop ChatGPT for applets** leaves Ask enabled. Stopping Ask or kitchen access also removes that screen’s applet permission. If the tablet lacks approval, you can still review an idea and choose **Send idea to PC**.
+
+**Without AI**, start with **Today → Widgets → New checklist** or **New counter**. These buttons open fixed examples. On a linked tablet, the home PC must first allow kitchen controls under **More → Access**.
 
 1. Choose **New checklist**. The example starts with keys and wallet.
 2. Tap **Speak** and say “Call it Summer Trip.” Tap **Speak** again and say “Add sunscreen.” You can also use **Edit details** and **Update preview**.
@@ -156,7 +164,7 @@ Start with **Today → Widgets → New checklist** or **New counter**. These but
 
 To continue later, choose **Resume widget preview**. Previews expire after 15 minutes or a host restart.
 
-To describe a new applet, open **Today → Widgets → Create with AI** on the home PC. A linked kitchen screen can send the words to **More → Applet ideas** for review. Standalone tablets have templates only. [How to create and revise an applet](catalog.md#revise-a-draft)
+Standalone tablets have templates only. On the PC, open **More → Applet ideas** for any ideas a linked screen sent for review. [How to create and revise an applet](catalog.md#revise-a-draft)
 
 ### Kitchen check
 
@@ -169,5 +177,5 @@ On a test home with weather, ask about tomorrow’s forecast with **Keep talking
 - **Calendar.** Enabled calendars are fetched from their providers. Treat subscription URLs like passwords.
 - **Voice.** On a standalone tablet, English speech stays on the device. For a linked home with local recognition, the home computer processes speech in memory. While hands-free listening is on, the PC browser sends every phrase it hears to the local recognizer before checking the name. The foreground session lasts 15 minutes and lets an active exchange finish. A linked Android screen checks for the wake phrase on the device, then sends a matched request to the home computer. A false match can send speech. With Keep talking on, follow-up speech also goes to the home computer. Online browser or Android dictation can use an external service. Check the prompt before speaking.
 - **[Ask with ChatGPT](#ask-with-chatgpt).** On approved screens, Hub sends the text of every Ask request from **Go**, **Speak**, the wake phrase or a follow-up. It can include up to five previous turns from this conversation and whether a widget preview is open. Anyone nearby can be heard during the six-second window. Keep private details out of requests. Hub sends no audio or saved household records for interpretation. Hub keeps recent context in memory for up to two minutes of inactivity and clears it on restart.
-- **Creating applets.** This has its own [ChatGPT controls](catalog.md#optional-ai-on-the-home-computer). On a saved online PC home, opening **Create with AI** checks the local Codex sign-in unless paused. **Create with ChatGPT** sends the idea. **Revise with ChatGPT** sends the new instruction. Both use plan limits. **Turn off ChatGPT** pauses the creator until you resume or restart the home. **Start from a template** offers six manual choices. A separate AI chat receives what you paste into it. Automatic sharing starts off. See [catalog review](catalog.md) and [external feeds](feeds.md).
+- **Creating applets.** This has its own [ChatGPT controls](catalog.md#optional-ai-on-the-home-computer). On a saved online PC home, opening **Create with AI** checks the local Codex sign-in unless paused. **Create with ChatGPT** sends the idea. **Revise with ChatGPT** sends the new instruction. Both use plan limits. An approved linked tablet also sends the current idea or change for generation. Starting from Ask can use one request for interpretation and another for generation. **Turn off ChatGPT** pauses the creator until you resume or restart the home. **Start from a template** offers six manual choices. A separate AI chat receives what you paste into it. Automatic sharing starts off. See [catalog review](catalog.md) and [external feeds](feeds.md).
 - **Personal Tugboat.** A separate assistant can send selected tasks with an owner-specific key. Keep it private. See [how the handoff works](../ARCHITECTURE.md#household-task-handoff).

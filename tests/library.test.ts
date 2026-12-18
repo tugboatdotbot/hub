@@ -98,11 +98,16 @@ test("opening Create with AI checks readiness without storing consent or overrid
   assert.equal((await open()).enabled,false);
   status = "ready";
   assert.equal((await open()).enabled,true);
+  const prior=home.tabletAppletSignal;
+  assert.equal(prior.aborted,false);
   await home.request("chatGptSetup",{enabled:false},true);
+  assert.equal(prior.aborted,true);
   assert.equal((await open()).status,"off");
   assert.equal(checks,3);
   assert.equal((await make().request("chatGptSetup",{open:true},true)).enabled,true);
   assert.equal((await home.request("chatGptSetup",{enabled:true},true)).enabled,true);
+  assert.equal(prior.aborted,true);
+  assert.equal(home.tabletAppletSignal.aborted,false);
 });
 test("only the saved host can enable ChatGPT, and its choice stays out of the home", async t => {
   const dir = mkdtempSync(join(tmpdir(), "hub-setup-"));

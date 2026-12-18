@@ -156,10 +156,21 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 .widget-start p { margin:10px 0 }
 #widget-editor { display:grid; gap:12px; min-width:0 }
 #widget-editor label { display:grid; gap:5px; min-width:0 }
-#widget-editor textarea { color:var(--ink); font:inherit; min-width:0; padding:10px 14px; border:1px solid var(--edge); border-radius:14px; resize:vertical }
+#widget-create:not([hidden]) ~ * { display:none }
+#widget-create { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-top:0 }
+#widget-create p,#widget-create small { margin:0 }
+#widget-create label { font-weight:600; min-width:0 }
+#widget-create textarea { display:block; width:100%; margin:8px 0; font-weight:400; box-sizing:border-box }
+#widget-create .bar { margin-top:4px }
+@media(max-width:440px) {
+  #widget-create { padding:12px; gap:8px }
+  #widget-create .bar button { flex:auto; padding-inline:8px; font-size:.92rem }
+}
+#widget-create textarea, #widget-editor textarea { color:var(--ink); font:inherit; min-width:0; padding:10px 14px; border:1px solid var(--edge); border-radius:14px; resize:vertical }
 #widget-editor .bar { margin:0 }
 #widget-draft:has(#widget-editor)>:not(#widget-editor),#widget-draft:has(#widget-editor)~* { display:none }
 #widget-draft:not([hidden])~#voice { display:none }
+#request:has(#widget-draft:not([hidden])) #voice[data-review] { display:block; overflow-wrap:anywhere }
 #widget-draft ul { margin:8px 0 14px; padding-left:1.3em; list-style-type:circle }
 #widget-draft:not([hidden]) ~ :is(details,#voice-tip) { display:none }
 #starSetup .bar { margin-top:16px }

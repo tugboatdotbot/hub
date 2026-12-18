@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id);
 const slot="hub.update.drafts";
 const fields=["grocery","task","words"];
-const edited=()=>!$("widget-draft").hidden||$("duration").hasAttribute("data-draft")||fields.some(id=>$(id).value);
+const edited=()=>!!$("widget-idea").value||!$("widget-draft").hidden||$("duration").hasAttribute("data-draft")||fields.some(id=>$(id).value);
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const importKey=key=>crypto.subtle.importKey("raw",decode(key),"AES-GCM",false,["encrypt","decrypt"]);

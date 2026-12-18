@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 export function askHelper({api,request,act,host}){
   const setting=$("interpretation"),toggle=$("interpret-toggle"),status=$("interpret-status");
   const progress=$("interpret-working"),field=$("words");
-  let key="",pending,manual="",voice="";
+  let key="",widgetKey="",paused=false,pending,manual="",voice="";
   function endWake(){voice="";}
   function show(state){
     const on=!!state?.enabled;
@@ -13,7 +13,12 @@ export function askHelper({api,request,act,host}){
       voice=manual="";
       field.dispatchEvent(new Event("hub:interpretation-ended"));
     }
+    const next=state?.widgetKey||"",pause=!!state?.widgetPaused;
+    const changed=key!==(state?.key||"")||widgetKey!==next||paused!==pause;
     key=state?.key||"";
+    widgetKey=next;
+    paused=pause;
+    if(changed)field.dispatchEvent(new Event("hub:applet-access"));
     setting.hidden=!state;
     toggle.hidden=!host;
     toggle.textContent=on?"Turn off ChatGPT for Ask":"Use ChatGPT for Ask";
@@ -69,5 +74,5 @@ export function askHelper({api,request,act,host}){
     if(wake)voice=result.continuation||"";
     else manual=result.continuation||"";
   }
-  return {show,ticket,interpret,remember,endWake};
+  return {show,ticket,interpret,remember,endWake,applet:()=>({key,widgetKey,paused})};
 }
