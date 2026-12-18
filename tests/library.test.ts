@@ -4,11 +4,14 @@ import { createServer, type Server } from "node:http";
 import { once } from "node:events";
 import { openDatabase } from "../src/core/db.ts";
 import { loadRegistry } from "../src/core/registry.ts";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { draft, remote, configuredModel } from "../src/core/studio.ts";
 import { Community, communityServer, ticket } from "../src/core/community.ts";
 import { Library } from "../src/core/library.ts";
+import type { ChatGptStatus } from "../src/core/codex-draft.ts";
 import { defaults, identity, pack, picks, recipe } from "../src/core/blueprint.ts";
 
 const registry = loadRegistry(fileURLToPath(new URL("../src/extensions", import.meta.url)));
@@ -110,6 +113,73 @@ test("weekly requests stay private, respect the brain clock and ignore days in t
   assert.deepEqual((await draft("Check plants Tuesday through Friday")).config.days, [2, 3, 4, 5]);
   assert.deepEqual((await draft("Remind me to check plants Tuesday and Friday")).config.days, [2, 5]);
   assert.deepEqual((await draft("Check plants Friday to Monday")).config.days, [0, 1, 5, 6]);
+});
+test("only the saved host can enable ChatGPT, and its choice stays out of the home", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "hub-setup-"));
+  const db = openDatabase(join(dir, "home.sqlite3"));
+  t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+  const snapshot = () => db.prepare("SELECT * FROM kv ORDER BY key").all();
+  const original = snapshot();
+  let calls = 0;
+  let result: ChatGptStatus = "missing";
+  const cfg = { chatGptStatus: async () => { calls++; return result; } };
+  const saved = () => new Library(db, registry, () => assert.fail("setup is private"), cfg);
+  const c = saved();
+  const host = (params = {}) => c.request("chatGptSetup", params, true);
+  const list = () => c.request("list", {}, true);
+  const blocked = (error: any) => error.status === 403;
+  assert.equal((await list()).chatGptSetup, true);
+  assert.equal((await list()).provider, "Offline templates");
+  assert.equal((await c.request("list")).chatGptSetup, undefined);
+  for (const params of [{}, { enabled: true, localHost: true }, { enabled: false }])
+    await assert.rejects(c.request("chatGptSetup", params, false), blocked);
+  for (const denied of [
+    new Library(db, registry, () => {}, {}),
+    new Library(db, registry, () => {}, { ...cfg, model: { chatgpt: true } }),
+    house(t, cfg),
+  ]) {
+    assert.equal((await denied.request("list", {}, true)).chatGptSetup, undefined);
+    await assert.rejects(denied.request("chatGptSetup", { enabled: true }, true), blocked);
+  }
+  await assert.rejects(host({ enabled: "true" }));
+  await assert.rejects(host({ enabled: true, prompt: "do not send" }));
+  await assert.rejects(host({ enabled: true, status: "ready" }));
+  assert.equal(calls, 0);
+  for (result of ["missing", "signed-out", "api-key", "unavailable"] as const) {
+    assert.deepEqual(await host({ enabled: true }), { status: result, enabled: false, provider: "Offline templates" });
+  }
+  result = "ready";
+  assert.deepEqual(await host(), { status: "ready", enabled: false, provider: "Offline templates" });
+  assert.equal((await host({ enabled: true })).enabled, true);
+  assert.match((await list()).provider, /ChatGPT via Codex/);
+  assert.equal((await c.request("list")).provider, "Offline templates");
+  const offline = await c.request("draft", { prompt: "Make a checklist with pen and paper", offline: true }, true);
+  assert.equal(offline.library.chatGptSetup, true);
+  assert.match(offline.why, /offline/);
+  await assert.rejects(c.request("draft", { prompt: "Idea", via: "chatgpt", localHost: true }, false), /off/);
+  await assert.rejects(c.request("draft", { prompt: "Idea" }, true), /host PC/);
+  assert.equal(calls, 6);
+  assert.deepEqual(snapshot(), original);
+  assert.equal((await saved().request("list", {}, true)).provider, "Offline templates");
+  assert.equal((await host({ enabled: false })).enabled, false);
+  assert.equal(calls, 6);
+  await assert.rejects(c.request("draft", { prompt: "Idea", via: "chatgpt" }, true), /off/);
+  await host({ enabled: true });
+  result = "signed-out";
+  assert.equal((await host()).enabled, false);
+  c.config.chatGptStatus = async () => { throw Error("private CLI detail"); };
+  assert.deepEqual(await host({ enabled: true }), { status: "unavailable", enabled: false, provider: "Offline templates" });
+  const pending = Promise.withResolvers<"ready">();
+  c.config.chatGptStatus = () => pending.promise;
+  const enable = host({ enabled: true });
+  await host({ enabled: false });
+  pending.resolve("ready");
+  await assert.rejects(enable, /changed/);
+  assert.equal((await list()).provider, "Offline templates");
+  await host({ enabled: true });
+  c.stop();
+  assert.equal((await list()).provider, "Offline templates");
+  assert.deepEqual(snapshot(), original);
 });
 test("model transport sends only the prompt and recipe contract, refuses executable responses", async (t) => {
   let modelReply: any = { ...picks[0], supported: true, title: "Feed the dog", items: ["Fill bowl"], time: "12:00" };

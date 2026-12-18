@@ -4,13 +4,16 @@ import { FEED_SPECS } from "./feed-spec.ts";
 import balcony from "./balcony.json" with { type: "json" };
 import garden from "./garden.json" with { type: "json" };
 import { randomBytes, randomInt } from "node:crypto";
-import { getKV, setKV, tx, type DB } from "./db.ts";
+import { fileOf, getKV, setKV, tx, type DB } from "./db.ts";
+import { chatGptStatus, type ChatGptStatus } from "./codex-draft.ts";
+import { Refusal } from "./refusal.ts";
 import { now } from "./clock.ts";
 import { type Registry, abilitiesOf, ABILITIES } from "./registry.ts";
 import {
   defaults,
   describe,
   ensure,
+  fields,
   identity,
   pack,
   picks,
@@ -49,7 +52,7 @@ type LibraryData = {
   catalog: Recipe[];
   optIn: string | null;
 };
-type Settings = { model?: Model; catalog?: Remote };
+type Settings = { model?: Model; catalog?: Remote; chatGptStatus?: () => Promise<ChatGptStatus> };
 function settings(): Settings {
   if (process.argv.includes("--test")) return {};
   const cfg: Settings = {};
@@ -58,6 +61,12 @@ function settings(): Settings {
     cfg.model = process.argv.includes("--chatgpt") ? { chatgpt: true } : configuredModel();
   } catch {
     console.warn("Check the Meadow AI configuration. Using offline templates.");
+  }
+  // Only the saved PC launcher grants this capability. No browser input,
+  // transferred settings or environment variable can enable setup.
+  const excluded = ["--demo", "--offline", "--no-weather", "--weather-sample", "--space-sample", "--calendar-sample"];
+  if (!cfg.model && process.argv.includes("--allow-chatgpt-setup") && !excluded.some(flag => process.argv.includes(flag))) {
+    cfg.chatGptStatus = chatGptStatus;
   }
   try {
     if (process.env.MEADOW_CATALOG_URL) cfg.catalog = remote(process.env.MEADOW_CATALOG_URL, process.env.MEADOW_SUBMISSION_KEY);
@@ -103,6 +112,8 @@ export class Library {
   readings: Readings = {};
   private inFlight = new Set<string>();
   private lastModel = 0;
+  private chatGptEnabled = false;
+  private setupVersion = 0;
   private timer?: ReturnType<typeof setInterval>;
   constructor(db: DB, reg: Registry, changed: () => void, cfg: Settings = settings()) {
     this.db = db;
@@ -119,6 +130,8 @@ export class Library {
   }
   stop() {
     if (this.timer) clearInterval(this.timer);
+    this.setupVersion++;
+    this.chatGptEnabled = false;
   }
   private retry() {
     if (!this.automatic() || !this.config.catalog?.key) return;
@@ -154,7 +167,32 @@ export class Library {
     }
     return map;
   }
-  private list() {
+  private canSetUp(localHost: boolean) {
+    return localHost && !!this.config.chatGptStatus && !this.config.model && fileOf(this.db) !== ":memory:";
+  }
+  private model(localHost: boolean): Model | undefined {
+    return this.chatGptEnabled && localHost ? { chatgpt: true } : this.config.model;
+  }
+  private async setup(p: any, localHost: boolean) {
+    if (!this.canSetUp(localHost)) throw new Refusal(403, "Open a saved, online home on this PC to set up ChatGPT.");
+    fields(p, ["enabled"]);
+    ensure(p.enabled === undefined || typeof p.enabled === "boolean", "Choose whether to use ChatGPT.");
+    // A delayed check must never undo a later Turn off. No account details or
+    // consent are stored in the home, its backups or the catalog queue.
+    const version = ++this.setupVersion;
+    let status: ChatGptStatus | "off" = "off";
+    if (p.enabled !== false) {
+      try {
+        status = await this.config.chatGptStatus!();
+      } catch {
+        status = "unavailable";
+      }
+      if (version !== this.setupVersion) throw new Refusal(409, "ChatGPT setup changed. Reopen the catalog.");
+    }
+    this.chatGptEnabled = status === "ready" && (p.enabled ?? this.chatGptEnabled);
+    return { status, enabled: this.chatGptEnabled, provider: modelLabel(this.model(localHost)) };
+  }
+  private list(localHost: boolean) {
     const data = this.data;
     const native = [...this.registry.applets.values()].map((a) => ({
       id: a.id,
@@ -223,7 +261,8 @@ export class Library {
       feeds,
       queue,
       autoShare: this.automatic(),
-      provider: modelLabel(this.config.model),
+      provider: modelLabel(this.model(localHost)),
+      ...(this.canSetUp(localHost) ? { chatGptSetup: true } : {}),
       remote: !!this.config.catalog?.key,
       canBrowse: !!this.config.catalog,
       community: this.config.catalog ? new URL(this.config.catalog.base).host : undefined,
@@ -244,9 +283,10 @@ export class Library {
     this.save(data, false); // Wall.call refreshes all linked screens after this tap.
     return view(x, now(), this.readings, x.progress);
   }
-  private offer(e: Entry, why: string) {
+  private offer(e: Entry, why: string, localHost: boolean) {
     const item = { ...plain(e.recipe), config: e.config, title: e.config.title, author: "This home" };
-    const similar = this.list()
+    const library = this.list(localHost);
+    const similar = library
       .items.filter(
         (x) =>
           "recipe" in x &&
@@ -258,7 +298,7 @@ export class Library {
       )
       .map((x) => x.id)
       .slice(0, 4);
-    return { item, similar, why, checks, library: this.list() };
+    return { item, similar, why, checks, library };
   }
   private queue(data: LibraryData, recipe: Recipe, automatic = false) {
     const bundle = pack(recipe),
@@ -362,18 +402,20 @@ export class Library {
   }
   async request(action: string, p: any = {}, localHost = false): Promise<any> {
     const id = p.id;
-    if (action === "list") return this.list();
+    if (action === "list") return this.list(localHost);
+    if (action === "chatGptSetup") return this.setup(p, localHost);
     if (action === "preview") {
       const entry = checkEntry({ recipe: p.recipe, config: p.config });
       return view(entry, now(), example(now(), p.mode === "missing"));
     }
     if (action === "brief") return chatBrief(p.revise === true);
+    const offer = (entry: Entry, why: string) => this.offer(entry, why, localHost);
     if (action === "balcony")
-      return this.offer(modelEntry(balcony), "Created with ChatGPT through Codex. This saved example costs no additional requests to preview.");
+      return offer(modelEntry(balcony), "Created with ChatGPT through Codex. This saved example costs no additional requests to preview.");
     if (action === "garden")
-      return this.offer(modelEntry(garden), "An example created in an AI chat. Check the steps and pick a time for your home.");
+      return offer(modelEntry(garden), "An example created in an AI chat. Check the steps and pick a time for your home.");
     if (action === "draft") {
-      const model = p.offline === true ? undefined : this.config.model;
+      const model = p.offline === true ? undefined : this.model(localHost);
       if (model && "chatgpt" in model) {
         ensure(localHost && p.via === "chatgpt", "Use the ChatGPT button on the host PC, or choose offline templates.");
       } else if (p.via === "chatgpt") {
@@ -386,34 +428,34 @@ export class Library {
       }
       try {
         const result = await draft(p.prompt, model, p.revise);
-        return this.offer(result, result.why);
+        return offer(result, result.why);
       } finally {
         if (model) this.inFlight.delete("model");
       }
     }
     if (action === "import") {
       if (p.revise !== undefined) {
-        return this.offer(reviseEntry(checkEntry(p.revise), p.bundle), "Applied an imported change locally. Review it before installing.");
+        return offer(reviseEntry(checkEntry(p.revise), p.bundle), "Applied an imported change locally. Review it before installing.");
       }
       if (p.bundle && Object.hasOwn(p.bundle, "supported")) {
-        return this.offer(
+        return offer(
           modelEntry(p.bundle),
           "Checked the AI draft. Its title, tasks and time belong to this home. Review the generic template and source permissions."
         );
       }
       const recipe = unpack(p.bundle).recipe;
-      return this.offer(
+      return offer(
         checkEntry({ recipe, config: defaults(recipe) }),
         "Checked the package. Review its permissions and personalize it here."
       );
     }
     if (action === "refresh") {
       await this.refresh();
-      return this.list();
+      return this.list(localHost);
     }
     if (action === "send") {
       await this.send(id);
-      return this.list();
+      return this.list(localHost);
     }
     const data = structuredClone(this.data);
     const existing = has(data.installs, id) ? data.installs[id] : undefined;
@@ -504,6 +546,6 @@ export class Library {
         /* committed locally, status remains pending for retry */
       }
     }
-    return added ? { ...this.list(), added } : this.list();
+    return added ? { ...this.list(localHost), added } : this.list(localHost);
   }
 }

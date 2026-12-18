@@ -47,9 +47,13 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
     assert.equal((await closed)[0],0);
   }
   t.after(async()=>{try{await stop();}finally{rmSync(dir,{recursive:true,force:true,maxRetries:3});}});
-  async function start(args:string[],cwd=installer,choice=""){
-    const child=proc=spawn(process.execPath,["tools/home.mjs","--managed","--offline",...args],{
-      env:{...process.env,HUB_HOME_PORT:String(port),HUB_LOOPBACK_ONLY:"1",LOCALAPPDATA:profile,XDG_DATA_HOME:profile,PATH:""},
+  async function start(args:string[],cwd=installer,choice="",mode:"offline"|"desktop"|"termux"="offline"){
+    // Exercise the normal launch path without a real weather request,
+    // installed CLI, account or home. The parent tests only loopback.
+    const stub="data:text/javascript,"+encodeURIComponent("globalThis.fetch=async()=>new Response(null,{status:503});");
+    const child=proc=spawn(process.execPath,["--import",stub,"tools/home.mjs","--managed",...(mode==="offline"?["--offline"]:[]),...args],{
+      env:{...process.env,HUB_HOME_PORT:String(port),HUB_LOOPBACK_ONLY:"1",LOCALAPPDATA:profile,XDG_DATA_HOME:profile,PATH:"",
+        TERMUX_VERSION:mode==="termux"?"test":"",PREFIX:"",CODEX_HOME:join(profile,"codex"),MEADOW_AI_MODEL:"ignored"},
       cwd,windowsHide:true});
     if(choice)child.stdin.write(choice+"\n");
     let log="";
@@ -67,6 +71,22 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
     assert.equal(r.status,expected);
     return (await r.json()).result;
   }
+  async function catalog(url:string,eligible:boolean,explicit=false){
+    const request=(action:string,key=token,origin=url)=>fetch(url+"/api/library",{method:"POST",
+      headers:{"Content-Type":"application/json","X-Meadow-Token":key,Origin:origin},
+      body:JSON.stringify({action,params:action==="list"?{}:{enabled:false}})});
+    const listed=await request("list");
+    assert.equal(listed.status,200);
+    const {result}=await listed.json();
+    if(eligible)assert.equal(result.chatGptSetup,true);
+    else assert.ok(!("chatGptSetup" in result));
+    if(explicit)assert.match(result.provider,/ChatGPT/);
+    else assert.equal(result.provider,"Offline templates");
+    // Turning off has no status or account side effects.
+    assert.equal((await request("chatGptSetup")).status,eligible?200:403);
+    assert.equal((await request("chatGptSetup","wrong")).status,403);
+    assert.equal((await request("chatGptSetup",token,"http://other.invalid")).status,403);
+  }
   // A private home must also start with its optional linked port already occupied.
   // Holding that socket throughout startup proves it did not try to expose a listener.
   const occupied=createServer();
@@ -77,6 +97,7 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
     occupied.close();
     await released;
   }
+  await catalog(origin,false);
   const history=await call("history");
   assert.ok(history.notes[0].title.startsWith("v"+history.version+" "));
   const shippedNotes=readFileSync(join(installer,"CHANGELOG.md"),"utf8");
@@ -102,7 +123,8 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
   assert.equal((await call("home")).tasks[0].text,"Pack the picnic");
   await stop();
   assert.ok(existsSync(join(profile,"Tugboat Hub","Home","household.sqlite3")));
-  const demo=await start(["--choose"],installer,"1");
+  const demo=await start(["--choose"],installer,"1","desktop");
+  await catalog(demo,false);
   const sample=await call("home",{},demo);
   assert.ok(sample.demo&&sample.tasks.every((t:any)=>t.text!=="Pack the picnic"));
   await stop();
@@ -195,11 +217,24 @@ test("saved home survives desktop stops, sample runs and updates, pairing stays 
   await call("command",timer,phone,cookie,403);
   assert.deepEqual((await call("home",{},phone,cookie)).tasks,[]);
   await stop();
-  await start(["--lan"],updated);
+  await start(["--lan"],updated,"","desktop");
+  const desktop=["win32","linux","darwin"].includes(process.platform);
+  await catalog(origin,desktop);
+  assert.equal((await tablet("/api/library",cookie,{action:"chatGptSetup",params:{enabled:true}})).status,403);
   await call("unlinkScreen",{device:screen.id});
   assert.equal((await tablet("/hub",cookie)).status,401);
   await stop();
-  await start([],updated);
+  await start(["--chatgpt"],updated);
+  await catalog(origin,false);
+  await stop();
+  await start(["--chatgpt"],updated,"","desktop");
+  await catalog(origin,false,true);
+  await stop();
+  await start([],updated,"","termux");
+  await catalog(origin,false);
+  await stop();
+  await start([],updated,"","desktop");
+  await catalog(origin,desktop);
   await assert.rejects(fetch(phone+"/hub"));
   assert.equal(await hasAppointment(),true);
   assert.equal((await call("home")).tasks.length,1);
