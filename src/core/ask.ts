@@ -24,7 +24,7 @@ export const askProvider:Provider={
 };
 type History={key:string;turns:Context["turns"];expires:number};
 type Ticket={key:string;requestId:string;plan:Plan;expires:number;history:History};
-type Build={id:string;cancelId?:string;stop:AbortController;result?:()=>unknown};
+type Build={id:string;cancelId?:string;stop:AbortController;wake?:()=>void;result?:()=>unknown};
 type Grant={key:string;stop:AbortController;build?:Build;cancelled:Map<string,number>};
 const widgetGrant=():Grant=>({key:randomUUID(),stop:new AbortController(),cancelled:new Map()});
 type State={
@@ -168,6 +168,25 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
       delete grant.build;
       return {cancelled:true};
     }
+    // Older screens poll immediately. A new screen can leave one short read
+    // open and collect as soon as the provider finishes, even on Android.
+    if(!job.result&&p.wait===true){
+      if(job.wake)throw new Refusal(409,"A preview check is already running.");
+      await new Promise<void>(resolve=>{
+        const wake=()=>{
+          clearTimeout(timer);
+          signal?.removeEventListener("abort",wake);
+          delete job.wake;
+          resolve();
+        };
+        const timer=setTimeout(wake,3000);
+        job.wake=wake;
+        if(signal?.aborted)wake();
+        else signal?.addEventListener("abort",wake,{once:true});
+      });
+      verify();
+      if(grant.build!==job)throw stopped();
+    }
     if(!job.result)return {pending:true};
     delete grant.build;
     return job.result();
@@ -213,7 +232,7 @@ async function tabletAction(wall:Wall,s:State,who:()=>Asker,from:Asker,key:strin
         const raw=await Promise.race([aborted,build(text,p.token!==undefined,stop)]);
         job.result=stop.aborted?failed:()=>finish(raw);
       }catch{job.result=failed;}
-      finally{s.active.delete(key);}
+      finally{s.active.delete(key);job.wake?.();}
     })();
     return {id:job.id};
   }finally{

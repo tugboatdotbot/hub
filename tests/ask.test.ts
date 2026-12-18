@@ -367,6 +367,43 @@ test("a late, cancelled or invalid generation cannot overwrite a newer preview o
   assert.equal((hubRequest(wall,tablet,"changeWidget",{token:b.token,discard:true}) as any).kind,"discarded");
 });
 
+test("a waiting tablet gets one finished preview, with no replay or lost result on disconnect",async t=>{
+  const {wall,allow,call,auth,build,start}=await creator(t);
+  await allow();
+  const gate=Promise.withResolvers<unknown>();
+  let calls=0;
+  build(()=>{calls++;return gate.promise;});
+  const {id}=await start("Make a garden checklist");
+  const abort=new AbortController();
+  const reading=askAction(wall,()=>tablet,"widgetResult",{...auth(),id,wait:true},()=>false,abort.signal);
+  await assert.rejects(call("widgetResult",{id,wait:true}),{status:409});
+  abort.abort();
+  await assert.rejects(reading,{status:403});
+  assert.deepEqual(await call("widgetResult",{id}),{pending:true});
+  const waiting=call("widgetResult",{id,wait:true});
+  gate.resolve(garden);
+  assert.ok((await waiting).token);
+  await assert.rejects(call("widgetResult",{id,wait:true}),{status:409});
+  assert.equal(calls,1);
+  assert.deepEqual(wall.library.data.installs,{});
+});
+
+test("a held preview read rechecks cancellation and permissions before returning",async t=>{
+  for(const revoke of [true,false]){
+    const {wall,allow,start,call,build}=await creator(t);
+    await allow();
+    const gate=Promise.withResolvers<unknown>();
+    build(()=>gate.promise);
+    const {id}=await start("Make a garden checklist");
+    const held=assert.rejects(call("widgetResult",{id,wait:true}),{status:revoke?403:409});
+    if(revoke){await allow(false);await allow();}
+    else await call("cancelWidgetDraft",{id});
+    gate.resolve(garden);
+    await held;
+    assert.deepEqual(wall.library.data.installs,{});
+  }
+});
+
 test("revoking the screen before generation or collection invalidates the request even if reapproved",async t=>{
   for(const action of ["stopWidgetAI","stopAskAI","stopKitchen","disable"]){
     const {wall,access,grant,enable,allow,ai,start,call,build,result}=await creator(t);
