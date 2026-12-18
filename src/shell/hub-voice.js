@@ -499,11 +499,12 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
   // conversation state until the microphone confirms the end of the turn.
   function candidate(id,pcm){
     if(!local||!onWords||active?.id!==id||active.sealed||document.hidden)return;
-    // Only the PC wake worklet can offer a second, longer recording.
-    // Never queue it behind a slow decode or delay the final recording.
-    if(active.early&&(android||!active.wake||!active.early.done))return;
+    // One longer preview after a continuation. Never queue it behind a
+    // slow decode. Both capture paths require 120 ms of new speech.
+    const previous=active.early;
+    if(previous&&(!previous.done||previous.renewed||pcm.byteLength<previous.pcm.byteLength+3840))return;
     if(!acceptsTurn())return cancel();
-    const early=active.early={pcm,result:recognize(active,pcm),done:false};
+    const early=active.early={pcm,result:recognize(active,pcm),done:false,renewed:!!previous};
     early.result.then(()=>{early.done=true;});
     // Overlap loading an opted-in reply voice with recognition. No text
     // or audio in this request. Quiet listening still starts no worker.
