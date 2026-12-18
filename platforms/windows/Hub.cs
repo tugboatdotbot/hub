@@ -242,22 +242,28 @@ namespace Tugboat {
             pending=null;
             update.Text="Check updates";
         }
-        void SetupVoice() {
-            if(working||running)return;
-            using(var picker=new Form {
-                Text="Local voice",Font=new Font("Segoe UI",10),ClientSize=new Size(482,332),
+        internal static Form VoicePicker() {
+            var picker=new Form {
+                Text="Local voice",Font=new Font("Segoe UI",10),ClientSize=new Size(482,414),
                 FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,
                 MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false,AutoScaleMode=AutoScaleMode.Font
-            }){
-                var intro=new Label {Text="Choose how Hub hears English on this PC. Both options stay local and include two reply voices (248 MB). The microphone stays off.",
-                    Bounds=new Rectangle(22,18,438,86)};
-                var fast=new Button {Text="Fast English   ·   Base English   ·   148 MB",Bounds=new Rectangle(22,106,438,48),DialogResult=DialogResult.Yes};
-                var small=new Button {Text="Standard   ·   Whisper Small   ·   488 MB",Bounds=new Rectangle(22,161,438,48),DialogResult=DialogResult.No};
-                var repair=new Button {Text="Repair current choice (Standard on first use)",Bounds=new Rectangle(22,216,438,48),DialogResult=DialogResult.Retry};
-                var cancel=new Button {Text="Cancel",Bounds=new Rectangle(336,276,124,40),DialogResult=DialogResult.Cancel};
-                picker.Controls.AddRange(new Control[]{intro,fast,small,repair,cancel});
-                picker.CancelButton=cancel;
+            };
+            var intro=new Label {Text="This PC recognizes English for your home and linked screens. Automatic prefers Fast English, uses Standard if only that pack works, or installs Fast English if needed. Setup also adds two reply voices (248 MB). The microphone stays off.",
+                Bounds=new Rectangle(22,18,438,108)};
+            var auto=new Button {Text="Automatic   ·   Choose at startup",Bounds=new Rectangle(22,132,438,48),DialogResult=DialogResult.OK};
+            var fast=new Button {Text="Fast English   ·   Base English   ·   148 MB",Bounds=new Rectangle(22,187,438,48),DialogResult=DialogResult.Yes};
+            var small=new Button {Text="Standard   ·   Whisper Small   ·   488 MB",Bounds=new Rectangle(22,242,438,48),DialogResult=DialogResult.No};
+            var repair=new Button {Text="Repair current choice (Standard on first use)",Bounds=new Rectangle(22,297,438,48),DialogResult=DialogResult.Retry};
+            var cancel=new Button {Text="Cancel",Bounds=new Rectangle(336,357,124,40),DialogResult=DialogResult.Cancel};
+            picker.Controls.AddRange(new Control[]{intro,auto,fast,small,repair,cancel});
+            picker.CancelButton=cancel;
+            return picker;
+        }
+        void SetupVoice() {
+            if(working||running)return;
+            using(var picker=VoicePicker()){
                 var result=picker.ShowDialog(this);
+                if(result==DialogResult.OK)Work(true," --model auto");
                 if(result==DialogResult.Yes)Work(true," --model base.en");
                 if(result==DialogResult.No)Work(true," --model small");
                 if(result==DialogResult.Retry)Work(true);
@@ -280,7 +286,7 @@ namespace Tugboat {
                     state.Text="Setting up natural replies…";
                     try{
                         await System.Threading.Tasks.Task.Run(()=>PackageTools.Run(folder,"tools/setup-replies.mjs",null,transfer.Token));
-                        state.Text="Local voice is ready. Open a home and choose Speak.";
+                        state.Text="Voice ready. Start your home and open More to check recognition and choose a reply voice.";
                     }catch(IOException){state.Text="Recognition ready. Retry voice setup to add natural replies.";}
                     voice.Text="Set up or repair voice";
                 }

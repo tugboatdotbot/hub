@@ -114,6 +114,7 @@ async function start(dir,mode){
 try{
   const menu=run(env.COMSPEC,["/d","/c",'call "Open Tugboat Hub.cmd"'],"Q\r\n");
   assert.match(menu,/repair local voice/);
+  assert.match(menu,/A +Choose Automatic/);
   assert.match(menu,/B +Choose Fast English/);
   assert.match(menu,/S +Choose Standard/);
   assert(!existsSync(join(root,"Tugboat Hub","Home")));
@@ -151,9 +152,10 @@ try{
       assert.match(voice("install","--offline","--model","base.en","--model-file",baseEnglish),/Local speech ready/);
       assert.match(voice("status"),/Model base\.en\./);
       await start(cwd,"speech");
-      for(const [key,name] of [["S","small"],["B","base.en"],["4","base.en"]]){
+      for(const [key,name] of [["S","small"],["A","base.en"],["4","base.en"],["B","base.en"],["4","base.en"]]){
         const menu=run(exe(cwd),["tools/home.mjs","--choose","--offline"],key+"\nQ\n");
         assert.match(menu,/Local speech ready/);
+        if(key==="A")assert.match(voice("status"),/Automatic prefers Fast English/);
         assert(voice("status").includes("Model "+name+"."));
       }
       console.log("Verified offline switching and repair with both models.");

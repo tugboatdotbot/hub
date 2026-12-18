@@ -4,7 +4,7 @@ Extract the whole ZIP. Open the Tugboat Hub folder and double-click
 Open Tugboat Hub.cmd. You do not need to install any other software.
 If Windows blocks a file, leave protections on and report which file.
 
-Choose a number, B or S and press Enter.
+Choose a number, A, B or S and press Enter.
 
 0  Reopen a running background home. The menu shows its address and
    whether linked screens are on. Stop with 7 then 3 before changing modes.
@@ -19,9 +19,14 @@ Choose a number, B or S and press Enter.
    Older HTTP clients need the new app and a new pairing.
 4  Set up or repair local voice. This keeps your current choice and
    uses Standard on first use. The microphone stays off.
+A  Choose Automatic. Prefer Fast English for short English requests.
+   Use Standard if only that pack passes verification. If neither is
+   ready, setup downloads Fast English. Speech stays on the home PC.
 B  Choose Fast English (148 MB). Try this first if replies feel slow.
 S  Choose Standard (Whisper Small, 488 MB). Compare if Hub misses words.
-   Restart the home with 2 or 3 after switching. You can always type.
+   B and S keep your choice even if the other pack is available.
+   Restart the home after switching. Check More > Voice for the active
+   recognizer. Reply voices are separate. You can always type.
 5  Export your stopped home as an encrypted .tugboat file. Keep the
    recovery code separate from the file. You need both to import it.
 6  Import on a new device before creating a home. Leave the old host
