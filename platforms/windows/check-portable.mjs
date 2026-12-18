@@ -37,7 +37,7 @@ function run(file,args,input=""){
 }
 
 let tablet,credential;
-async function start(dir,mode){
+async function start(dir,mode,recognizer){
   const sample=mode==="sample" || (speak && mode==="speech");
   const paired=!sample&&mode!=="speech";
   const child=spawn(exe(dir),["tools/home.mjs","--managed","--offline",...(sample?["--demo"]:paired?["--lan"]:[])],
@@ -93,7 +93,7 @@ async function start(dir,mode){
       if(speak){
         const {checkSpeech}=await import("./check-speech.mjs");
         console.log(run(exe(cwd),["tools/voice.mjs","status"]).trim());
-        await checkSpeech(origin,root);
+        await checkSpeech(origin,root,recognizer);
       }
       if(wav){
         const clip=readFileSync(wav);
@@ -146,12 +146,12 @@ try{
     assert(existsSync(paths.shared));
     rmSync(paths.legacy);
     assert.match(run(exe(cwd),["tools/voice.mjs","install","--offline"]),/Local speech ready/);
-    await start(cwd,"speech");
+    await start(cwd,"speech","Standard");
     if(baseEnglish){
       const voice=(...args)=>run(exe(cwd),["tools/voice.mjs",...args]);
       assert.match(voice("install","--offline","--model","base.en","--model-file",baseEnglish),/Local speech ready/);
       assert.match(voice("status"),/Model base\.en\./);
-      await start(cwd,"speech");
+      await start(cwd,"speech","Fast English");
       for(const [key,name] of [["S","small"],["A","base.en"],["4","base.en"],["B","base.en"],["4","base.en"]]){
         const menu=run(exe(cwd),["tools/home.mjs","--choose","--offline"],key+"\nQ\n");
         assert.match(menu,/Local speech ready/);

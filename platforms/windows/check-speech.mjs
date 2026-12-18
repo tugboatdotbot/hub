@@ -11,6 +11,9 @@ const cases=[
   ["Add milk to the shopping list.", "list", /milk/i],
   ["What's on our calendar Wednesday?", "review", /Wednesday/i],
   ["Tell me what the weather is going to be tomorrow.", "weather", /tomorrow/i],
+  ["What's the weather tomorrow look?", "weather", /tomorrow/i],
+  ["Let me know when five minutes are up.", "timer", /(?:five|5) minutes/i],
+  ["We're out of oat milk. Put it on the list.", "list", /oat milk/i],
   ["Is it going to rain tonight?", "weather", /tonight/i],
   ["What about this afternoon?", "weather", /afternoon/i],
   ["What time is it?", "time", /time/i],
@@ -43,7 +46,7 @@ function synthesize(text,folder){
   return readFileSync(file).toString("base64");
 }
 
-export async function checkSpeech(origin,folder){
+export async function checkSpeech(origin,folder,recognizer){
   const {chromium}=playwright();
   const browser=await chromium.launch(browserLaunch(["--use-fake-device-for-media-stream","--mute-audio"]));
   try{
@@ -82,7 +85,11 @@ export async function checkSpeech(origin,folder){
     await page.goto(origin+"/hub");
     const ask=page.locator('#dock [data-open="request"]');
     await ask.click();
-    await page.getByText(/Speech stays on your home computer/).first().waitFor({timeout:5000});
+    assert.equal(await page.evaluate(()=>window.HUB_LOCAL_SPEECH),true);
+    await page.locator("#voice").filter({hasText:"Speech stays on this PC."}).waitFor({timeout:5000});
+    // This is the active recognizer reported by the running home, even
+    // when setup has saved a different model for the next restart.
+    if(recognizer)await page.locator("#recognition-now").filter({hasText:recognizer}).waitFor({state:"attached",timeout:5000});
     const field=page.locator("#words");
     const answersMs=[];
     for(const [request,kind,keyword] of cases){
