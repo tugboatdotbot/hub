@@ -115,6 +115,14 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
     !/Blue goggles|Pool bag|swimming|Swim practice|16:15|Sunset at|bottle/i.test(JSON.stringify(calls[1])));
   await t.shot("revised", page);
   await label("Title").fill("Pool bag for practice");
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await button("Counter Count cups of tea").click();
+  await button("Keep draft").click();
+  await page.getByRole("link", { name: /Resume draft · Pool bag for practice/ }).click();
+  await sample.getByText("Pack a snack").waitFor();
+  t.check("cancelling a template replacement restores the revised draft and its undo history",
+    await label("Title").inputValue() === "Pool bag for practice" && await clock.inputValue() === "16:30" &&
+    await tasks.inputValue() === newTasks && await button("Undo revision").isVisible() && calls.length === 2);
   await button("Undo revision").click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   t.check("undo protects subsequent edits", await label("Title").inputValue() === "Pool bag for practice");
@@ -153,7 +161,17 @@ await runCheck({ id: "catalog-builder", brain }, async t => {
   t.check("the installed widget saves a checkmark and identifies both sources after reload",
     await snack.isChecked() && await page.locator("#widgets").getByText(/Weather/).isVisible() &&
     await page.locator("#widgets").getByText(/Daylight/).isVisible() && calls.length === 2);
+  const widgets = page.locator("#widgets");
+  t.check("the home computer labels sample readings", await widgets.getByText(/Sample.*Sunset/).isVisible() &&
+    await widgets.getByText(/Sample.*°C/).isVisible());
   await t.shot("widget", page);
+  const opened = ctx.waitForEvent("page", {timeout: 5000});
+  await widgets.getByRole("link", { name: "Create from an idea" }).click();
+  const editor = await opened;
+  await editor.waitForURL("**/catalog#create", {timeout: 5000});
+  t.check("the full editor opens separately without changing the widget or starting a model request",
+    await editor.evaluate(() => !window.opener) && await snack.isChecked() && calls.length === 2);
+  await editor.close();
   // An offline host can review a full chat reply and a second reply without
   // a connector, a shared transcript, or a change to the installed widget.
   delete process.env.MEADOW_AI_MODEL;

@@ -152,6 +152,7 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 #content:has(#widget-draft:not([hidden])) .resume-widget { display:block }
 #content:has(#widget-draft:not([hidden])) .widget-start :is(.bar,p) { display:none }
 .widget-start button { flex:auto }
+.widget-start a { display:inline-flex; align-items:center; padding:8px 10px; text-decoration:underline }
 .widget-start p { margin:10px 0 }
 #widget-editor { display:grid; gap:12px; min-width:0 }
 #widget-editor label { display:grid; gap:5px; min-width:0 }

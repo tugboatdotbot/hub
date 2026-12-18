@@ -18,6 +18,13 @@ export function mountWidgets({el,button,api,act,host,create}) {
       const choices=el("div","","bar");
       choices.append(button("New checklist",()=>create("Make a packing checklist with keys and wallet")),
         button("New counter",()=>create("Build a widget that counts cups of coffee")));
+      if(host){
+        const idea=el("a","Create from an idea");
+        idea.href="/catalog#create";
+        idea.target="_blank";
+        idea.rel="noopener";
+        choices.append(idea);
+      }
       start.append(button("Resume widget preview",()=>create(),"primary resume-widget"),choices);
       if(!cards.length)start.append(el("p","Start with an example and edit it before installing. Or say “Make a packing checklist with keys and wallet.”"));
       start.append(el("small","Checkmarks and counts reset each day."));
@@ -50,7 +57,7 @@ export function mountWidgets({el,button,api,act,host,create}) {
           card.append(b);
         }
       }
-      for(const row of rows)card.append(el("small",row.name+" · "+(row.status==="fresh"?row.summary:row.status)));
+      for(const row of rows)card.append(el("small",row.name+" · "+(row.status==="fresh"||(host&&row.status==="sample")?row.summary:row.status)));
       panel.append(card);
     }
     if(host)panel.append(el("small","Edit in More → Applets. Share individual widgets in More → Access."));

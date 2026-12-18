@@ -169,6 +169,7 @@ await runCheck({id:"hub-widgets",shots:"previews/v0.2/hub-widgets",brain:{lan:tr
   const preview=tablet.locator("#widget-draft");
   await today(tablet);
   await tablet.locator("#open-widgets").click();
+  t.check("linked kitchen creation stays local to the tablet controls",!await tablet.locator('#widgets a[href="/catalog#create"]').count());
   await button(tablet,"New counter").click();
   await preview.getByText("0 today").waitFor();
   await button(tablet,"Discard").click();
