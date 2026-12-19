@@ -4,7 +4,35 @@ import {placement} from "./hub-placement.js";
 // Reuse the same daily progress as the catalog and full wall. The server
 // returns just the widgets shared with this particular screen.
 const $=id=>document.getElementById(id);
-// The painting is a shortcut. Task text, readings and editing stay inside Widgets.
+// Only public briefs can show a reading on the painting. Both the publisher
+// and the row must be current. Never fall back to a cached detail or summary.
+function publicReading(card){
+  if(card.tool!=="brief"||!card.publicSource)return;
+  const {status}=card.publicSource;
+  const rows=status==="fresh"?card.rows.filter(row=>row.status==="fresh"&&row.name?.trim()&&row.summary?.trim()):[];
+  const stale=status==="stale"||(status==="fresh"&&card.rows.some(row=>row.status==="stale"));
+  return {rows,message:rows.length?"":stale?"Reading out of date":"Reading unavailable"};
+}
+
+function appendPublic(card,widget,zone,el){
+  const {title,publisher,checkedAt}=widget.publicSource;
+  const {rows,message}=publicReading(widget);
+  if(rows.length){
+    const list=el("dl","","public-readings");
+    for(const row of rows){
+      const item=el("div");
+      item.append(el("dt",row.name),el("dd",row.summary));
+      list.append(item);
+    }
+    card.append(list);
+    if(rows.length<widget.rows.length)card.append(el("small","Some readings are unavailable."));
+  }else card.append(el("strong",message));
+  const stamp=Number.isFinite(checkedAt)?new Date(checkedAt):null;
+  const checked=stamp&&Number.isFinite(stamp.getTime())?"Last checked "+stamp.toLocaleString("en-US",
+    {timeZone:zone,month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"No check recorded";
+  card.append(el("small",publisher+(title&&title!==widget.title?" · "+title:"")),el("small",checked));
+}
+
 function paintingWidget(display,open){
   const box=$("wall-widget"),launch=$("wall-widget-open"),hide=$("wall-widget-hide");
   let key,pressed;
@@ -43,22 +71,26 @@ function paintingWidget(display,open){
     const {card,reason,more}=current;
     const {title,displayKey,tool,day,tasks,count}=card;
     const done=tasks.filter(t=>t.done).length,total=tasks.length;
-    const version=JSON.stringify([displayKey,day,reason,more,title,done,total,count]);
+    const reading=publicReading(card),first=reading?.rows[0];
+    const version=JSON.stringify([displayKey,day,reason,more,title,done,total,count,first?.name,first?.summary,reading?.message]);
     if(version===key)return;
     key=version;
     const due=reason==="due";
     const label=due?"Due now"+(more?" · "+more+" more":""):"Pinned";
     const left=total-done;
-    const detail=tool==="check"?(left?left+(left===1?" step left":" steps left"):"All done for today"):
+    const detail=reading?(first?.name??reading.message):
+      tool==="check"?(left?left+(left===1?" step left":" steps left"):"All done for today"):
       tool==="count"?count+" today":"Open to see details";
     box.dataset.reason=reason;
     box.dataset.tool=tool;
-    $("wall-reason").textContent=label;
-    $("wall-title").textContent=title;
+    box.toggleAttribute("data-reading",!!reading);
+    $("wall-reason").textContent=first&&first.name!==title?label+" · "+title:label;
+    $("wall-title").textContent=first?.summary??title;
     $("wall-detail").textContent=detail;
     $("wall-progress").textContent=total?done+"/"+total:"";
     box.style.setProperty("--done",total?100*done/total+"%":"0%");
-    launch.setAttribute("aria-label","Open "+title+". "+label+". "+detail);
+    const description=first&&first.name===title?first.summary:first?first.name+" · "+first.summary:detail;
+    launch.setAttribute("aria-label","Open "+title+". "+label+". "+description);
     hide.querySelector("span").textContent=due?"Hide":"Unpin";
     hide.title=due?"Hide this reminder on this screen":"Unpin from this screen";
     hide.setAttribute("aria-label",hide.title);
@@ -71,10 +103,11 @@ export function mountWidgets({el,button,api,act,host,create,linked,wall,reply}) 
   const panel=$("widgets"),open=$("open-widgets");
   const display=widgetDisplay({changed:render});
   const painting=paintingWidget(display,openWidget);
-  let last,cards=[],canCreate=false,demo=false;
+  let last,cards=[],canCreate=false,demo=false,zone;
   function update(data,createAllowed=false){
     display.update(data?.widgets,data);
     cards=data?.widgets||[];
+    zone=data?.zone;
     canCreate=createAllowed;
     demo=!!(data?.demo||data?.demoLights);
     render();
@@ -96,7 +129,7 @@ export function mountWidgets({el,button,api,act,host,create,linked,wall,reply}) 
   function render(){
     painting.render();
     const favorite=cards.find(c=>display.isPinned(c.id));
-    const version=JSON.stringify([canCreate,demo,cards,favorite?.id]);
+    const version=JSON.stringify([canCreate,demo,cards,favorite?.id,zone]);
     if(last===version)return;
     last=version;
     open.hidden=!cards.length&&!canCreate;
@@ -150,6 +183,11 @@ export function mountWidgets({el,button,api,act,host,create,linked,wall,reply}) 
         head.append(pin);
       }
       card.append(head);
+      if(tool==="brief"&&widget.publicSource){
+        appendPublic(card,widget,zone,el);
+        panel.append(card);
+        continue;
+      }
       if(display.canPin(id)&&widget.when!=="manual"){
         const schedule=placement(widget,widget)?.label;
         if(schedule)card.append(el("small",schedule,"widget-schedule"));
