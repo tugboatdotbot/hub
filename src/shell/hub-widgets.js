@@ -72,13 +72,16 @@ function paintingWidget(display,open){
     const {title,displayKey,tool,day,tasks,count}=card;
     const done=tasks.filter(t=>t.done).length,total=tasks.length;
     const reading=publicReading(card),first=reading?.rows[0];
-    const version=JSON.stringify([displayKey,day,reason,more,title,done,total,count,first?.name,first?.summary,reading?.message]);
+    const {checkedAt,observedAt}=card.publicSource??{};
+    const age=first&&Number.isFinite(observedAt)&&checkedAt-observedAt>=3600000
+      ?Math.floor((checkedAt-observedAt)/3600000)+"h old":"";
+    const version=JSON.stringify([displayKey,day,reason,more,title,done,total,count,first?.name,first?.summary,reading?.message,age]);
     if(version===key)return;
     key=version;
     const due=reason==="due";
     const label=due?"Due now"+(more?" · "+more+" more":""):"Pinned";
     const left=total-done;
-    const detail=reading?(first?.name??reading.message):
+    const detail=reading?(first?.name??reading.message)+(age?" · "+age:""):
       tool==="check"?(left?left+(left===1?" step left":" steps left"):"All done for today"):
       tool==="count"?count+" today":"Open to see details";
     box.dataset.reason=reason;
@@ -90,7 +93,7 @@ function paintingWidget(display,open){
     $("wall-progress").textContent=total?done+"/"+total:"";
     box.style.setProperty("--done",total?100*done/total+"%":"0%");
     const description=first&&first.name===title?first.summary:first?first.name+" · "+first.summary:detail;
-    launch.setAttribute("aria-label","Open "+title+". "+label+". "+description);
+    launch.setAttribute("aria-label","Open "+title+". "+label+". "+description+(age?". "+age:""));
     hide.querySelector("span").textContent=due?"Hide":"Unpin";
     hide.title=due?"Hide this reminder on this screen":"Unpin from this screen";
     hide.setAttribute("aria-label",hide.title);

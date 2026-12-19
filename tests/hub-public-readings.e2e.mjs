@@ -94,6 +94,12 @@ await runCheck({id:"hub-public-readings",shots:"previews/v0.2/hub-public-reading
     await shot("linked-"+width);
   }
   await tab.setViewportSize({width:1097,height:686});
+  harbor.publicSource.observedAt=checkedAt-3*3600000;
+  await refresh(tab);
+  await wallText(tab,"3h old");
+  t.check("Older observations show their age on the painting and to screen readers",
+    (await box.innerText()).includes("3h old")&&(await launch(tab).getAttribute("aria-label")).includes("3h old"));
+  delete harbor.publicSource.observedAt;
   reminder=true;
   await Promise.all([refresh(tab),refresh(pc)]);
   await Promise.all([wallText(tab,"Pack for school"),wallText(pc,"Pack for school")]);

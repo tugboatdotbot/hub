@@ -21,15 +21,16 @@ export const cityNames=Object.keys(portals);
 const col=(x:unknown):x is string=>typeof x==="string"&&/^[a-z_][a-z0-9_]{0,60}$/.test(x);
 const text=(x:unknown,n:number):x is string=>typeof x==="string"&&x.trim().length>0&&x.length<=n&&
   !/[\p{C}<>@]|https?:|www\./iu.test(x);
-const station=(x:unknown):x is string=>text(x,70)&&/^[\p{L}\p{N} .()&/#'-]+$/u.test(x);
+const station=(x:unknown):x is string=>text(x,70)&&/^[\p{L}\p{N} .()&/#'-]+$/u.test(x)&&!/^\d+\s+/.test(x);
+const siteColumn=/^(?:(?:station|site|beach|sensor)(?:_name)?|location)$/;
 const words=(x:string)=>x.toLowerCase().match(/[a-z0-9]+/g)??[];
 const idOK=(id:unknown):id is string=>typeof id==="string"&&/^[a-z0-9]{4}-[a-z0-9]{4}$/.test(id);
 const denied=/\b(ssn|identifier|latitude|longitude|account|contact|phone|tel|license|address|person|email|id|zip|postal|parcel|password|token|name)\b/i;
 const units:[RegExp,string][]=[
   [/\b(?:meters?|metres?) per second\b|\bm\/s\b/i,"m/s"],
   [/\b(?:km\/h|kph|kilomet(?:ers?|res?) per hour)\b/i,"km/h"],
-  [/\b(?:mph|miles? per hour)\b/i,"mph"], [/\b(?:celsius|centigrade)\b|°C\b/i,"°C"],
-  [/\bfahrenheit\b|°F\b/i,"°F"], [/\bpercent(?:age)?\b|%/i,"%"],
+  [/\b(?:mph|miles? per hour)\b/i,"mph"], [/\b(?:celsius|centigrade|degrees? C)\b|°C\b|\(C\)/i,"°C"],
+  [/\bfahrenheit\b|°F\b|\(F\)/i,"°F"], [/\bpercent(?:age)?\b|%/i,"%"],
   [/\b(?:feet|ft)\b/i,"ft"],[/\bmm\b/i,"mm"],[/\b(?:meters?|metres?)\b/i,"m"],
   [/\b(?:hPa|mbars?)\b/i,"hPa"],[/\bseconds?\b/i,"s"]
 ];
@@ -41,7 +42,7 @@ function valid(s:PublicSource){
   const p=s.params;
   return s.url===info(portals[s.publisher][0],s.id)&&col(p.measure)&&col(p.time)&&text(p.label,40)&&
     !denied.test(words(p.measure+" "+p.label).join(" "))&&(p.unit===""||units.some(u=>u[1]===p.unit))&&
-    (p.site===""&&p.station===""||col(p.site)&&station(p.station)&&/^(?:station|site|beach|sensor)(?:_name)?$/.test(p.site));
+    (p.site===""&&p.station===""||col(p.site)&&station(p.station)&&siteColumn.test(p.site));
 }
 // Socrata floating timestamps are wall times. Convert with the publisher's
 // clock, never the user's timezone. Reject missing and ambiguous DST hours.
@@ -61,10 +62,19 @@ function instant(value:unknown,zone:string){
   const matches=[...offsets].map(delta=>want+delta).filter(n=>local(n)===want);
   return matches.length===1?matches[0]:NaN;
 }
-async function rows(get:PublicJSON,domain:string,id:string,measure:string,time:string,site:string,name:string){
+// Limit the query to recent publisher-local observations. Some otherwise
+// useful datasets sort a malformed year (or a scheduled future row) first.
+function localStamp(t:number,zone:string){
+  const fmt=new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+  const f=Object.fromEntries(fmt.formatToParts(t).map(x=>[x.type,x.value]));
+  return f.year+"-"+f.month+"-"+f.day+"T"+f.hour+":"+f.minute+":"+f.second;
+}
+async function rows(get:PublicJSON,domain:string,id:string,measure:string,time:string,site:string,name:string,now:number,zone:string){
+  const window=time+" >= '"+localStamp(now-maxAge,zone)+"' AND "+time+" <= '"+localStamp(now,zone)+"'";
   const query=new URLSearchParams({
     $select:[measure,time,site].filter(Boolean).join(","),
-    $where:time+" IS NOT NULL AND "+measure+" IS NOT NULL"+(name?" AND "+site+"='"+name.replaceAll("'","''")+"'":""),
+    $where:window+" AND "+measure+" IS NOT NULL"+(name?" AND "+site+"='"+name.replaceAll("'","''")+"'":""),
     $order:time+" DESC"+(site?","+site+" ASC":""),$limit:site&&!name?"25":"1"
   });
   const data=await get("https://"+domain+"/resource/"+id+".json?"+query);
@@ -75,10 +85,12 @@ function measures(r:any,metric:string){
   if(![r.columns_field_name,r.columns_name,r.columns_datatype].every(Array.isArray))return [];
   const keys=words(metric);
   const columns=r.columns_field_name.slice(0,150).flatMap((field:unknown,i:number)=>{
-    const label=r.columns_name[i];
+    const original=r.columns_name[i];
+    if(!text(original,100))return [];
+    const label=original.length>40?original.slice(0,39).trim()+"…":original;
     const type=r.columns_datatype[i];
     if(!col(field)||!text(label,40))return [];
-    const names=words(field+" "+label);
+    const names=words(field+" "+original);
     const desc=r.columns_description?.[i];
     const description=typeof desc==="string"?desc.slice(0,180):"";
     return [{field,label,type,names,description}];
@@ -88,7 +100,8 @@ function measures(r:any,metric:string){
     !/\b(expiry|end|created|published|modified|closed|expiration|forecast)\b/.test(c.names.join(" ")));
   const date=dates.find(c=>/\b(measurement|observation|measured|observed)\b/.test(c.names.join(" ")))??(dates.length===1?dates[0]:undefined);
   if(!date||!keys.length)return [];
-  const site=columns.find(c=>c.type==="Text"&&/^(?:station|site|beach|sensor)(?:_name)?$/.test(c.field))?.field??"";
+  const site=columns.find(c=>c.type==="Text"&&siteColumn.test(c.field)&&c.field!=="location")?.field??
+    columns.find(c=>c.type==="Text"&&c.field==="location")?.field??"";
   const exact=columns.filter(c=>c.type==="Number"&&!denied.test(c.names.join(" "))&&keys.every(k=>c.names.includes(k)));
   return exact.sort((a,b)=>a.names.length-b.names.length).slice(0,3).map(c=>{
     const unit=units.find(([re])=>re.test(c.label+" "+c.description))?.[1]??"";
@@ -116,7 +129,7 @@ export const city:PublicAdapter={
         if(!params.site)found.push(source);
         else{
           let candidates;
-          try{candidates=await rows(get,domain,r.id,params.measure,params.time,params.site,"");}
+          try{candidates=await rows(get,domain,r.id,params.measure,params.time,params.site,"",now,zone);}
           catch{continue;}
           const sites=new Set();
           for(const row of candidates){
@@ -137,14 +150,15 @@ export const city:PublicAdapter={
     if(!valid(source))throw Error("Check the saved source.");
     const [domain,zone]=portals[source.publisher];
     const p=source.params;
-    const [row]=await rows(get,domain,source.id,p.measure,p.time,p.site,p.station);
+    const [row]=await rows(get,domain,source.id,p.measure,p.time,p.site,p.station,now,zone);
     const observedAt=instant(row?.[p.time],zone);
     const value=row?.[p.measure];
     if(!Number.isFinite(observedAt)||observedAt<=now-maxAge||observedAt>now+60000||
       (p.site&&row?.[p.site]!==p.station)||!["number","string"].includes(typeof value)||
       !/^-?\d{1,12}(?:\.\d{1,12})?$/.test(String(value))||[-999,-9999,-99999,-100000,-999999].includes(Number(value)))
       throw Error("No recent measurement.");
-    const lines=[{name:p.label,value:String(value)+(p.unit?" "+p.unit:"")}];
+    const number=String(Number(Number(value).toPrecision(6)));
+    const lines=[{name:p.label,value:number+(p.unit?" "+p.unit:"")}];
     if(p.station)lines.push({name:"Station",value:p.station});
     const time=new Intl.DateTimeFormat("en-US",{timeZone:zone,month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(observedAt);
     lines.push({name:"Measured",value:time});

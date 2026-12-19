@@ -28,6 +28,7 @@ test("discovers columns by meaning, ties the preview to a station and handles pu
   assert.equal(urls[0].searchParams.get("domains"),"data.cityofchicago.org");
   assert.equal(urls[2].hostname,"data.cityofchicago.org");
   assert.equal(urls[2].searchParams.get("$select"),"wind_speed,measurement_timestamp,station_name");
+  assert.match(urls[2].searchParams.get("$where")??"",/measurement_timestamp <= '2026-12-18T16:16:00'/);
   assert.ok(urls[2].searchParams.get("$where")?.endsWith("station_name='O''Neil Beach'"));
   assert.equal(urls.length,3);
 });
@@ -63,6 +64,7 @@ test("discard unofficial, ambiguous, mismatched, missing, nonnumeric and stale s
   assert.equal(city.valid({...s,url:"https://other.test"}),false);
   assert.equal(city.valid({...s,params:{...s.params,measure:"contact_email"}}),false);
   assert.equal(city.valid({...s,params:{...s.params,time:"irrelevant()"}}),false);
+  assert.equal(city.valid({...s,params:{...s.params,station:"222 Fake Street"}}),false);
 });
 test("the transport only reads bounded JSON from exact origins without credentials or redirects",async()=>{
   let calls=0;

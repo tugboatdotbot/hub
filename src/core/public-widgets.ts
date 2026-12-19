@@ -106,6 +106,8 @@ export class PublicWidgets {
         return {source,reading,checkedAt,title:safeTitle(titleFor(source))};
       }));
       auth.throwIfAborted();
+      if(checked.length&&q.family==="tides"&&checked.every(x=>x.status==="rejected"))
+        throw new Refusal(503,"NOAA listed a station, but Hub couldn’t verify its tide predictions. Try again later.");
       const previews=checked.flatMap(x=>x.status==="fulfilled"&&current(x.value,this.time())?[x.value]:[]);
       if(!previews.length)throw new Refusal(404,q.family==="tides"?
         "No upcoming tide found. Try the NOAA station name and state, such as Boston, MA.":
@@ -199,6 +201,7 @@ export class PublicWidgets {
     const hit=this.cache.get(w.id);
     const status=current(hit,this.time())?"fresh":hit?"stale":"unavailable";
     return {publisher:w.source.publisher,title:w.source.title,checkedAt:hit?.checkedAt??null,status,
+      observedAt:hit?.reading.observedAt,
       expiresAt:hit?Math.min(hit.checkedAt+2*interval,hit.reading.expiresAt??Infinity):undefined,
       lines:status==="fresh"?structuredClone(hit!.reading.lines):[],refreshMinutes:interval/minute};
   }

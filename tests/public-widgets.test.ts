@@ -79,6 +79,8 @@ test("search plans contain public words only and send no household or service da
   assert.equal(bodies[0].messages[1].content,prompt);
   assert.equal(bodies[0].store,false);
   assert.equal(bodies[0].response_format.json_schema.name,"public_query");
+  answer={...plan,direction:"next"};
+  assert.deepEqual(await check("Next high and low tides at Moon Bay"),answer);
   for(const bad of [{place:"Other"},{family:"unsupported"},{url:"https://example.test"},{direction:"high"}]){
     answer={...plan,...bad};await assert.rejects(check(prompt));
   }
