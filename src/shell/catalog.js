@@ -12,7 +12,7 @@ const status = { fresh: "Up to date", missing: "Unavailable", stale: "Out of dat
 const reviewState = { pending: "Pending review", approved: "Approved", rejected: "Declined", sent: "Sent for review" };
 const filters = () => ({ search: "", kind: "", category: "" });
 const choices = { browse: filters(), installed: filters() };
-let data, draft, busy = false, noticeTimer, route = "", promptText = "", jsonText = "";
+let data, draft, discovery, busy = false, noticeTimer, route = "", promptText = "", jsonText = "";
 let origin = "browse", lastCard, draftSource, draftInput, scroll = 0, view = 0;
 
 // Never interpret item, prompt or bundle text as markup.
@@ -42,6 +42,7 @@ const back = (page) => link("Back to " + pages[page], page, "back", "plain backl
 const find = (id) => data.items.find((item) => item.id === id);
 const itemLink = (item) => "item/" + encodeURIComponent(item.id);
 const providerName = () => window.MEADOW_PHONE && data.provider?.includes("ChatGPT via Codex") ? "Offline templates" : (data.provider || "Offline templates");
+const publicPC = () => data.publicData === true && !window.MEADOW_PHONE;
 const createLabel = "Create an applet";
 const missing = (f) => !f || ["missing", "stale", "error"].includes(f.status);
 function sourcesFor(item) {
@@ -97,6 +98,7 @@ function dialog(title, content, go, cancel = "Cancel", danger = false) {
 
 function change(method, params, message, destination) {
   const start = route;
+  const installing = method === "install" || method === "publicInstall";
   const focused = document.activeElement?.textContent;
   return run("Saving changes…", async () => {
     // Another screen may have changed or removed the item since we opened it.
@@ -106,9 +108,12 @@ function change(method, params, message, destination) {
       if (method === "update") params.version = item.nextVersion;
     }
     data = received(await request(method, params));
-    if (method === "install") {
+    if (installing) {
       choices.installed = filters();
-      if (start === "draft") {
+      if (method === "publicInstall") {
+        if (promptText === discovery?.prompt) promptText = "";
+        discovery = null;
+      } else if (start === "draft") {
         // Installing a template must not discard a separate idea or import.
         if (draftInput === promptText && draftSource === "create") promptText = "";
         if (draftInput === jsonText && draftSource === "import") jsonText = "";
@@ -126,7 +131,7 @@ function change(method, params, message, destination) {
         ?? main.querySelector(".manage button, .contributions button");
       (node ?? main).focus({ preventScroll: true });
     }
-    if (method !== "install" || !main.querySelector(".open-added")) notice(message);
+    if (!installing || !main.querySelector(".open-added")) notice(message);
   });
 }
 
@@ -167,6 +172,7 @@ function inWidgets(id) {
   return attr(el("a", "button primary", "Find in Widgets", icon("next")), {href:"/hub#widget=" + encodeURIComponent(id)});
 }
 function afterInstall(item, config) {
+  if (item.publicSource) return "Use More → Access on the home PC to show this widget on a linked screen.";
   const plan = placement(item.recipe ?? {}, config);
   if (!plan) return "Open it on the home PC in Today → Widgets.";
   const schedule = item.recipe.when === "manual" ? "" : plan.label + " · ";
@@ -175,7 +181,7 @@ function afterInstall(item, config) {
 function installedWidget(item) {
   const pc = !window.MEADOW_PHONE;
   const title = attr(el("h2", "", item.title), { tabindex: -1 });
-  const plan = placement(item.recipe ?? {}, item.config);
+  const plan = !item.publicSource && placement(item.recipe ?? {}, item.config);
   const detail = el("div", "grow",
     el("div", "check", icon("check"), pc ? "Ready in Today → Widgets" : "Ready on the home PC"),
     title, text(afterInstall(item, item.config)),
@@ -183,7 +189,7 @@ function installedWidget(item) {
   // Follow the returned installation ID. A second copy of the same recipe
   // can have the same title but a different list, schedule and progress.
   return el("section", "open-added", tile(item), detail,
-    pc && el("div", "actions", inWidgets(item.id), openHere(item.id, "secondary")));
+    pc && el("div", "actions", inWidgets(item.id), !item.publicSource && openHere(item.id, "secondary")));
 }
 
 function library(installed) {
@@ -213,7 +219,7 @@ function library(installed) {
   function showItems() {
     const tokens = q.search.toLowerCase().trim().split(/\s+/);
     const matches = items.filter((i) => {
-      const str = [i.title, i.description, i.author, types[i.kind], i.category].join(" ").toLowerCase();
+      const str = [i.title, i.description, i.author, types[i.kind], i.category, i.publicSource?.publisher, i.publicSource?.title].join(" ").toLowerCase();
       return (!q.kind || q.kind === i.kind) && (!q.category || q.category === i.category) && tokens.every((w) => str.includes(w));
     });
     const filtering = q.search.trim() || q.kind || q.category;
@@ -378,8 +384,9 @@ function ideaPanel() {
     // Keep a handed-off or edited idea visible even after a failed check.
     // A new empty input belongs only to a ready provider.
     if (ready || promptText) {
+      const findPublic = ready && publicPC();
       const field = attr(el("textarea"), {
-        rows: 4, maxlength: 1200, required: "", "aria-describedby": "prompt-note",
+        rows: findPublic ? 3 : 4, maxlength: 1200, required: "", "aria-describedby": "prompt-note",
         placeholder: "For swim practice on Tuesdays at 4 pm, remind us to pack goggles and a towel. Show sunset too.",
       });
       field.value = promptText;
@@ -388,9 +395,10 @@ function ideaPanel() {
       const hint = el("p", "prompt-note");
       const controls = el("div", "actions", speak);
       const note = !ready ? "Your idea stays in this tab. Templates start with their own examples."
+        : findPublic && chatgpt ? "Both AI actions use your ChatGPT plan through Codex. Leave out private details."
         : chatgpt ? "Create with ChatGPT sends this idea and Hub’s instructions through Codex. It uses your plan’s limits. Leave out private details."
         : provider.startsWith("Cloud") ? "Creating a draft sends this text to your configured cloud AI. Leave out private details."
-        : "Your idea is processed locally.";
+        : publicPC() ? "Create with AI uses the local model on this PC." : "Your idea is processed locally.";
       form.append(label(ready ? "Describe your idea" : "Your idea", field),
         attr(text(note, "prompt-note"), { id: "prompt-note" }), controls, hint);
       content.append(form);
@@ -401,6 +409,26 @@ function ideaPanel() {
       if (ready) controls.append(submit);
       const failure = attr(el("div", "callout"), { hidden: "", role: "alert" });
       form.append(failure);
+      if (findPublic) {
+        const privacy = attr(text("For public data, enter only a public topic and city. AI sees your idea when you search. Public catalogs receive only search terms. Hub leaves out your chat history, home details and private location.", "prompt-note"), { id: "search-privacy" });
+        const search = attr(button("Find public data", () => {
+          if (!field.value.trim()) {
+            field.setCustomValidity("Enter a public topic and city first.");
+            field.reportValidity();
+            return;
+          }
+          failure.hidden = true;
+          searchPublic(field.value, message => {
+            failure.replaceChildren(el("strong", "", "No public preview yet"), text(message),
+              button("Edit idea", () => field.focus(), null, "secondary"));
+            failure.hidden = false;
+            failure.scrollIntoView({ block: "nearest" });
+          });
+        }, "search", "secondary"), { "aria-describedby": privacy.id });
+        controls.before(privacy);
+        controls.insertBefore(search, submit);
+        form.append(text("For public data, try “Next low tide in Boston” or “Chicago beach wind speed”.", "public-examples prompt-note"));
+      }
       field.oninput = () => {
         promptText = field.value;
         field.setCustomValidity("");
@@ -424,18 +452,147 @@ function ideaPanel() {
               ? button("Edit idea", () => field.focus(), null, "secondary")
               : el("div", "actions", retry, canCheck && button("Check sign-in", () => check({ open:true }), "locked", "plain"));
             failure.replaceChildren(el("strong", "", "No new draft was created"), text(reason), recovery);
+            if (findPublic && err.code === "unsupported-idea")
+              failure.append(text("For a live reading, choose Find public data above."));
             failure.hidden = false;
             failure.scrollIntoView({ block: "nearest" });
           });
         });
       };
     }
+    if (ready && publicPC() && discovery)
+      content.append(link("Resume public preview", "public", "next", "quiet"));
     if (ready && canCheck)
       content.append(button("Turn off ChatGPT", () => check({ enabled:false }), "locked", "plain pause-ai"));
   }
   if (canCheck) void check({ open:true }, false);
   else show();
   return box;
+}
+
+// Public data is a separate, short-lived proposal. Keep its tokens in this
+// tab and leave the ordinary draft (including edits and undo) alone.
+function searchPublic(prompt, failed) {
+  void run("Finding public data and checking live readings… This can take a minute.", async current => {
+    let result;
+    try { result = await request("publicSearch", { prompt: prompt.trim() }); }
+    catch (e) {
+      if (current()) failed(e.name === "TimeoutError" || e instanceof TypeError
+        ? "The search didn’t finish. Check your connection and try again."
+        : e.message || "The search service is unavailable. Try again later.");
+      return;
+    }
+    if (!current()) return;
+    const present = s => typeof s === "string" && s.trim();
+    const matches = Array.isArray(result?.choices) ? result.choices.slice(0, 5).filter(c =>
+      c && [c.token, c.title, c.publisher, c.source].every(present) && Number.isFinite(c.checkedAt) &&
+      Number.isFinite(c.expiresAt) && c.expiresAt > Date.now() &&
+      Number.isFinite(c.refreshMinutes) && c.refreshMinutes > 0 && Array.isArray(c.lines) && c.lines.length &&
+      c.lines.every(line => present(line?.name) && present(line.value))) : [];
+    if (!matches.length) {
+      failed("No matching source returned a reading. Try another measurement or city.");
+      return;
+    }
+    discovery = { prompt, matches, selected: 0, names: matches.map(c => c.title.slice(0, 60)) };
+    location.hash = "public";
+  });
+}
+
+// A time-sensitive reading can expire while someone is still comparing
+// stations or editing a name. Retire the value in place without a new search.
+const expiryTimers = [];
+function onExpiry(source, expire) {
+  if (!Number.isFinite(source.expiresAt)) return;
+  const remaining = source.expiresAt - Date.now();
+  if (remaining <= 0) expire();
+  else expiryTimers.push(setTimeout(() => onExpiry(source, expire), Math.min(remaining, 2147483647)));
+}
+
+function publicReading(source, { enabled = true, preview = false } = {}) {
+  const stamp = ms => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const { status, refreshMinutes: minutes, checkedAt, observedAt } = source;
+  const expired = Number.isFinite(source.expiresAt) && source.expiresAt <= Date.now();
+  const current = enabled && !expired && (preview || status === "fresh");
+  const state = !enabled ? "Disabled" : expired && preview ? "Expired" : preview ? "Live preview"
+    : current ? "Up to date" : status === "stale" || expired ? "Out of date" : "Unavailable";
+  const rows = el("dl", "public-values");
+  if (current) {
+    for (const { name, value } of source.lines) rows.append(el("div", "", el("dt", "", name), el("dd", "", value)));
+  }
+  const empty = !enabled ? "Enable this widget to resume updates."
+    : preview ? "This preview expired. Edit your idea and search again."
+    : expired || status === "stale" ? "Choose Check status to look for a newer reading." : "No reading available right now.";
+  const cadence = "Refreshes every " + minutes + (minutes === 1 ? " minute" : " minutes") + " without AI.";
+  // Treat publisher data and the information URL as plain text, never as a
+  // frame, link, request target, or part of the install command.
+  const panel = el("section", "panel public-reading",
+    el("div", "spread", eyebrow("Public data"), badge(state, current ? "green" : "gold")),
+    el("h2", "", source.source ?? source.title), text(source.publisher),
+    rows.childElementCount ? rows : text(empty, "callout"),
+    el("div", "public-times", text([
+      Number.isFinite(observedAt) && "Observed " + stamp(observedAt),
+      Number.isFinite(checkedAt) ? "Checked " + stamp(checkedAt) : "No check time available"
+    ].filter(Boolean).join(" · "), "meta"), enabled && text((preview ? "After install · " : "") + cadence, "prompt-note")),
+    !window.MEADOW_PHONE && source.url && text(source.url, "public-url meta"));
+  if (!preview) {
+    panel.classList.add("public-installed");
+    if (current) onExpiry(source, () => panel.replaceWith(publicReading(source)));
+  }
+  return panel;
+}
+
+function publicPreview() {
+  const proposal = discovery;
+  const { matches, names } = proposal;
+  const details = el("div", "public-details");
+  const options = el("section", "public-options", el("h2", "", "Choose a source"));
+  let reading, install;
+  const buttons = matches.map((match, i) => {
+    const b = button("", () => selectSource(i), null, "public-option");
+    const summary = el("span", "prompt-note", match.lines[0].name + " · " + match.lines[0].value);
+    b.append(el("span", "grow", i === 0 && el("span", "eyebrow", "Best match"),
+      el("strong", "", match.title), el("span", "meta", match.publisher), summary), icon("check"));
+    onExpiry(match, () => {
+      summary.textContent = "Preview expired";
+      b.disabled = true;
+      if (reading && proposal.selected === i) {
+        install.disabled = true;
+        reading.replaceWith(publicReading(match, { preview: true }));
+      }
+    });
+    return b;
+  });
+  options.append(...buttons);
+  function selectSource(index) {
+    error("");
+    proposal.selected = index;
+    const match = matches[index];
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
+    const name = attr(el("input"), { type: "text", maxlength: 60, required: "", autocomplete: "off" });
+    name.value = names[index];
+    name.oninput = () => {
+      names[index] = name.value;
+      name.setCustomValidity("");
+      error("");
+    };
+    install = action("Install widget", () => {
+      if (Date.now() >= match.expiresAt) return;
+      const title = name.value.trim();
+      if (!title || title.length > 60) name.setCustomValidity("Enter a widget name up to 60 characters.");
+      if (!name.reportValidity()) return;
+      void change("publicInstall", { token: match.token, title }, "Installed in Today → Widgets.", "installed");
+    }, "add");
+    install.disabled = Date.now() >= match.expiresAt;
+    reading = publicReading(match, { preview: true });
+    details.replaceChildren(reading,
+      el("div", "public-install", label("Widget name", name), install),
+      text("Find it in Today → Widgets. To show it on a linked screen, use More → Access.", "prompt-note"));
+    if (details.getBoundingClientRect().top < 0) details.scrollIntoView({ block: "start" });
+  }
+  selectSource(proposal.selected);
+  main.append(el("div", matches.length > 1 ? "creator public-review" : "narrow public-review", link("Edit idea", "create", "back", "plain backlink"),
+    el("div", "intro", el("h1", "", "Review public data"), text(discovery.prompt)),
+    matches.length > 1 ? el("div", "compose-grid", details, options) : details));
 }
 
 function openDraft(method, params, failed) {
@@ -775,7 +932,8 @@ function detail(item, isDraft) {
   if (item.kind === "feed") { sources(); return; }
   const { id, installed, shareable, builtin } = item;
   const config = isDraft ? (draft.edits ??= structuredClone(item.config)) : structuredClone(item.config);
-  const { panel, send } = preview(item, config);
+  const { panel, send } = item.publicSource
+    ? { panel: publicReading(item.publicSource, { enabled: item.enabled }) } : preview(item, config);
   const heading = el("div", "intro detail-heading", tile(item),
     el("div", "grow", eyebrow(isDraft ? "Review draft" : [types[item.kind], item.category].filter(Boolean).join(" · ")),
       el("h1", "", item.title), text(item.description),
@@ -807,7 +965,7 @@ function detail(item, isDraft) {
     form.addEventListener("input", update);
     body.append(el("section", "draft", draft.why && text(draft.why, "reason"), revision(item, config)));
   }
-  if (item.editable) body.append(configFields(item, config, send));
+  if (item.editable && !item.publicSource) body.append(configFields(item, config, send));
   if (isDraft) {
     const matches = draft.similar.map(find).filter((i) => i && i.kind !== "feed");
     body.append(el("section", "draft",
@@ -818,7 +976,11 @@ function detail(item, isDraft) {
   if (item.kind === "automation") body.append(text("This displays a timed card on the wall. It cannot operate devices."));
   if (item.kind === "scene") body.append(text("This preset uses artwork already in Meadow."));
   const feeds = sourcesFor(item);
-  const permissions = el("section", "access", el("h2", "", "Access"),
+  const permissions = el("section", "access", el("h2", "", "Access"));
+  if (item.publicSource) {
+    permissions.append(text("The home PC reads this source directly. Public data widgets stay out of the community catalog."),
+      text(afterInstall(item, config)), button("Check status", () => change("list", {}, "Source status updated."), "refresh", "plain"));
+  } else permissions.append(
     item.permissions.length ? el("ul", "", item.permissions.map((p) => el("li", "", p))) : text("No permissions requested."),
     feeds.length > 0 && el("div", "feeds", feeds.map(sourceRow)));
   body.append(permissions);
@@ -827,7 +989,7 @@ function detail(item, isDraft) {
       text("Only these standard steps go into a shared checklist. Your own edits stay in this home."),
       el("ol", "", item.genericSteps.map((s) => el("li", "", s)))));
   }
-  if (!installed || item.editable) {
+  if (!item.publicSource && (!installed || item.editable)) {
     const save = action(installed ? "Save changes" : "Install", () => {}, installed ? "check" : "add");
     save.type = "submit";
     const dirty = () => JSON.stringify(config) !== JSON.stringify(item.config);
@@ -866,7 +1028,7 @@ function detail(item, isDraft) {
       attr(text("Save your changes before managing this item.", "unsaved"), { hidden: "" }));
     if (!builtin && item.enabled) {
       if (!window.MEADOW_PHONE) tools.append(inWidgets(id));
-      tools.append(openHere(id, window.MEADOW_PHONE ? "primary" : "secondary"));
+      if (!item.publicSource) tools.append(openHere(id, window.MEADOW_PHONE ? "primary" : "secondary"));
     }
     tools.append(button(item.enabled ? "Disable" : "Enable", () => change("enable", { id, enabled: !item.enabled }, item.enabled ? "Disabled." : "Enabled.")));
     const confirm = (method, name, summary, glyph, danger = false) => button(name, () =>
@@ -880,7 +1042,7 @@ function detail(item, isDraft) {
       tools.append(confirm("update", "Update", changes, "refresh"));
     }
     if (item.rollback) tools.append(confirm("rollback", "Roll back", "Restore the previous version for your home.", "undo"));
-    if (shareable) {
+    if (shareable && !item.publicSource) {
       tools.append(button("Export recipe", () => exportRecipe(item), "export"));
       tools.append(button("Submit for review", () => submit(item), "share"));
     }
@@ -974,12 +1136,17 @@ function sharing() {
 
 function render(move = true) {
   view++;
+  for (const timer of expiryTimers.splice(0)) clearTimeout(timer);
   document.querySelector("dialog.big-preview[open]")?.close();
   if (sheet.open) sheet.close();
   observer?.disconnect();
   const previous = route;
   route = location.hash.slice(1) || "browse";
   if (!data) return;
+  if (route === "public" && (!discovery || !publicPC())) {
+    route = "create";
+    history.replaceState(null, "", "#create");
+  }
   const current = route.split("/")[0];
   const section = current === "item" ? origin : ["installed", "sources", "sharing"].includes(current) ? current : "browse";
   for (const a of document.querySelectorAll("nav a")) {
@@ -988,6 +1155,7 @@ function render(move = true) {
   }
   main.replaceChildren();
   if (current === "create" || current === "import") compose(current === "import");
+  else if (route === "public") publicPreview();
   else if (current === "draft" && draft) detail(draft.item, true);
   else if (current === "item") detail(data.items.find((i) => itemLink(i) === route), false);
   else if (current === "sources") sources();
@@ -1029,7 +1197,7 @@ function load() {
 document.addEventListener("click", event => {
   const link = event.target.closest('a[href="/hub"],a[href="/hub#more"],a[href^="/hub#widget="],a[href="/settings"]');
   if (!link) return;
-  const keep = draft || promptText || jsonText || main.querySelector(".unsaved:not([hidden])");
+  const keep = draft || discovery || promptText || jsonText || main.querySelector(".unsaved:not([hidden])");
   link.target = keep ? "_blank" : "_self";
   link.rel = "noopener";
   if (keep) notice("Your work stays here. Link opens in a new tab.");

@@ -8,7 +8,7 @@ async function call(method, params = {}) {
     method: "POST",
     headers,
     body: JSON.stringify(unlock ? { caller: "shell", method, params } : { action: method, params }),
-    signal: AbortSignal.timeout(params.via === "chatgpt" ? 95000 : 55000),
+    signal: AbortSignal.timeout(method === "publicSearch" ? 105000 : params.via === "chatgpt" ? 95000 : 55000),
   });
   const data = await res.json();
   if (!data.ok) throw Object.assign(new Error(data.error || "Meadow didn’t answer."), { code: data.code });
