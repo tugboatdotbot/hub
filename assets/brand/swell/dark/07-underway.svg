@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-label="Tugboat · underway">
+<title>Tugboat · underway</title>
+<defs><radialGradient id="swell6-glow"><stop stop-color="#ff724e" stop-opacity=".85"/><stop offset=".54" stop-color="#ff6843" stop-opacity=".23"/><stop offset="1" stop-color="#ff6b47" stop-opacity="0"/></radialGradient></defs><g transform="translate(0 0)"><g transform="rotate(0 500 580)"><g id="swell6-side">
+   <g id="swell6-stack" transform="rotate(-9 408 280)">
+    <path fill="#e84428" d="M346 280L357 134H458L469 280Z"/>
+    <rect fill="#51647a" x="337" y="112" width="141" height="43" rx="15"/>
+   </g>
+   <path id="swell6-cabin" fill="#ffe7b5" d="M276 536Q241 506 241 445V390C241 300 304 238 392 238H552C649 238 707 306 707 397V447Q707 502 666 536Z"/>
+   <rect id="swell6-visor" x="441" y="300" width="220" height="178" rx="89" fill="#101923"/>
+   <g id="swell6-side-eye"><g opacity="1"><ellipse cx="578" cy="389" rx="94.94" ry="84.96" fill="url(#swell6-glow)"/></g><rect x="527.5" y="365" width="101" height="48" rx="24" fill="#ff6948"/><g opacity="1"><rect x="541.64" y="376.52" width="72.72" height="12.48" rx="6.24" fill="#ffcfaa"/></g></g>
+   <path id="swell6-keel" fill="#e84428" d="M130 536H813L903 483Q896 647 765 714Q738 727 684 727H313C215 727 151 639 130 536Z"/>
+   <path id="swell6-rail" fill="#51647a" d="M121 514Q94 514 94 542Q94 570 123 570H822Q840 570 854 556L899 516C925 488 893 455 863 474L813 514Z"/>
+   <g id="swell6-tires"><circle cx="383" cy="643" r="40" stroke="#51647a" stroke-width="24" fill="none"/><circle cx="530" cy="643" r="40" stroke="#51647a" stroke-width="24" fill="none"/><circle cx="677" cy="643" r="40" stroke="#51647a" stroke-width="24" fill="none"/></g></g></g></g><g transform="translate(0 0)"><path id="swell6-wave" fill="#3988a9" d="M117 814C124 807 209 838 290 837C436 837 553 742.5 679 742.5C786 742.5 883 805 883 815C875 828 787 795 707 796C568 796 454 883 324 883C229 883 115 823 117 814Z"/></g>
+</svg>

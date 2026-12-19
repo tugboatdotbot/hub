@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-label="Tugboat · asleep">
+<title>Tugboat · asleep</title>
+<g transform="translate(0 0)"><g transform="rotate(0 500 580)"><g id="swell9-stack">
+    <path id="swell9-funnel" fill="#e84428" d="M445.5 239L454 158H546L554.5 239Z"/>
+    <rect id="swell9-cap" fill="#51647a" x="430.6" y="138.5" width="138.8" height="32.2" rx="11.5"/>
+    <path id="swell9-lip" fill="#101923" d="M458.5 137.2H541.5V139H458.5Z"/>
+  </g>
+  <g id="swell9-wheelhouse">
+    <g id="swell9-bumpers">
+      <path id="swell9-mounts" fill="#ffe7b5" d="M182 382.5H260V438.5H182ZM740 382.5H818V438.5H740Z"/>
+      <rect id="swell9-left" fill="#51647a" x="156.3" y="341" width="53.1" height="126.5" rx="26.5"/>
+      <rect id="swell9-right" fill="#51647a" x="790.6" y="341" width="53.1" height="126.5" rx="26.5"/>
+    </g>
+    <path id="swell9-cabin" fill="#ffe7b5" d="M272 519.5Q230 483 232 401C232 308 301 238.5 385 238.5H615C699 238.5 768 308 768 401Q770 483 728 519.5L713 537H287Z"/>
+    <g id="swell9-face">
+      <rect id="swell9-visor" x="290.2" y="294.4" width="419.6" height="184" rx="92" fill="#101923"/><rect x="362.6" y="407.5" width="87.8" height="17.8" rx="8.9" fill="#ff6948"/><g opacity="0"><rect x="374.89" y="411.77" width="63.22" height="4.63" rx="2.31" fill="#ffcfaa"/></g><g opacity="0"><rect x="385.8" y="393.7" width="15.4" height="15.4" rx="7.7" fill="#ffe7b5"/></g><rect x="549.6" y="407.5" width="87.8" height="17.8" rx="8.9" fill="#ff6948"/><g opacity="0"><rect x="561.89" y="411.77" width="63.22" height="4.63" rx="2.31" fill="#ffcfaa"/></g><g opacity="0"><rect x="572.8" y="393.7" width="15.4" height="15.4" rx="7.7" fill="#ffe7b5"/></g></g></g><g id="swell9-hull">
+    <path id="swell9-keel" fill="#e84428" d="M154 561L184 626C233 714 277 727 500 727C723 727 767 714 816 626L846 561Z"/>
+    <path id="swell9-rail" fill="#51647a" d="M159 521Q212 517 267 515L272 519.5Q500 512 728 519.5L733 515Q788 517 841 521C868 523 868 573 841 572.5C708 571 619 567 500 567C381 567 292 571 159 572.5C132 573 132 523 159 521Z"/>
+  </g></g></g><g transform="translate(0 0)"><path id="swell9-wave" fill="#3988a9" d="M117 814C124 807 209 838 290 837C436 837 553 742.5 679 742.5C786 742.5 883 805 883 815C875 828 787 795 707 796C568 796 454 883 324 883C229 883 115 823 117 814Z"/></g>
+</svg>

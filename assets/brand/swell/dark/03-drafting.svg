@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-label="Tugboat · drafting">
+<title>Tugboat · drafting</title>
+<defs><radialGradient id="swell2-glow"><stop stop-color="#ff724e" stop-opacity=".85"/><stop offset=".54" stop-color="#ff6843" stop-opacity=".23"/><stop offset="1" stop-color="#ff6b47" stop-opacity="0"/></radialGradient></defs><g transform="translate(0 0)"><g transform="rotate(0 500 580)"><g id="swell2-beacon" opacity="0.48"><g opacity="1"><ellipse cx="500" cy="119" rx="55.46" ry="53.1" fill="url(#swell2-glow)"/></g><rect x="482.5" y="101.5" width="35" height="35" rx="17.5" fill="#ff6948"/><rect x="488.5" y="109" width="17" height="12" rx="6" fill="#ffe7b5"/></g><g id="swell2-stack">
+    <path id="swell2-funnel" fill="#e84428" d="M445.5 239L454 158H546L554.5 239Z"/>
+    <rect id="swell2-cap" fill="#51647a" x="430.6" y="138.5" width="138.8" height="32.2" rx="11.5"/>
+    <path id="swell2-lip" fill="#101923" d="M458.5 137.2H541.5V139H458.5Z"/>
+  </g>
+  <g id="swell2-wheelhouse">
+    <g id="swell2-bumpers">
+      <path id="swell2-mounts" fill="#ffe7b5" d="M182 382.5H260V438.5H182ZM740 382.5H818V438.5H740Z"/>
+      <rect id="swell2-left" fill="#51647a" x="156.3" y="341" width="53.1" height="126.5" rx="26.5"/>
+      <rect id="swell2-right" fill="#51647a" x="790.6" y="341" width="53.1" height="126.5" rx="26.5"/>
+    </g>
+    <path id="swell2-cabin" fill="#ffe7b5" d="M272 519.5Q230 483 232 401C232 308 301 238.5 385 238.5H615C699 238.5 768 308 768 401Q770 483 728 519.5L713 537H287Z"/>
+    <g id="swell2-face">
+      <rect id="swell2-visor" x="290.2" y="294.4" width="419.6" height="184" rx="92" fill="#101923"/><g opacity="1"><ellipse cx="408.5" cy="386.4" rx="125.02" ry="93.81" fill="url(#swell2-glow)"/></g><rect x="342" y="359.9" width="133" height="53" rx="26.5" fill="#ff6948"/><g opacity="1"><rect x="360.62" y="372.62" width="95.76" height="13.78" rx="6.89" fill="#ffcfaa"/></g><g opacity="0"><rect x="387.8" y="363.7" width="15.4" height="15.4" rx="7.7" fill="#ffe7b5"/></g><g opacity="1"><ellipse cx="611.5" cy="386.4" rx="125.02" ry="69.03" fill="url(#swell2-glow)"/></g><rect x="545" y="366.9" width="133" height="39" rx="19.5" fill="#ff6948"/><g opacity="1"><rect x="563.62" y="376.26" width="95.76" height="10.14" rx="5.07" fill="#ffcfaa"/></g><g opacity="0"><rect x="590.8" y="363.7" width="15.4" height="15.4" rx="7.7" fill="#ffe7b5"/></g></g></g><g id="swell2-hull">
+    <path id="swell2-keel" fill="#e84428" d="M154 561L184 626C233 714 277 727 500 727C723 727 767 714 816 626L846 561Z"/>
+    <path id="swell2-rail" fill="#51647a" d="M159 521Q212 517 267 515L272 519.5Q500 512 728 519.5L733 515Q788 517 841 521C868 523 868 573 841 572.5C708 571 619 567 500 567C381 567 292 571 159 572.5C132 573 132 523 159 521Z"/>
+  </g></g></g><g transform="translate(0 0)"><path id="swell2-wave" fill="#3988a9" d="M117 814C124 807 209 838 290 837C436 837 553 742.5 679 742.5C786 742.5 883 805 883 815C875 828 787 795 707 796C568 796 454 883 324 883C229 883 115 823 117 814Z"/></g>
+</svg>
