@@ -46,6 +46,23 @@ test("new official datasets require no source edits",async()=>{
   assert.equal(s.id,r.id);
   assert.equal((await city.read(s,get,at)).lines[0].value,"18 ft");
 });
+test("a title can supply the quantity when the columns name units or datums",async()=>{
+  const item=structuredClone(listing);
+  const r=item.resource;
+  r.name="Reservoir Levels";
+  r.columns_name=["Gauge feet","Location","Reading Date","Battery"];
+  r.columns_field_name=["gauge_feet","location","reading_date","battery"];
+  r.columns_description=["","","","Volts"];
+  const get:PublicJSON=async url=>url.includes("/catalog/")?{results:[item]}:
+    [{reading_date:"2026-12-18T21:00:00Z",location:"West Bridge",gauge_feet:"8.1"}];
+  const result=await city.find({...query,topic:"reservoir",metric:"level"},get,at);
+  assert.equal(result.length,1);
+  assert.equal(result[0].params.fromTitle,"yes");
+  const reading=await city.read(result[0],get,at);
+  assert.equal(reading.lines[0].value,"8.1 ft");
+  assert.equal(reading.lines[1].value,"West Bridge");
+  assert.deepEqual(await city.find({...query,metric:"temperature"},get,at),[]);
+});
 test("discard unofficial, ambiguous, mismatched, missing, nonnumeric and stale sources",async()=>{
   for(const edit of [{id:"wrong"},{provenance:"community"},{type:"chart"},{name:"Retired dataset"},{columns_name:[]}]){
     const found=await city.find(query,async()=>({results:[{...listing,resource:{...listing.resource,...edit}}]}),at);

@@ -102,10 +102,22 @@ function measures(r:any,metric:string){
   if(!date||!keys.length)return [];
   const site=columns.find(c=>c.type==="Text"&&siteColumn.test(c.field)&&c.field!=="location")?.field??
     columns.find(c=>c.type==="Text"&&c.field==="location")?.field??"";
-  const exact=columns.filter(c=>c.type==="Number"&&!denied.test(c.names.join(" "))&&keys.every(k=>c.names.includes(k)));
+  const numeric=columns.filter(c=>c.type==="Number"&&!denied.test(c.names.join(" ")));
+  const matches=numeric.filter(c=>keys.every(k=>c.names.includes(k)));
+  // A requested measurement outranks derived columns such as its daily maximum.
+  const direct=matches.filter(c=>words(c.field).join(" ")===keys.join(" ")||words(c.label).join(" ")===keys.join(" "));
+  // Some sensor tables put the quantity in the table title, then use
+  // different units or datums as the column names. Show the real column
+  // label, and only infer that pattern when the measured dimension agrees.
+  const title=words(r.name).map(k=>k.replace(/s$/,""));
+  const byTitle=!matches.length&&keys.every(k=>title.includes(k.replace(/s$/,"")));
+  const unitsFor=(c:typeof numeric[number])=>units.find(([re])=>re.test(c.label+" "+c.description))?.[1]??"";
+  const dimension=keys.some(k=>/^levels?$|^heights?$/.test(k))?["ft","m","mm"]:
+    keys.some(k=>/^speeds?$/.test(k))?["mph","m/s","km/h"]:keys.some(k=>/^temperatures?$/.test(k))?["°C","°F"]:[];
+  const exact=direct.length?direct:byTitle?numeric.filter(c=>dimension.includes(unitsFor(c))):matches;
   return exact.sort((a,b)=>a.names.length-b.names.length).slice(0,3).map(c=>{
-    const unit=units.find(([re])=>re.test(c.label+" "+c.description))?.[1]??"";
-    return {measure:c.field,label:c.label,time:date.field,unit,site,station:""};
+    const unit=unitsFor(c);
+    return {measure:c.field,label:c.label,time:date.field,unit,site,station:"",fromTitle:byTitle?"yes":"no"};
   });
 }
 export const city:PublicAdapter={

@@ -25,7 +25,10 @@ function adapter(source:PublicSource):PublicAdapter {
   return a;
 }
 function titleFor(s:PublicSource){
-  const title=s.family==="city"?s.params.label+" · "+(s.params.station||s.publisher):s.title.replace(/ \([^)]+\)$/,"");
+  // A column like “Gauge feet” names the datum, not the reading. Keep it
+  // in the detail view, and name the widget after its source and station.
+  const label=s.params.fromTitle==="yes"?s.title:s.params.label;
+  const title=s.family==="city"?label+" · "+(s.params.station||s.publisher):s.title.replace(/ \([^)]+\)$/,"");
   return title.length>60?title.slice(0,59).trim()+"…":title;
 }
 function safeTitle(value:unknown){

@@ -427,7 +427,7 @@ function ideaPanel() {
         }, "search", "secondary"), { "aria-describedby": privacy.id });
         controls.before(privacy);
         controls.insertBefore(search, submit);
-        form.append(text("For public data, try “Next low tide in Boston” or “Chicago beach wind speed”.", "public-examples prompt-note"));
+        form.append(text("For public data, try “Next low tide in Boston”, “Chicago beach wind speed” or “Winnipeg river levels”.", "public-examples prompt-note"));
       }
       field.oninput = () => {
         promptText = field.value;
@@ -509,7 +509,8 @@ function onExpiry(source, expire) {
 }
 
 function publicReading(source, { enabled = true, preview = false } = {}) {
-  const stamp = ms => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const stamp = ms => new Date(ms).toLocaleString(undefined, { month:"short", day:"numeric", hour:"numeric",
+    minute:"2-digit", timeZoneName:"short" });
   const { status, refreshMinutes: minutes, checkedAt, observedAt } = source;
   const expired = Number.isFinite(source.expiresAt) && source.expiresAt <= Date.now();
   const current = enabled && !expired && (preview || status === "fresh");
@@ -530,7 +531,7 @@ function publicReading(source, { enabled = true, preview = false } = {}) {
     el("h2", "", source.source ?? source.title), text(source.publisher),
     rows.childElementCount ? rows : text(empty, "callout"),
     el("div", "public-times", text([
-      Number.isFinite(observedAt) && "Observed " + stamp(observedAt),
+      Number.isFinite(observedAt) && !source.lines.some(l=>l.name==="Measured") && "Observed " + stamp(observedAt),
       Number.isFinite(checkedAt) ? "Checked " + stamp(checkedAt) : "No check time available"
     ].filter(Boolean).join(" · "), "meta"), enabled && text((preview ? "After install · " : "") + cadence, "prompt-note")),
     !window.MEADOW_PHONE && source.url && text(source.url, "public-url meta"));
