@@ -110,9 +110,13 @@ body:not([data-voice-phase=wake]) #stage:has(#voice-live:not([hidden])) #wall-wi
 #wall-widget[data-reason=due] #wall-reason::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:#c47122; margin-right:7px }
 #wall-title { font:1.48rem/1.2 var(--font-heading) }
 @media(min-height:451px) {
-  #wall-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere }
+  #wall-title, #wall-widget[data-reading] #wall-detail { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere }
 }
 #wall-detail { font-size:1rem; font-weight:500; color:var(--ink-quiet) }
+#wall-widget[data-reading] #wall-title { font-variant-numeric:tabular-nums }
+@media(max-width:465px),(max-height:450px) {
+  #wall-widget[data-reading] .wall-symbol { display:none }
+}
 #wall-widget #wall-widget-hide { flex:none; position:relative; min-width:70px; padding:8px; color:var(--action);
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; font-size:.83rem }
 #wall-widget-hide::before { content:""; position:absolute; left:0; inset-block:18%; width:1px; background:var(--rule) }
@@ -130,6 +134,7 @@ body:not([data-voice-phase=wake]) #stage:has(#voice-live:not([hidden])) #wall-wi
 @media(max-height:380px) {
   #wall-widget-open { padding-block:4px }
   #wall-reason,#wall-detail { line-height:1.1 }
+  #wall-widget[data-reading] #wall-detail { line-height:1.3 }
 }
 #messages #reply { font-weight:600 }
 #messages #voice-live.active { display:flex; align-items:center; justify-self:center; justify-content:center; gap:10px; min-height:46px; padding:5px 14px; font-weight:600; border-radius:25px; background:#193a33; color:#fffaf0 }
@@ -196,6 +201,10 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 .widget { background:var(--soft); padding:16px; border-radius:18px; margin:8px 0 14px; overflow-wrap:anywhere }
 .widget h3 { margin:0 0 6px; font:1.35rem/1.3 var(--font-heading) }
 .widget small { display:block; margin:5px 0; color:var(--ink-quiet) }
+.public-readings { margin:8px 0 10px; border-block:1px solid var(--rule) }
+.public-readings div { display:flex; flex-wrap:wrap; gap:0 12px; align-items:baseline; justify-content:space-between; padding:7px 0 }
+.public-readings div+div { border-top:1px solid var(--rule) }
+.public-readings dd { margin:0; font-weight:650; font-variant-numeric:tabular-nums; color:var(--action) }
 .widget button.soft { background:var(--paper-raised) }
 .widget button.soft[aria-pressed=true] { color:var(--on-action); background:var(--action) }
 .widget [role=checkbox] { display:flex; align-items:center; text-align:left; gap:10px; width:100%; margin:6px 0 }
