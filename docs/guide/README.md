@@ -75,12 +75,24 @@ Treat timers and alerts as experimental, especially if a screen can sleep.
 
 Open **Today → Widgets** and choose **Pin on this screen** beside a checklist, counter or briefing. Close the panel with **×**. Tap the card on the painting to go straight to that widget. Choose **Unpin** to remove the shortcut. The widget and its progress stay in **Today**.
 
-- Each screen has one favorite. Pinning another replaces it on this screen only. Pick a title everyone nearby can see. The painting shows the title and progress. Open the widget to read the items or readings.
+- Each screen has one favorite. Pinning another replaces it on this screen only. Pick a title everyone nearby can see. The painting shows progress or a public reading. Open the widget to see the details.
 - The card stays visible while Hub waits for “Hey Tugboat”. Requests and alerts take priority.
 - **Due now** takes the spot first. Timed reminders last up to an hour and end at midnight or when the checklist is complete. Weather, space and sunset reminders appear while their conditions hold.
 - **Hide** skips this reminder on this screen. It leaves the checklist unchanged. The next reminder or your favorite takes its place. A hidden favorite returns when its reminder ends.
 
 If you don’t see **Pin**, check that the widget uses only [supported data](catalog.md#spoken-ideas-and-shared-widgets) and is shared with this screen. After the owner edits or replaces it, you may need to share and pin it again.
+
+### Find public data
+
+On a saved online home, open **More → Applets → Create an applet** on the PC. Check that AI is ready. Type one public place and measurement, then choose **Find public data**. Try “Next low tide in Boston”, “Chicago beach wind speed” or “Winnipeg river levels”.
+
+1. Check the source, station, unit and time. If several match, choose the one you want. A preview lasts up to ten minutes.
+2. Edit the name and choose **Install widget → Find in Widgets → Pin on this screen**. Open the card to see the full reading and publisher.
+3. To share with a tablet, choose **More → Access → Show widget** for that screen on the PC. On the tablet, use **Today → Widgets** to pin it.
+
+Only put public information in the question. The selected AI provider receives your text. The PC looks up public readings without giving the catalog your chat history or saved home location. Each search uses the provider’s plan. Installed readings refresh about every 15 minutes without AI while the home is online. Disable or remove one in **Applets → Installed** to stop its checks.
+
+The [source list and limits](feeds.md#public-data-widgets) explain coverage. Live readings can be delayed. Check the publisher before relying on a measurement. Offline demos and independent tablets have no public search.
 
 ## Link an Android screen
 

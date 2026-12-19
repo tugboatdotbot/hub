@@ -3,6 +3,12 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.55 · Find public data
+
+- On a saved online PC, use [Find public data](docs/guide/README.md#find-public-data) to preview tide predictions or a recent measurement from a supported city catalog.
+- Choose a station, check the source and install a widget. Pin the reading on the painting or share it with a linked screen under **More → Access**.
+- The PC checks installed sources every 15 minutes without asking AI again. Expired readings disappear. Turn a widget off or remove it in **Applets → Installed** to stop its checks.
+
 ## v0.2.0-preview.54 · Reminders and speech pauses
 
 - Favorites and due reminders stay visible while the PC waits for “Hey Tugboat”. Active requests and alerts still take priority.

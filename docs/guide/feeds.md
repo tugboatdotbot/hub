@@ -106,6 +106,19 @@ where shown. [Free API terms](https://open-meteo.com/en/terms) limit this option
 use and require attribution under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Review the service terms before any commercial release.
 
+## Public data widgets
+
+[Find public data](README.md#find-public-data) uses a separate read-only catalog search. The AI proposes a public place and search terms. Hub finds the source, tests the reading and shows the publisher before installation. The model never chooses a URL, writes a query or runs a script.
+
+- [NOAA tides](https://api.tidesandcurrents.noaa.gov/api/prod/) searches the station directory on the PC. Use a station or coastal town and add the state for ambiguous names. Times use the station clock where known, otherwise UTC. Heights in feet are relative to mean lower low water. A prediction expires at the displayed tide.
+- [City data](https://dev.socrata.com/consumers/getting-started) searches official datasets on supported open data portals. Try Austin, Calgary, Chicago, Dallas, Edmonton, Los Angeles, New Orleans, New York, Norfolk, San Francisco, Seattle or Winnipeg. Data availability varies by place and season. Hub needs a matching numeric field and a measurement dated within 24 hours. It can discover new tables without a software update. It rejects old or ambiguous observations and keeps the selected station on refresh.
+
+Checked time records when Hub read the data. Measured time comes from the publisher. A failed refresh hides the previous value. Each widget shows one source. It cannot send alerts, combine multiple providers, look up a household address, run a transit planner or accept a pasted API address.
+
+The [public widget service](../../src/core/public-widgets.ts) keeps source choices and titles in the home database under `public.widgets.v1`. Backups include those choices. Previews and readings stay in memory. The saved PC serves the data to explicitly approved screens. No source is submitted to the community catalog. Refreshes use the approved publisher’s HTTPS endpoints and never the AI provider.
+
+For another catalog format, implement the [adapter interface](../../src/core/public-types.ts). Validate saved selections again before reading, restrict origins and keep publisher data out of model prompts. Run `node tests/all.mjs --only public` for discovery, expiry and screen permissions.
+
 ## Check or extend
 
 Run `node tests/all.mjs --only feeds --only lighting` from the repository root.

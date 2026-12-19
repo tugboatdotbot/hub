@@ -22,7 +22,9 @@ On a linked kitchen screen with separate applet permission, **Create with AI** c
 
 Linked kitchen screens without applet permission can choose **Send idea to PC** for review in **More → Applet ideas**. The inbox holds four ideas per screen and twelve in total. Ideas expire after an hour or a restart. Stopping kitchen access clears that screen’s suggestions.
 
-The [widget service](../../src/core/hub-widgets.ts) checks permission for each screen and widget. Installation, sharing with a screen and publishing a reusable recipe are separate choices. Editing, disabling or reinstalling a widget requires a new sharing decision. Checklists and counters without feeds can be shared. Only weather, daylight and space feeds are eligible. Calendar, lighting and indoor readings stay on the home computer.
+The [widget service](../../src/core/hub-widgets.ts) checks permission for each screen and widget. Installation, sharing with a screen and publishing a reusable recipe are separate choices. Editing, disabling or reinstalling a widget requires a new sharing decision. Shareable recipes may use weather, daylight and space. Calendar, lighting and indoor readings stay on the home computer.
+
+[Public data widgets](feeds.md#public-data-widgets) use the same screen permissions. On a saved online PC, `publicSearch` takes a prompt and returns verified choices. `publicInstall` accepts only a short-lived choice token and a display name. Each refresh reads the selected source without AI. A public reading cannot be exported as a recipe.
 
 ### What appears on the painting
 
