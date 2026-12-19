@@ -46,7 +46,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh,onNavigate})
     const draft=hasDraft();
     $("draft-links").hidden=!draft||nativeVoice;
     for(const a of document.querySelectorAll("#tools a,#setup a,#starSetup a")){
-      a.target=draft?"_blank":"_self";
+      a.target=draft||a.id==="demo-phone"?"_blank":"_self";
       a.rel="noopener";
     }
   }
@@ -174,7 +174,7 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh,onNavigate})
   // host and lifecycle. A linked screen never receives the PC launchers.
   let launcher;
   function launch(button,applet,view=""){
-    if(!host||!applet||space.open)return;
+    if(!host||!applet||space.open||window.HUB_PC_DEMO)return;
     launcher=button;
     const frame=document.createElement("iframe");
     frame.title=applet.label;
@@ -391,6 +391,6 @@ export function wallScreen({host,resetDate,busy,renderNotes,refresh,onNavigate})
       resume=previous;
     }
   }
-  return {open,voice:openVoice,update,disconnect,current:()=>page,leaveTools,
+  return {open,voice:openVoice,update,disconnect,current:()=>page,leaveTools,hasDraft,
     timerStarted:()=>{if(page==="timer")open(timerFromShopping&&model?.shopping?"shopping":"rest");}};
 }

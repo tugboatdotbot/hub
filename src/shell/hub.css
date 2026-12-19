@@ -258,6 +258,7 @@ body:is([data-voice-phase=listening],[data-voice-phase=follow],[data-voice-phase
 #tools nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:8px }
 #tools nav>* { display:grid; gap:4px; text-align:left; align-content:start; padding:13px 15px }
 #tools nav small { display:block; font-weight:400; font-size:.9rem; line-height:1.35 }
+#demo-note { margin:12px 0 0; color:var(--ink-quiet); font-size:.95rem; line-height:1.4 }
 #feedback-notice { display:block; padding:5px 12px; font-size:.875rem; text-align:center; text-wrap:balance; color:var(--air); background:#152c25e8; border-radius:18px }
 #feedback-panel { overflow-wrap:anywhere }
 #feedback-panel :is(small,.feedback-status) { display:block; color:var(--ink-quiet) }

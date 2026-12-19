@@ -44,7 +44,7 @@ export function cancelCheck(){
 // endpoints, never the command dispatcher. Discard all audio after each run.
 async function sample(signal){
   const header=window.MEADOW_TOKEN?{"X-Meadow-Token":window.MEADOW_TOKEN}:{};
-  const post=(url,body,type)=>fetch(url,{method:"POST",signal,body,redirect:"error",
+  const post=(url,body,type)=>fetch(window.HUB_PC_DEMO?"/demo"+url:url,{method:"POST",signal,body,redirect:"error",
     headers:{...header,"Content-Type":type}});
   const start=performance.now();
   const clip=await post("/api/hub",JSON.stringify({action:"speakReply",

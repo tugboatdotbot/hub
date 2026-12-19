@@ -72,7 +72,7 @@ export function painting() {
     failed=false;
     note.textContent="";
     preference=control.checked?"on":"off";
-    try{localStorage.setItem("hub.motion",preference);}catch{}
+    if(!window.HUB_PC_DEMO)try{localStorage.setItem("hub.motion",preference);}catch{}
     draw();
   };
   calm.addEventListener("change",draw);

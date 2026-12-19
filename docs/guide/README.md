@@ -2,6 +2,16 @@
 
 [Try the sample](../../README.md#try-the-sample-home) before adding your own information. You can operate the home with a keyboard or touch screen.
 
+## Show a demo from your PC
+
+In a saved PC home, choose **More → Enter demo**. Finish any unsent draft and stop listening first. Look for **Demo · Sample home** on the painting. Your tablet and any other home tabs stay in the saved home.
+
+1. Open **Today → Shared tasks**. Choose **Try Lee’s phone** to open a sample phone in another tab. Claim “Pack the green towel” and mark it done. Switch back to the wall and look under **Recently finished**.
+2. Try **Today → Widgets → New checklist**, or use **Speak** if local voice is installed. The demo uses fictional calendars and weather. It has no access to your ChatGPT plan, feedback or public data searches.
+3. On the demo wall, choose **More → Exit demo** to clear the sample and return to your saved home. End screen sharing before leaving if you want to keep your home private.
+
+The sample uses the running PC version and port. Reloading starts fresh. Closing the demo, stopping the PC host or leaving the demo wall disconnected for 30 minutes clears the session. After a host update, choose **Start a fresh demo**. The tablet has its own [offline demo](#show-an-offline-demo).
+
 ## Run from source
 
 Use a recent Node.js 24 or 26 LTS release. Run the command from the project folder and open the address it prints. Keep the terminal open while using Hub.

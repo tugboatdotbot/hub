@@ -94,7 +94,7 @@ export function setupReplies(checkbox){
     readAloud("");
     display();
     if(checkbox.checked)preparePlayback();
-    try{localStorage.setItem("hub.replyVoice",menu.value);}catch{}
+    if(!window.HUB_PC_DEMO)try{localStorage.setItem("hub.replyVoice",menu.value);}catch{}
   };
   test.onclick=()=>{
     if(window.hubVoice?.busy()){soundStatus("Tap Stop before testing the speaker.");return;}
@@ -114,12 +114,12 @@ function warmVoice(){
       (!window.MEADOW_TOKEN&&!window.hubKitchen))return;
   lastWarm=performance.now();
   // Do not block the microphone on a model load. Older homes can ignore this.
-  fetch("/api/hub",{method:"POST",headers:voiceHeaders(),redirect:"error",signal:AbortSignal.timeout(3000),
+  fetch(window.HUB_PC_DEMO?"/demo/api/hub":"/api/hub",{method:"POST",headers:voiceHeaders(),redirect:"error",signal:AbortSignal.timeout(3000),
     body:JSON.stringify({action:"prepareReply",params:{}})}).catch(()=>{lastWarm=-Infinity;});
 }
 async function loadClip(text,voice,controller){
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(23000)]);
-  const r=await fetch("/api/hub",{method:"POST",headers:voiceHeaders(),signal,redirect:"error",
+  const r=await fetch(window.HUB_PC_DEMO?"/demo/api/hub":"/api/hub",{method:"POST",headers:voiceHeaders(),signal,redirect:"error",
     body:JSON.stringify({action:"speakReply",params:{text,voice}})});
   if(!r.ok||r.headers.get("Content-Type")!=="audio/wav")throw Error("Voice unavailable");
   const clip=await context.decodeAudioData(await r.arrayBuffer());
@@ -488,7 +488,7 @@ export function dictation(field, button, hint, onWords, onFollow, forget=()=>{})
     const headers={"Content-Type":"audio/pcm"};
     if(window.MEADOW_TOKEN)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
     try{
-      const r=await fetch("/api/speech",{method:"POST",headers,body:pcm,signal:session.control.signal,redirect:"error"});
+      const r=await fetch(window.HUB_PC_DEMO?"/demo/api/speech":"/api/speech",{method:"POST",headers,body:pcm,signal:session.control.signal,redirect:"error"});
       const out=await r.json();
       if(!r.ok||!out.ok)return {error:out.error||"Speech unavailable. Try again."};
       return {text:out.result.text,ms:performance.now()-start};

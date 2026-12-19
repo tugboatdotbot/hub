@@ -20,9 +20,11 @@ import { turnFeedback } from "./turn-feedback.ts";
 import { askAction, askState, updateScreens } from "./ask.ts";
 import { WALL } from "./lock.ts";
 import { now } from "./clock.ts";
+import { DesktopDemos } from "./pc-demo.ts";
 
 /** `shared` and `kit`: src/shared and src/kit; left out, they are found beside `shell`. */
 export type Paths = {
+  desktopDemo?: boolean;
   listen?: Transcriber;
   recognition?: () => RecognitionStatus;
   photo?: boolean; shell: string; extensions: string; sceneBuild: string; art: string; shared?: string; kit?: string;
@@ -71,10 +73,21 @@ export function startServer(wall: Wall, paths: Paths, port: number, token: strin
     setKV(wall.db,"server.drafts",draftKey);
   }
   const handle = wallRoutes(wall, paths, token,draftKey);
+  const demos=paths.desktopDemo&&!wall.demo?new DesktopDemos():undefined;
   const server = createServer((req, res) => {
     try {
       const host = req.headers.host ?? "";
       if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return send(res, 403, { error: "Open Meadow on this device." });
+      // Local listener only. Neither the LAN listener nor the assistant API
+      // can start a demo. An expired demo can never fall through to the home.
+      if(demos&&req.url?.startsWith("/demo/")){
+        void desktopDemo(req,res,demos,paths,port,host).catch(()=>{
+          if(!res.headersSent)send(res,500,{error:"Could not start the demo."});
+        });
+        return;
+      }
+      if(demos&&req.method==="GET"&&req.url?.split("?")[0]==="/hub")
+        return catalogPage(res,paths,false,token,true,{mode:"home"});
       if(req.method==="POST" && req.url==="/api/household/v1") {
         const auth=req.headers.authorization?.match(/^Bearer (hub1_[\w-]{43})$/);
         if(!auth || req.headers.origin!==undefined || req.headers["sec-fetch-site"]!==undefined)
@@ -89,9 +102,48 @@ export function startServer(wall: Wall, paths: Paths, port: number, token: strin
   });
 
   return new Promise((ok, fail) => {
+    if(demos)server.once("close",()=>demos.close());
     server.once("error", fail);
     server.listen(port, "127.0.0.1", () => ok(server));
   });
+}
+
+type DemoPage={mode:"home"|"phone"|"demo";phonePath?:string};
+async function desktopDemo(req:IncomingMessage,res:ServerResponse,demos:DesktopDemos,paths:Paths,port:number,host:string){
+  const url=req.url!;
+  if(req.method==="GET"){
+    if(url==="/demo/ended"){
+      res.writeHead(200,{"Content-Type":MIME[".html"],"Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"});
+      return res.end('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Demo ended · Tugboat Hub</title><body style="background:#faf7ef;color:#204535;font:1.15rem system-ui;text-align:center;padding:14vh 1em"><h1>This demo has ended</h1><p>The sample was cleared. You can close this tab.</p><a href="/demo/hub">Start a fresh demo</a></body></html>');
+    }
+    if(["cross-site","same-site"].includes(String(req.headers["sec-fetch-site"]))||
+       (req.headers["sec-fetch-dest"]&&req.headers["sec-fetch-dest"]!=="document"))
+      return send(res,403,{error:"Open the demo from More on this PC."});
+    if(url==="/demo/hub"){
+      const session=await demos.enter(paths.extensions,port);
+      if(!session)return send(res,429,{error:"Close an unused demo and try again."});
+      if(res.destroyed){demos.end(session);return;}
+      return catalogPage(res,paths,false,session.hostToken,true,{mode:"demo",phonePath:"/demo/phone/"+session.invite});
+    }
+    const match=url.match(/^\/demo\/phone\/([a-f0-9]{40})$/);
+    const session=match&&demos.guest(match[1]);
+    if(!session){
+      res.writeHead(410,{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"});
+      return res.end("This demo has ended. Close this tab.");
+    }
+    return catalogPage(res,paths,false,session.phoneToken,true,{mode:"phone"});
+  }
+  if(req.method!=="POST"||req.headers.origin!=="http://"+host)return send(res,403,{error:"Open the demo on this PC."});
+  const current=demos.resolve(String(req.headers["x-meadow-token"]??""));
+  if(!current)return send(res,410,{error:"This demo has ended.",code:"demo-ended"});
+  const {session,from}=current;
+  if(url==="/demo/exit"&&from===WALL){
+    demos.end(session);
+    return send(res,200,{ok:true});
+  }
+  if(url==="/demo/api/speech"&&from===WALL)return transcribe(req,res,paths.listen,()=>from);
+  if(url==="/demo/api/hub")return hubCall(req,res,session.wall,()=>from,undefined,paths.recognition);
+  return send(res,403,{error:"That action is unavailable in the demo."});
 }
 
 /**
@@ -382,15 +434,19 @@ export function hubArt(res:ServerResponse,paths:Paths,path:string) {
   return send(res,404,{error:"Painting unavailable."});
 }
 
-export function catalogPage(res:ServerResponse,paths:Paths,preview:boolean,token?:string,hub=false){
+export function catalogPage(res:ServerResponse,paths:Paths,preview:boolean,token?:string,hub=false,desktop?:DemoPage){
   const file=join(paths.shell,hub?"hub.html":preview?"library-preview.html":"catalog.html");
   const html=readFileSync(file,"utf8").replace('window.MEADOW_TOKEN = "__MEADOW_TOKEN__";',
     (token?"window.MEADOW_TOKEN = "+JSON.stringify(token)+";":"window.MEADOW_PHONE = true;") +
+    (desktop?"window.HUB_DESKTOP = "+JSON.stringify(desktop)+";":"") +
+    (desktop&&desktop.mode!=="home"?"window.HUB_PC_DEMO = true;":"") +
+    (desktop?.mode==="phone"?"window.MEADOW_PHONE = true;window.HUB_VOICE_LOCKED = true;":"") +
+    (desktop?.mode==="demo"&&!paths.listen?"window.HUB_VOICE_LOCKED = true;":"") +
     (hub?"window.HUB_BUILD = "+JSON.stringify(hubBuild(paths))+";":"") +
     (hub && hasMotion(paths) ? "window.HUB_MOTION = true;":"") +
     (hub && replyEnabled() ? "window.HUB_NEURAL_VOICE = true;" :
       hub && (replyInstalled()||needsReplyUpgrade()) ? "window.HUB_VOICE_FALLBACK = true;" : "") +
-    (paths.listen && !preview ? "window.HUB_LOCAL_SPEECH = true;" :
+    (paths.listen && !preview && desktop?.mode!=="phone" ? "window.HUB_LOCAL_SPEECH = true;" :
       voiceMode(paths)!=="device"?"window.HUB_VOICE_LOCKED = true;":""));
   res.writeHead(200,{"Content-Type":MIME[".html"],"Cache-Control":"no-store","Referrer-Policy":"no-referrer",
     "X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors "+(preview?"'self'":"'none'")});

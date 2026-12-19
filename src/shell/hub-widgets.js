@@ -146,7 +146,7 @@ export function mountWidgets({el,button,api,act,host,create,linked,wall,reply}) 
       if(linked)choices.append(button("Create with AI",()=>create("ai"),"primary"));
       choices.append(button("New checklist",()=>create("checklist")),
         button("New counter",()=>create("counter")));
-      if(host){
+      if(host&&!window.HUB_PC_DEMO){
         const idea=el("a",demo?"More templates":"Create with AI");
         idea.href="/catalog#create";
         idea.target="_blank";

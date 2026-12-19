@@ -18,7 +18,7 @@ function calendarFile(event,id){
   }).join("\r\n");
 }
 
-const android=/\bTugboatHubScreen\/[123]\b/.test(navigator.userAgent);
+const android=globalThis.HUB_PC_DEMO||/\bTugboatHubScreen\/[123]\b/.test(navigator.userAgent);
 const targets=[
   ["home","Hub","Hub · Shared household"],
   ["google","Google Calendar","Google Calendar · Review there"],

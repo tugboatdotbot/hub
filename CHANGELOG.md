@@ -3,6 +3,11 @@
 Try the [sample home](README.md#try-the-sample-home) or see the [roadmap](docs/ROADMAP.md).
 
 <!-- hub-history -->
+## v0.2.0-preview.56 · Demo from More
+
+- Choose **More → Enter demo** in your saved PC home. The [demo](docs/guide/README.md#show-a-demo-from-your-pc) runs in the same tab with the installed build. It uses sample data and keeps other screens in your saved home.
+- Try a shared task on Lee’s sample phone. **More → Exit demo** clears the example and returns to your home. Finish drafts and stop listening before switching.
+
 ## v0.2.0-preview.55 · Find public data
 
 - On a saved online PC, use [Find public data](docs/guide/README.md#find-public-data) to preview tide predictions or a recent measurement from a supported city catalog.

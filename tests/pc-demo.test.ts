@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {fileURLToPath} from "node:url";
+import {DesktopDemos} from "../src/core/pc-demo.ts";
+import {hubRequest} from "../src/core/hub.ts";
+import {WALL} from "../src/core/lock.ts";
+import {VERSION} from "../src/core/db.ts";
+
+const extensions=fileURLToPath(new URL("../src/extensions",import.meta.url));
+
+test("demo tabs have independent in-memory families and can only look up their own sample phone",async t=>{
+  const demos=new DesktopDemos();
+  t.after(()=>demos.close());
+  const [a,b]=await Promise.all([demos.enter(extensions,8920),demos.enter(extensions,8920)]);
+  assert.ok(a&&b);
+  assert.notEqual(a.hostToken,b.hostToken);
+  assert.equal(demos.resolve(a.hostToken)?.from,WALL);
+  assert.equal(demos.resolve(a.phoneToken)?.from,a.phone);
+  assert.equal(demos.resolve(a.invite),undefined);
+  assert.equal(demos.guest(a.invite),a);
+  assert.equal(demos.guest(b.hostToken),undefined);
+  assert.equal(a.wall.library.publicWidgets.available,false);
+  assert.equal(a.wall.opts.calendarSample,true);
+  const view=()=>hubRequest(a.wall,WALL,"home",{}) as any;
+  assert.equal(view().version,VERSION);
+  assert.ok(view().events.length||view().weather);
+  const response=hubRequest(a.wall,WALL,"voiceShortcut",{text:"Add milk to the shopping list",requestId:"demo-grocery-request"});
+  assert.ok(response);
+  assert.match(JSON.stringify(view().shopping),/milk/i);
+  assert.doesNotMatch(JSON.stringify(hubRequest(b.wall,WALL,"home",{})),/milk/i);
+  demos.end(a);
+  assert.equal(demos.resolve(a.hostToken),undefined);
+  assert.equal(demos.resolve(a.phoneToken),undefined);
+  assert.equal(demos.guest(a.invite),undefined);
+  assert.equal(a.wall.timers.length,0);
+  assert.equal(demos.guest(b.invite),b);
+});
+test("an abandoned demo expires and a server shutdown drops every remaining demo",async t=>{
+  const demos=new DesktopDemos();
+  t.after(()=>demos.close());
+  const a=await demos.enter(extensions,8920);
+  assert.ok(a);
+  demos.expire(a.seen+60_000);
+  assert.equal(demos.guest(a.invite),a);
+  demos.expire(a.seen+31*60_000);
+  assert.equal(demos.resolve(a.hostToken),undefined);
+  assert.equal(a.wall.db.isOpen,false);
+  const b=await demos.enter(extensions,8920);
+  assert.ok(b);
+  demos.close();
+  assert.equal(b.wall.db.isOpen,false);
+  assert.equal(demos.resolve(b.phoneToken),undefined);
+  assert.equal(await demos.enter(extensions,8920),undefined);
+});

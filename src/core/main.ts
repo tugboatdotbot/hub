@@ -85,6 +85,8 @@ const voice = process.argv.includes("--local-speech") ? localRecognition() : und
 if(voice)console.log(voice.listen ? "Voice recognition ready on this computer." : "Local voice unavailable. You can still type.");
 const paths = {
   ...voice,
+  desktopDemo:process.argv.includes("--saved-home")&&dbFile!==":memory:"&&!sample&&!spaceSample&&
+    !process.argv.includes("--calendar-sample")&&!process.argv.includes("--demo"),
   photo: process.argv.includes("--photo"),
   shell: join(OS, "shell"), extensions, sceneBuild: join(OS, "..", "build", "meadow"), art: join(REPO, "assets", "source", "polyhaven"),
   // The household's colors and type (Settings), as a stylesheet over Meadow's own tokens: src/shared/theme.js.

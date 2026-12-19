@@ -190,12 +190,12 @@ function overview(wall:Wall,from:Asker,offset:unknown,mine:unknown) {
   // Poll only the index. Handwritten notes can contain thousands of points.
   const notes=(from===WALL||view.canReadNotes)&&!wall.library.hidden("note")
     ?wall.db.prepare("SELECT id,revision FROM notes WHERE status='open' ORDER BY posted_at DESC").all():null;
-  return { ...view, notes, pinnedList:shopping?.pinned, shopping:shopping?{name:shopping.name,items:shopping.items}:null, version:VERSION, screen:from.phone?from.device.slice(-5):null, tasks:from.phone&&!view.member&&!view.display?[]:view.tasks, today, day, dayTitle:dayText(day), offset:days, mine:personal,
+  return { ...view, notes, pinnedList:wall.opts.pcDemo?undefined:shopping?.pinned, shopping:shopping?{name:shopping.name,items:shopping.items}:null, version:VERSION, screen:from.phone?from.device.slice(-5):null, tasks:from.phone&&!view.member&&!view.display?[]:view.tasks, today, day, dayTitle:dayText(day), offset:days, mine:personal,
     widgets:visibleWidgets(wall,from,t), ideaCount:from===WALL?widgetIdeas(wall).length:undefined,
     // Never pass wall.state(), personal settings or unapproved cards to a linked screen.
     light:wall.ctx?.sun?{az:wall.ctx.sun.sceneAz,el:wall.ctx.sun.sceneEl,night:wall.ctx.sun.night,
       quiet:wall.ctx.quiet,still:wall.settings.quality==="still"}:null,
-    applets:from.phone?undefined:[...wall.reg.applets.values()].filter(a=>a.launcher&&!wall.library.hidden(a.id))
+    applets:from.phone||wall.opts.pcDemo?undefined:[...wall.reg.applets.values()].filter(a=>a.launcher&&!wall.library.hidden(a.id))
       .sort((a,b)=>a.launcher!.order-b.launcher!.order).map(a=>({id:a.id,label:a.launcher!.label})),
     morning:wall.morningOn,
     events, calendar, canBook, zone:wall.calendars.zone, t, timers, sample:!!wall.opts.calendarSample, demo:wall.demo,

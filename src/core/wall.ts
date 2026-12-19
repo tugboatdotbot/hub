@@ -50,7 +50,7 @@ export const SAMPLE_FAMILY = [
 /** `space`: fetch NOAA's space weather (on unless offline); `spaceFetcher`: a stand-in for checks and previews. */
 /** `backupDir`: a second folder that also gets each night's copy of the database. */
 /** `calendarFetch`: how calendar links are asked (left out: the real network); `calendarSample`: a made-up family's calendars from saved files, no network. */
-export type WallOptions = { tickMs: number; test: boolean; weather: boolean; weatherSample?: boolean; fetcher?: Fetcher; space?: boolean; spaceFetcher?: Fetcher; backupDir?: string; calendarFetch?: CalendarFetch; calendarSample?: boolean };
+export type WallOptions = { tickMs: number; test: boolean; weather: boolean; weatherSample?: boolean; fetcher?: Fetcher; space?: boolean; spaceFetcher?: Fetcher; backupDir?: string; calendarFetch?: CalendarFetch; calendarSample?: boolean; pcDemo?: boolean };
 
 export class Wall {
   db: DB;
@@ -108,7 +108,7 @@ export class Wall {
     this.reg = {...reg,cards:new Map(reg.cards),slides:new Map(reg.slides)};
     this.household=new HomeTasks(db);
     this.feeds=new Feeds(db,()=>this.libraryChanged());
-    this.library=new Library(db,this.reg,()=>this.libraryChanged());
+    this.library=new Library(db,this.reg,()=>this.libraryChanged(),opts.pcDemo?{}:undefined);
     this.opts = opts;
     this.settings = getSettings(db);
     this.lock = new Lock(db);
@@ -191,6 +191,9 @@ export class Wall {
     this.nextTick = now() + this.opts.tickMs;
     // One heartbeat a second: alerts appear on time, and the chooser runs every tick.
     this.timers.push(setInterval(() => this.heartbeat(), 1000));
+    // A demo on a running PC uses only the fixtures loaded at entry. Never
+    // inherit the host's feeds, accounts, subscriptions or background work.
+    if(this.opts.pcDemo)return;
     if (this.opts.weather) {
       void this.updateWeather();
       this.timers.push(setInterval(() => void this.updateWeather(), 30 * 60_000));

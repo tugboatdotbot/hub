@@ -1,6 +1,7 @@
 import { gotResult, setupTiming, displayRecognition } from "/shell/hub-timing.js";
 import { drawing } from "/shell/cards.js";
 import { wallScreen } from "/shell/hub-wall.js";
+import { setupDesktopDemo } from "/shell/hub-demo.js";
 import { senderSettings, showSenderKey } from "/shell/hub-assistants.js";
 import { mountAppointment, setupCalendarDefaults } from "/shell/hub-event.js";
 import { dashboardUpdate } from "/shell/hub-update.js";
@@ -18,6 +19,7 @@ import { widgetBuilder } from "/shell/hub-builder.js";
 const $ = id => document.getElementById(id);
 const phone = !!window.MEADOW_PHONE;
 const host = !phone;
+const inDemo=!!window.HUB_PC_DEMO;
 const localHome=window.HUB_TABLET_HOME===true;
 const protectedScreen=phone&&navigator.userAgent.includes("TugboatHubScreen/3");
 if(protectedScreen)$("connection").textContent="Connecting…";
@@ -48,9 +50,10 @@ function widgetReply(message,kind){
   $("reply").append(el("span",message,"widget-installed"));
 }
 let uncertain;
-try{uncertain=sessionStorage.getItem("hub.pending");}catch{}
+if(!inDemo)try{uncertain=sessionStorage.getItem("hub.pending");}catch{}
 function track(id){
   uncertain=id;
+  if(inDemo)return;
   try{if(id)sessionStorage.setItem("hub.pending",id);else sessionStorage.removeItem("hub.pending");}catch{}
 }
 async function reconcile(){
@@ -86,14 +89,18 @@ async function api(action,params={},poll,cancel){
   const receive=feedback.receive();
   const lock=action==="lock.unlock"||action==="lock.close";
   const headers={"Content-Type":"application/json"};
-  if(host)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
-  if(host&&action==="home")headers["X-Hub-Drafts"]=update.needsKey()?"1":"known";
+  if(host||inDemo)headers["X-Meadow-Token"]=window.MEADOW_TOKEN;
+  if(host&&!inDemo&&action==="home")headers["X-Hub-Drafts"]=update.needsKey()?"1":"known";
   const timeout=AbortSignal.timeout(action==="interpretAsk"?23500:["setAskAI","widgetAIStatus","draftWidget"].includes(action)?12500:8500);
-  const res=await fetch(lock?"/api/call":"/api/hub",{
+  const res=await fetch(inDemo?"/demo/api/hub":lock?"/api/call":"/api/hub",{
     method:"POST",headers,signal:cancel?AbortSignal.any([timeout,cancel]):timeout,
     body:JSON.stringify(lock?{caller:"shell",method:action,params}:{action,params})
   });
-  if(action==="home"&&poll===epoch)update.check(res);
+  if(inDemo&&res.status===410){
+    if(!document.body.dataset.leavingDemo)location.replace("/demo/ended");
+    throw Error("Demo ended.");
+  }
+  if(!inDemo&&action==="home"&&poll===epoch)update.check(res);
   const obj=await res.json();
   if(host&&res.status===403&&res.headers.get("X-Hub-Build")&&(obj.code==="page-expired"||update.expired())){
     // The PC can restart between polls. A stale page token is distinct from
@@ -203,6 +210,13 @@ function calendar() {
     link.textContent=host?"Try Lee’s phone →":"← Household screen";
     if(!link.hidden)link.href="http://127.0.0.1:"+(host?data.demo.phonePort:data.demo.hostPort)+"/hub"+(host?"#jobs":"");
     box.querySelector("span").textContent="Sample data · Resets on restart"+(data.demo.sender?" · "+data.demo.sender:"");
+    if(inDemo){
+      $("identity").textContent=host?"Demo · Sample home":"Demo · Lee’s phone";
+      box.querySelector("span").textContent=host?"Try the sample phone in another tab.":"Return to the wall in the original tab.";
+      link.hidden=phone;
+      if(host){link.href=window.HUB_DESKTOP.phonePath+"#jobs";link.target="_blank";link.rel="noopener";}
+      else link.removeAttribute("href");
+    }
   }
   $("version").textContent="Tugboat Hub "+data.version;
   setupGuide(data.setup);
@@ -411,7 +425,7 @@ async function refresh(){
     }
     const {t,light,applets,tasks:jobs,shopping:items,widgets,ideaCount,...rest}=data;
     widgetView.update(data,host||!!(buildsWidgets&&data.kitchen&&!data.member));
-    $("widget-ideas").hidden=!host||!ideaCount;
+    $("widget-ideas").hidden=inDemo||!host||!ideaCount;
     $("widget-ideas").textContent=ideaCount?"Applet ideas · "+ideaCount:"";
     const groceries=JSON.stringify(items);
     if(groceries!==last?.groceries)shopping();
@@ -424,7 +438,7 @@ async function refresh(){
     if($("open-timer").hidden)timerForm.reset();
     if(phone)updateShareAccess(data);
     // Direct navigation from Settings opens Access, never an invitation or grant.
-    if(host&&location.hash==="#access"&&!busy){
+    if(host&&!inDemo&&location.hash==="#access"&&!busy){
       history.replaceState(null,"",location.pathname+location.search);
       wall.open("tools",false);
       void act(()=>manage());
@@ -687,7 +701,7 @@ $("lock-now").onclick=()=>{
     if(prior.length)$("reply").append(document.createElement("br"),...prior);
   });
 };
-$("access").hidden=phone;
+$("access").hidden=phone||inDemo;
 $("access").onclick=()=>act(()=>manage());
 async function showIdeas(id){
   const generation=++adminGeneration;
@@ -704,7 +718,7 @@ const displayReplies=setupReplies(spoken);
 const displayTiming=setupTiming();
 const updateReplyAccess=()=>{displayReplies();displayTiming?.();};
 spoken.onchange=()=>{
-  try{localStorage.setItem("hub.spoken",spoken.checked?"on":"off");}catch{}
+  if(!inDemo)try{localStorage.setItem("hub.spoken",spoken.checked?"on":"off");}catch{}
   if(!spoken.checked)readAloud("");
 };
 const manual=questionMemory(), conversation=questionMemory(true);
@@ -996,6 +1010,7 @@ function submit(id,field,action) {
       }
       if(result.kind==="applet"||result.kind==="idea"){
         if(requestId!==key||document.hidden||sheet.open)return;
+        if(inDemo){reply("In this demo, use Today → Widgets to try a checklist or counter.");return;}
         if(result.kind==="applet"){sendIdea(result.text);return;}
         if(follow){input.value=result.text;dictated=true;}
         if(quick)input.dataset.voiceReview="true";
@@ -1069,6 +1084,7 @@ const wall=wallScreen({
   resetDate:()=>{offset=0;mine=false;refresh();}
 });
 const timerForm=mountTimer({api,act,busy:()=>busy,track,reply,wall});
+setupDesktopDemo(wall,()=>busy||!!uncertain);
 const reporter=bugReporter({api,reply,wall});
 let reportsEnabled=false;
 function reportEntry(){
@@ -1155,7 +1171,7 @@ function suggestions(d){
   if(d.weather)examples.push("What’s the weather tomorrow?","Will it rain this afternoon?");
   if(d.shopping||d.kitchen)examples.push("Add milk to the shopping list");
   if(host||d.member)examples.push("Add a task to pack the swim bag");
-  if(host)examples.push("Make me a gardening applet");
+  if(host&&!inDemo)examples.push("Make me a gardening applet");
   if(d.kitchen&&!localHome)examples.push("Make a packing checklist with keys, wallet and phone");
   if(window.hubKitchen&&has("timer"))examples.push("Set a five minute timer");
   if(host&&has("note"))examples.push("Leave a note: Back by six");
