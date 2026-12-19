@@ -38,6 +38,7 @@ import {
   type Remote,
 } from "./studio.ts";
 import { ticket } from "./community.ts";
+import { PublicWidgets, type PublicOptions } from "./public-widgets.ts";
 
 type Installed = Entry & { edit?: string; enabled: boolean; previous?: Entry; progress?: Progress };
 type Submission = {
@@ -53,7 +54,7 @@ type LibraryData = {
   catalog: Recipe[];
   optIn: string | null;
 };
-type Settings = { model?: Model; modelIssue?: boolean; catalog?: Remote; chatGptStatus?: () => Promise<ChatGptStatus> };
+type Settings = { model?: Model; modelIssue?: boolean; catalog?: Remote; chatGptStatus?: () => Promise<ChatGptStatus>; publicData?:PublicOptions };
 function settings(): Settings {
   if (process.argv.includes("--test")) return {};
   const cfg: Settings = {};
@@ -62,6 +63,7 @@ function settings(): Settings {
   const personal = process.argv.includes("--chatgpt");
   const excluded = ["--demo", "--offline", "--no-weather", "--weather-sample", "--space-sample", "--calendar-sample"];
   const saved = process.argv.includes("--allow-chatgpt-setup") && !excluded.some(flag => process.argv.includes(flag));
+  if(saved)cfg.publicData={};
   if (!process.argv.includes("--offline")) {
     try {
       if (!personal) cfg.model = configuredModel();
@@ -112,6 +114,7 @@ export class Library {
   changed: () => void;
   config: Settings;
   data: LibraryData;
+  publicWidgets:PublicWidgets;
   readings: Readings = {};
   private inFlight = new Set<string>();
   private lastModel = 0;
@@ -129,14 +132,17 @@ export class Library {
     this.changed = changed;
     this.config = cfg;
     this.data = getKV(db, key, empty());
+    this.publicWidgets=new PublicWidgets(db,changed,fileOf(db)!==":memory:"?cfg.publicData:undefined);
   }
   start() {
+    this.publicWidgets.start();
     if (!this.config.catalog) return;
     this.timer = setInterval(() => this.retry(), 5 * 60000);
     this.timer.unref();
     this.retry();
   }
   stop() {
+    this.publicWidgets.stop();
     if (this.timer) clearInterval(this.timer);
     this.setupVersion++;
     this.chatGptEnabled = false;
@@ -273,7 +279,8 @@ export class Library {
       };
     });
     return {
-      items: [...native, ...items.values()],
+      items: [...native, ...items.values(), ...this.publicWidgets.list(localHost)],
+      ...(localHost&&this.publicWidgets.available?{publicData:true}:{}),
       feeds,
       queue,
       autoShare: this.automatic(),
@@ -391,7 +398,7 @@ export class Library {
       (x) => identity(x.recipe) === id && JSON.stringify(x.config) === JSON.stringify(e.config)
     );
     ensure(!duplicate, "Already added. Give the new copy a different title or setup.");
-    ensure(Object.keys(data.installs).length < 48, "Remove an unused applet before adding another.");
+    ensure(Object.keys(data.installs).length+this.publicWidgets.count < 48, "Remove an unused applet before adding another.");
     const localId = has(data.installs, id) ? id + "-" + randomBytes(8).toString("hex") : id;
     // A stale screen cannot tick the first task of a replacement with the same public id.
     data.installs[localId] = {
@@ -420,6 +427,27 @@ export class Library {
   async request(action: string, p: any = {}, localHost = false): Promise<any> {
     const id = p.id;
     if (action === "list") return this.list(localHost);
+    if(action==="publicSearch"||action==="publicInstall"||this.publicWidgets.has(id)){
+      if(!localHost)throw new Refusal(403,"Manage public sources on the home PC.");
+      if(action==="publicSearch"){
+        fields(p,["prompt"]);
+        const model=this.model(true);
+        if(!this.publicWidgets.available||!model)
+          throw new Refusal(409,"Open Create with AI on the saved online PC and check your AI sign-in first.","ai-unavailable");
+        ensure(!this.inFlight.has("model")&&Date.now()-this.lastModel>=3000,"Wait a moment before asking again.");
+        this.lastModel=Date.now();
+        this.inFlight.add("model");
+        try{return await this.publicWidgets.search(p.prompt,model,this.tabletAppletSignal);}
+        finally{this.inFlight.delete("model");}
+      }
+      if(action==="publicInstall"){
+        ensure(Object.keys(this.data.installs).length+this.publicWidgets.count<48,"Remove an unused applet first.");
+        const added=this.publicWidgets.install(p);
+        return {...this.list(true),added};
+      }
+      this.publicWidgets.manage(action,p);
+      return this.list(true);
+    }
     if (action === "chatGptSetup") return this.setup(p, localHost);
     if (action === "preview") {
       const entry = checkEntry({ recipe: p.recipe, config: p.config });

@@ -27,10 +27,10 @@ export function screenSafe({recipe}:Entry){
 // Bind permission to the installed edition, not a reusable recipe id. Editing,
 // replacing or disabling a widget must invalidate any previous permission.
 export function widgetOptions(wall:Wall){
-  return Object.entries(wall.library.data.installs).filter(([,x])=>x.enabled).map(([id,x])=>({
+  return [...wall.library.publicWidgets.optionsForScreens(),...Object.entries(wall.library.data.installs).filter(([,x])=>x.enabled).map(([id,x])=>({
     id,title:x.config.title,edit:x.edit,
     shareable:!!x.edit && screenSafe(x)
-  }));
+  }))];
 }
 function access(wall:Wall,from:Asker){
   if(from===WALL)return [];

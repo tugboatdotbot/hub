@@ -77,7 +77,9 @@ export function visibleWidgets(wall:Wall,from:Asker,t:number){
   const keys=new Map(widgetOptions(wall).filter(x=>x.shareable&&(from===WALL||
     grants.some(g=>g.id===x.id&&g.edit===x.edit))).map(x=>[x.id,
       fingerprint(JSON.stringify(["painting",from.device,x.id,x.edit])).slice(0,32)]));
-  return wall.library.live(t).cards.filter(card=>from===WALL||keys.has(card.id))
+  // Public subscriptions are local to this home. Never place readings in
+  // the older phone stream. Even paired screens need this edition's grant.
+  return [...wall.library.live(t).cards,...wall.library.publicWidgets.cards(t)].filter(card=>from===WALL||keys.has(card.id))
     .map(card=>({...card,displayKey:keys.get(card.id)}));
 }
 export function widgetTap(wall:Wall,from:Asker,p:Record<string,unknown>,t:number){

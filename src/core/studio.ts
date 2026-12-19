@@ -178,7 +178,12 @@ export function checkIdea(text: string) {
 async function generate(model: Model, text: string, revising = false) {
   const instructions = revising ? changeGuide : guide;
   const format = revising ? changeSchema : schema;
-  if ("chatgpt" in model) return chatGptRecipe(instructions, format, text);
+  return generateObject(model,text,instructions,format,revising ? "meadow_edit" : "meadow_recipe");
+}
+export async function generateObject(model: Model, text: string, instructions: string, format: object, name: string, signal?: AbortSignal) {
+  if ("chatgpt" in model) return signal
+    ? chatGptStructured(instructions, format, text, "applet", undefined, signal)
+    : chatGptRecipe(instructions, format, text);
   const system = model.jsonOnly ? instructions + "\nSchema " + JSON.stringify(format) : instructions;
   const result = await exchange(
     model,
@@ -192,7 +197,7 @@ async function generate(model: Model, text: string, revising = false) {
       ],
       response_format: model.jsonOnly
         ? { type: "json_object" }
-        : { type: "json_schema", json_schema: { name: revising ? "meadow_edit" : "meadow_recipe", strict: true, schema: format } },
+        : { type: "json_schema", json_schema: { name, strict: true, schema: format } },
     },
     45000
   );
